@@ -1,6 +1,6 @@
 # Settings and commands
 
-Covers: `src/core/`, `src/platform/command_pipe`, `src/app/`
+Covers: `src/core/`, `src/platform/`, `src/app/`
 
 Every tunable value described once (CLAUDE.md rule 11). Why it is shaped this way, and what shipped browsers do: `docs/research/SETTINGS_COMMANDS.md`.
 
