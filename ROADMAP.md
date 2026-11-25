@@ -55,7 +55,7 @@ Milestone: a window, driven from the command line.
   - [x] 5. The Stop hook and docs look for `--pipe claude` instead of `--port 47620`
 - [ ] The clock (real and fake) and its commands, the `drive-browser` skill: `clock-and-driving`, [plan](docs/research/CLOCK_HEADLESS.md)
   - [x] 1. `core::Clock`: a monotonic and a wall clock, real and fake (still until advanced, a fixed start date)
-  - [ ] 2. The `clock` and `advance` commands; `--fake-clock`
+  - [x] 2. The `clock` and `advance` commands; `--fake-clock`
   - [ ] 3. The `drive-browser` skill: a hidden copy on `--pipe claude`, driven, quit and checked in one step
 - [ ] SDL3 window and input; a CPU pixel buffer presented only when it changed, waiting for input when idle
 - [ ] `--hidden` (a window never shown) and `screenshot` from the pixel buffer, never the OS window

@@ -6,6 +6,7 @@ add_executable(tests
     utf8_test.cpp
     settings_visitor_test.cpp
     clock_test.cpp
+    clock_commands_test.cpp
     settings_file_test.cpp
     command_registry_test.cpp
     settings_commands_test.cpp

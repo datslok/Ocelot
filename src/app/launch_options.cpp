@@ -8,7 +8,7 @@ namespace app {
 
 namespace {
 
-constexpr const char* optionList = "Options: --pipe <name>, --set <key=value>, --send <command...>";
+constexpr const char* optionList = "Options: --pipe <name>, --set <key=value>, --fake-clock, --send <command...>";
 
 // The word after an option, which must be there.
 const std::string& valueAfter(const std::vector<std::string>& arguments, std::size_t& index, const char* missing) {
@@ -44,6 +44,11 @@ LaunchOptions parseLaunchOptions(const std::vector<std::string>& arguments) {
             options.pipe = name;
         } else if (argument == "--set") {
             options.settings.push_back(core::parseSetOption(valueAfter(arguments, index, "--set needs key=value")));
+        } else if (argument == "--fake-clock") {
+            if (options.fakeClock) {
+                throw std::invalid_argument("--fake-clock was given twice");
+            }
+            options.fakeClock = true;
         } else {
             throw std::invalid_argument("Unknown option \"" + argument + "\". " + optionList);
         }

@@ -26,6 +26,12 @@ TEST(noOptionsIsARunningBrowserWithItsSettings) {
     CHECK(!options.pipe.has_value());
     CHECK(options.settings.empty());
     CHECK(!options.send.has_value());
+    CHECK(!options.fakeClock);
+}
+
+TEST(fakeClockIsAFlagGivenOnce) {
+    CHECK(app::parseLaunchOptions({"--fake-clock", "--pipe", "claude"}).fakeClock);
+    CHECK_EQUAL(refusal({"--fake-clock", "--fake-clock"}), "--fake-clock was given twice");
 }
 
 TEST(pipeAndSetAreTakenInAnyOrder) {
@@ -52,8 +58,9 @@ TEST(pipeWinsOverASetOfTheSameSetting) {
 }
 
 TEST(badOptionsAreRefusedWithWhatWasWrong) {
-    CHECK_EQUAL(refusal({"--sned", "quit"}),
-                "Unknown option \"--sned\". Options: --pipe <name>, --set <key=value>, --send <command...>");
+    CHECK_EQUAL(
+        refusal({"--sned", "quit"}),
+        "Unknown option \"--sned\". Options: --pipe <name>, --set <key=value>, --fake-clock, --send " "<command...>");
     CHECK_EQUAL(refusal({"--pipe"}), "--pipe needs a name");
     CHECK_EQUAL(refusal({"--pipe", "a b"}), "A pipe's name is 1 to 64 letters, digits and dashes, not \"a b\"");
     CHECK_EQUAL(refusal({"--pipe", "a", "--pipe", "b"}), "--pipe was given twice");
