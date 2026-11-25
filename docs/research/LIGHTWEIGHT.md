@@ -28,7 +28,7 @@ The user games with the browser open, so Ocelot must leave memory and CPU to the
 ## What Windows offers
 
 - **EcoQoS** (Windows 11): a process tags itself as low-importance with `SetProcessInformation` (`ProcessPowerThrottling`, execution speed), and Windows runs it on efficient cores at low clocks. Task Manager's "Efficiency mode" is EcoQoS plus low base priority. Firefox has a bug proposing EcoQoS for background content processes; whether browsers ship it was not confirmed. [Introducing EcoQoS](https://devblogs.microsoft.com/performance-diagnostics/introducing-ecoqos/), [Efficiency mode](https://devblogs.microsoft.com/performance-diagnostics/reduce-process-interference-with-task-manager-efficiency-mode/), [SetProcessInformation](https://learn.microsoft.com/windows/win32/api/processthreadsapi/nf-processthreadsapi-setprocessinformation), [Firefox bug 1796525](https://bugzilla.mozilla.org/show_bug.cgi?id=1796525)
-- **Detecting a game**: not yet researched. Candidates: Windows' notification state for a full-screen Direct3D app, a foreground window covering the screen. To be researched with game mode itself.
+- **Detecting a game**: not yet researched, and maybe never needed (point 5 below). Candidates: Windows' notification state for a full-screen Direct3D app, a foreground window covering the screen. Guesswork either way: borderless windowed games, launchers, and full-screen video that is not a game.
 
 ## Process models
 
@@ -46,5 +46,8 @@ Each process costs its base overhead (above) on top of its pages. More processes
 2. **Background tabs cost almost nothing**, in stages, as Chrome and Edge do: timers at most once a second when hidden, once a minute after 5 minutes; then asleep (scripts frozen, decoded images and caches dropped, the page kept); then discarded after long idle or when memory is short (reloaded when shown).
 3. **Few processes, measured.** Rule 9 keeps page code behind message-shaped interfaces, so the number of processes is a choice, not a given. Start with as few as safety allows, measure each process's base overhead, cap the count, and put background work under EcoQoS.
 4. **Lean data.** Strings as Latin-1 or UTF-16 like Blink (phase 2); compact DOM nodes; pointer compression in the JS heap (32-bit offsets in one reserved block) from the start of the JS engine; decoded images kept only near the visible area; every cache with a size budget in its settings.
-5. **A game mode.** Detect a running game, or let the user switch it on: all tabs throttled as background tabs, Ocelot's processes under EcoQoS, and an optional RAM cap like Opera GX's.
+5. **Gaming, in two steps.**
+   - **First, no detection at all:** while gaming, Ocelot's window is minimised or behind the game, so every tab counts as hidden and is throttled by point 2. This covers most gaming for free.
+   - **Then a game-mode switch** (a button or hotkey) for what that misses: a tab visible on a second monitor is throttled too, Ocelot's processes go under EcoQoS, and an optional RAM cap applies like Opera GX's. Pages playing sound or video are exempt, as in Chrome's throttling, so music, a guide or a stream keep playing.
+   - **Detecting a game** to flip the switch automatically, as Edge does, comes only if the switch turns out to be forgotten in practice: detection is guesswork on Windows and needs research of its own.
 6. **Measured, not hoped.** A benchmark records RAM and idle CPU for a set of pages, and each plan states what its feature costs in memory and CPU, idle and in the background included.

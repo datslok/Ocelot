@@ -111,7 +111,7 @@ Milestone: interactive sites (menus, forms, simple apps).
 
 - [ ] Bindings generated from WebIDL, the DOM on the GC heap
 - [ ] Events, the event loop, timers, microtasks
-- [ ] Hidden tabs: timers at most once a second, once a minute after 5 minutes; no animation frames
+- [ ] Hidden tabs, all of them when the window is minimised or covered: timers 1/s, 1/min after 5 min; no frames
 - [ ] `fetch`, `XMLHttpRequest`, `localStorage`; a WPT subset
 
 ## Phase 8: Plugins
@@ -159,7 +159,9 @@ Milestone: uBlock Origin-level blocking.
 - [ ] HTTP/2
 - [ ] The browser UI in HTML and CSS, drawn by the engine (plugins add UI as HTML)
 - [ ] Ad blocker v2: procedural cosmetics, scriptlets, redirects
-- [ ] Sleeping tabs (scripts frozen, images and caches dropped), then discarded; a game mode with a RAM cap
+- [ ] Sleeping tabs (scripts frozen, images and caches dropped), then discarded
+- [ ] Game mode, switched by a button or hotkey: visible tabs throttled too (sound and video exempt), EcoQoS, a RAM cap
+- [ ] Only if the switch gets forgotten: switching game mode on when a game runs (research how to detect one first)
 
 ## Phase 14: Media
 
