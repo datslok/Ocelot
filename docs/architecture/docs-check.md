@@ -8,7 +8,7 @@ A Python script that keeps the docs true and small, so the rules in `.claude/rul
 |---|---|
 | `python -I tools/docs_check.py` | Every check; prints each problem as `docs: file:line: what`; exit code 1 on any |
 | `python -I tools/docs_check.py --report` | Warnings for the end-of-phase docs review; never fails |
-| `python -I tools/test_docs_check.py` | The check's own tests |
+| `python -I tools/test_docs_check.py` | The check's own tests; `visible_tests.ps1` runs them too |
 
 Every limit is a named constant at the top of the script.
 
