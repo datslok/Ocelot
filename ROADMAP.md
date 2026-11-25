@@ -12,6 +12,7 @@ Each step is one short line: what it builds, its branch names and the doc holdin
 - Every page is untrusted: the engine reaches the outside only through message-shaped interfaces, so it can move into a sandboxed process.
 - Cost grows with what changed or is seen, never with the page or filter list size.
 - Measure before optimising.
+- Light: little RAM, no CPU when idle, hidden tabs nearly free, so games run beside it ([plan](docs/research/LIGHTWEIGHT.md)).
 
 **Order of work:** as the phases sit in this file.
 
@@ -41,7 +42,7 @@ Milestone: a window, driven from the command line.
 - [ ] CI on Windows (build, tests, docs and format checks); a check that OS headers stay in `platform/`
 - [ ] Settings structs with `visit()`, `settings.cfg`, the command registry, the local command socket (`--send`)
 - [ ] The clock interface (real and fake), `--headless`, the `drive-browser` skill (hidden copy, `screenshot`, `quit`)
-- [ ] SDL3 window and input, a CPU pixel buffer presented each frame
+- [ ] SDL3 window and input; a CPU pixel buffer presented only when it changed, waiting for input when idle
 
 ## Phase 1: Text
 
@@ -71,6 +72,7 @@ Milestone: a saved page, styled and scrollable; Acid1.
 - [ ] Paint into a display list, CPU rasterizer, reference pages (shared across machines, checked in CI)
 - [ ] F4 overlay: each frame's style, layout, paint and raster times
 - [ ] A first browser UI (address bar, scrolling), drawn directly
+- [ ] A benchmark: RAM and idle CPU over saved pages, tracked in the build log
 
 ## Phase 4: Network and navigation
 
@@ -98,6 +100,7 @@ Milestone: a REPL; test262 pass rate tracked.
 
 - [ ] Lexer and parser to an AST, test262 runner
 - [ ] Register bytecode, interpreter, NaN-boxed values
+- [ ] Pointer compression (32-bit offsets in one reserved block), weighed against NaN-boxing in the research first
 - [ ] Shapes and inline caches
 - [ ] The GC heap (mark and sweep), shared later with the DOM
 - [ ] Built-ins (Object, Function, Array, String, Number, Math, JSON, Promise, Map, Set), regex engine
@@ -108,6 +111,7 @@ Milestone: interactive sites (menus, forms, simple apps).
 
 - [ ] Bindings generated from WebIDL, the DOM on the GC heap
 - [ ] Events, the event loop, timers, microtasks
+- [ ] Hidden tabs: timers at most once a second, once a minute after 5 minutes; no animation frames
 - [ ] `fetch`, `XMLHttpRequest`, `localStorage`; a WPT subset
 
 ## Phase 8: Plugins
@@ -129,7 +133,8 @@ Milestone: smooth scrolling at the screen's rate on long pages.
 
 Milestone: a crashing page does not take down the browser.
 
-- [ ] A renderer process per site, IPC over the message interfaces
+- [ ] Renderer processes, capped, each one's cost measured; IPC over the message interfaces
+- [ ] Background work under Windows EcoQoS (efficient cores, low priority)
 - [ ] Sandboxed renderers: restricted tokens and AppContainer
 
 ## Phase 11: Modern CSS
@@ -154,6 +159,7 @@ Milestone: uBlock Origin-level blocking.
 - [ ] HTTP/2
 - [ ] The browser UI in HTML and CSS, drawn by the engine (plugins add UI as HTML)
 - [ ] Ad blocker v2: procedural cosmetics, scriptlets, redirects
+- [ ] Sleeping tabs (scripts frozen, images and caches dropped), then discarded; a game mode with a RAM cap
 
 ## Phase 14: Media
 

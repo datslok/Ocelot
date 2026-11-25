@@ -14,5 +14,6 @@ Every doc, one line each.
 | `docs/architecture/docs-check.md` | `tools/docs_check.py`: what each check fails on, the report, its tests |
 | `docs/research/BROWSER_PLAN.md` | How browsers are built, the ad blocker, plugins, what is not by hand, portability, testing, the phase plan |
 | `docs/research/FROM_GAMEENGINE.md` | What the workflow keeps from GameEngine, how it changes here, and why |
+| `docs/research/LIGHTWEIGHT.md` | How browsers keep RAM and CPU low (processes, background tabs, timers, gaming modes, EcoQoS) and what Ocelot takes |
 | `.claude/skills/compact-docs/SKILL.md` | Shrinking a doc under its budget without losing a fact |
 | `.claude/skills/docs-review/SKILL.md` | The docs review at the end of a phase |
