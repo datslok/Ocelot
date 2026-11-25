@@ -53,8 +53,12 @@ Milestone: a window, driven from the command line.
   - [x] 3. The command registry and the settings commands (`help`, `set`, `get`, `list`, `reset`, `save-settings`)
   - [x] 4. The pipe in `platform/`: current user only, a thread asleep until a line; `--send`, `--pipe`
   - [x] 5. The Stop hook and docs look for `--pipe claude` instead of `--port 47620`
-- [ ] The clock interface (real and fake), `--headless`, the `drive-browser` skill (hidden copy, `screenshot`, `quit`)
+- [ ] The clock (real and fake) and its commands, the `drive-browser` skill: `clock-and-driving`, [plan](docs/research/CLOCK_HEADLESS.md)
+  - [ ] 1. `core::Clock`: a monotonic and a wall clock, real and fake (still until advanced, a fixed start date)
+  - [ ] 2. The `clock` and `advance` commands; `--fake-clock`
+  - [ ] 3. The `drive-browser` skill: a hidden copy on `--pipe claude`, driven, quit and checked in one step
 - [ ] SDL3 window and input; a CPU pixel buffer presented only when it changed, waiting for input when idle
+- [ ] `--hidden` (a window never shown) and `screenshot` from the pixel buffer, never the OS window
 
 ## Phase 1: Text
 
@@ -73,6 +77,7 @@ Milestone: every html5lib tree-construction test passing; a DOM dump of a saved 
 - [ ] Encoding sniffing and decoders (UTF-8, windows-1252, the Encoding spec's rules)
 - [ ] HTML tokenizer (the spec's state machine), html5lib tokenizer tests
 - [ ] Tree builder (insertion modes, adoption agency), DOM nodes, html5lib tree tests
+- [ ] `--headless <file> --dump dom`: a page's DOM without a window
 
 ## Phase 3: CSS and the first layout
 
@@ -82,6 +87,7 @@ Milestone: a saved page, styled and scrollable; Acid1.
 - [ ] Selectors 4 matching (right to left, ancestor Bloom filter, rule buckets), the cascade, computed values
 - [ ] Layout tree; block and inline formatting contexts, line boxes
 - [ ] Paint into a display list, CPU rasterizer, reference pages (shared across machines, checked by the suite)
+- [ ] `--dump layout` and `--dump png`, 800 by 600 by default, as Chrome and Ladybird
 - [ ] F4 overlay: each frame's style, layout, paint and raster times
 - [ ] A first browser UI (address bar, scrolling), drawn directly
 - [ ] A benchmark: RAM and idle CPU over saved pages, tracked in the build log
@@ -123,6 +129,7 @@ Milestone: interactive sites (menus, forms, simple apps).
 
 - [ ] Bindings generated from WebIDL, the DOM on the GC heap
 - [ ] Events, the event loop, timers, microtasks
+- [ ] The loop waits through the clock: a fake one jumps to the next timer (Chrome's virtual time); coarsened page time
 - [ ] Hidden tabs, all of them when the window is minimised or covered: timers 1/s, 1/min after 5 min; no frames
 - [ ] `fetch`, `XMLHttpRequest`, `localStorage`; a WPT subset
 
