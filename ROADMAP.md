@@ -1,0 +1,161 @@
+# Roadmap
+
+A web browser written from scratch in C++23: its own HTML, CSS, layout, painting, networking and JavaScript engine. Fast and capable, with a built-in ad blocker and plugins written in JavaScript.
+
+Each phase ends with a **milestone**: something you can run and see. A phase is done when its milestone works and has tests.
+
+Each step is one short line: what it builds, its branch names and the doc holding its plan. Research and the reasons for this order: [docs/research/BROWSER_PLAN.md](docs/research/BROWSER_PLAN.md).
+
+**Principles**
+- Usable early: simple sites, with the ad blocker, before the JS engine exists. Then outward to heavier sites.
+- Specs to the letter, checked by their conformance suites (html5lib-tests, test262, WPT).
+- Every page is untrusted: the engine reaches the outside only through message-shaped interfaces, so it can move into a sandboxed process.
+- Cost grows with what changed or is seen, never with the page or filter list size.
+- Measure before optimising.
+
+**Order of work:** as the phases sit in this file.
+
+**Status:** planned, waiting for the user's go.
+
+---
+
+## Phase 0: Foundations
+
+Milestone: a window, driven from the command line.
+
+- [ ] Repo (private), `.gitattributes` (LF), CMake + Ninja (`CMakePresets.json`: debug, release; hot files at `-O2` in debug)
+- [ ] Plain `assert` tests, the visible test runner
+- [ ] `tools/docs_check.py`: layers, budgets, prose length, roadmap lines, paths, index, `Covers:`, repeated text, `--report`
+- [ ] Claude Code hooks (forbidden flags, commits on `main`, slow runs, leftover copies, vanished doc facts), docs reminder
+- [ ] `.clang-format` (1TBS, braces inserted), a hook formatting each edited file, a format check in CI
+- [ ] CI on Windows (build, tests, docs and format checks); a check that OS headers stay in `platform/`
+- [ ] Settings structs with `visit()`, `settings.cfg`, the command registry, the local command socket (`--send`)
+- [ ] The clock interface (real and fake), `--headless`, the `drive-browser` skill (hidden copy, `screenshot`, `quit`)
+- [ ] SDL3 window and input, a CPU pixel buffer presented each frame
+
+## Phase 1: Text
+
+Milestone: a paragraph in a system font, crisp at any size.
+
+- [ ] UTF-8 decoding and encoding, Unicode data generated from the UCD
+- [ ] TrueType/OpenType parser (`cmap`, `glyf`, `loca`, `hmtx`, `kern`, `GPOS` pairs)
+- [ ] Glyph rasterizer with anti-aliasing (quadratic outlines, coverage), glyph cache
+- [ ] Latin shaping (kerning), line breaking (UAX 14)
+
+## Phase 2: HTML
+
+Milestone: every html5lib tree-construction test passing; a DOM dump of a saved page.
+
+- [ ] Encoding sniffing and decoders (UTF-8, windows-1252, the Encoding spec's rules)
+- [ ] HTML tokenizer (the spec's state machine), html5lib tokenizer tests
+- [ ] Tree builder (insertion modes, adoption agency), DOM nodes, html5lib tree tests
+
+## Phase 3: CSS and the first layout
+
+Milestone: a saved page, styled and scrollable; Acid1.
+
+- [ ] CSS tokenizer and parser (Syntax 3)
+- [ ] Selectors 4 matching (right to left, ancestor Bloom filter, rule buckets), the cascade, computed values
+- [ ] Layout tree; block and inline formatting contexts, line boxes
+- [ ] Paint into a display list, CPU rasterizer, reference pages (shared across machines, checked in CI)
+- [ ] F4 overlay: each frame's style, layout, paint and raster times
+- [ ] A first browser UI (address bar, scrolling), drawn directly
+
+## Phase 4: Network and navigation
+
+Milestone: browsing Wikipedia and Hacker News without JS; Acid2.
+
+- [ ] WHATWG URL parser
+- [ ] TLS through a portable library, the OS's trust store; HTTP/1.1 client, redirects, connection reuse
+- [ ] Inflate (gzip, deflate) and brotli by hand
+- [ ] Cookies, HTTP cache, navigation, links, history, tabs
+- [ ] PNG, JPEG, GIF decoders
+- [ ] Floats, positioning, tables
+
+## Phase 5: Ad blocker
+
+Milestone: EasyList and EasyPrivacy blocking on real sites, microseconds per request measured.
+
+- [ ] Filter list parser (Adblock Plus / uBlock Origin syntax), filter tests
+- [ ] Token index (rarest token per filter), network blocking before the request leaves
+- [ ] Cosmetic filters as a style sheet of their own in the style engine
+- [ ] The compiled engine saved to disk; list updates; a blocked-count in the UI
+
+## Phase 6: JavaScript engine
+
+Milestone: a REPL; test262 pass rate tracked.
+
+- [ ] Lexer and parser to an AST, test262 runner
+- [ ] Register bytecode, interpreter, NaN-boxed values
+- [ ] Shapes and inline caches
+- [ ] The GC heap (mark and sweep), shared later with the DOM
+- [ ] Built-ins (Object, Function, Array, String, Number, Math, JSON, Promise, Map, Set), regex engine
+
+## Phase 7: JavaScript meets the page
+
+Milestone: interactive sites (menus, forms, simple apps).
+
+- [ ] Bindings generated from WebIDL, the DOM on the GC heap
+- [ ] Events, the event loop, timers, microtasks
+- [ ] `fetch`, `XMLHttpRequest`, `localStorage`; a WPT subset
+
+## Phase 8: Plugins
+
+Milestone: example plugins working; Acid3.
+
+- [ ] `plugin.json`, loading unpacked plugins, `--load-plugin`, reload on save
+- [ ] Background scripts, content scripts in isolated worlds, permissions
+- [ ] `browser.*`: tabs, storage, menus, network, ui; a plugin console; `plugins/examples/`
+
+## Phase 9: GPU painting and compositing
+
+Milestone: smooth scrolling at the screen's rate on long pages.
+
+- [ ] Vulkan rasterizer for the display list, glyphs from the cache
+- [ ] Layers, tiles, damage tracking, compositor scrolling
+
+## Phase 10: Processes and sandbox
+
+Milestone: a crashing page does not take down the browser.
+
+- [ ] A renderer process per site, IPC over the message interfaces
+- [ ] Sandboxed renderers: restricted tokens and AppContainer
+
+## Phase 11: Modern CSS
+
+Milestone: modern layouts render as in Chrome.
+
+- [ ] Flexbox, grid
+- [ ] Custom properties, media queries, transitions, animations, transforms
+- [ ] Web fonts (WOFF2), bidi, HarfBuzz for complex scripts
+
+## Phase 12: JavaScript speed
+
+Milestone: JetStream and Speedometer measured against before.
+
+- [ ] Baseline JIT (x86-64)
+- [ ] Generational and incremental GC
+
+## Phase 13: Polish
+
+Milestone: uBlock Origin-level blocking.
+
+- [ ] HTTP/2
+- [ ] The browser UI in HTML and CSS, drawn by the engine (plugins add UI as HTML)
+- [ ] Ad blocker v2: procedural cosmetics, scriptlets, redirects
+
+## Phase 14: Media
+
+Milestone: YouTube plays.
+
+- [ ] Canvas 2D
+- [ ] Video and audio (dav1d, libopus), WebP, AVIF
+- [ ] WebGL
+
+## Phase 15: Linux
+
+Milestone: the browser builds, passes its tests and browses on Linux. It can move earlier whenever wanted: the engine is portable throughout, so this phase is `platform/` alone.
+
+- [ ] Linux CI (build, tests, reference pages), Ubuntu under WSL2 for local runs
+- [ ] `platform/` for Linux: window and input (SDL3), font discovery (fontconfig), trust store, executable memory
+- [ ] Processes and the sandbox: Unix sockets, seccomp-bpf and namespaces

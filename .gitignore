@@ -1,0 +1,19 @@
+# Build folders (CMake presets put debug and release here).
+build/
+
+# Written by CMake for editors; regenerated on every configure.
+compile_commands.json
+
+# Settings saved by the browser's debug UI.
+settings.cfg
+
+# Claude Code's per-machine settings.
+.claude/settings.local.json
+
+# Python bytecode.
+__pycache__/
+
+# Editor and OS clutter.
+.vs/
+Thumbs.db
+[Dd]esktop.ini

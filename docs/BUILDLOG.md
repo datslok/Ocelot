@@ -1,0 +1,17 @@
+# Build log
+
+When each roadmap item was built, why, what was measured, and what was tried and dropped, grouped by phase. Numbers are as measured then.
+
+When a roadmap item is ticked off, add its story here in the same branch (at most 10 bullets a branch).
+
+---
+
+## Planning (Nov 25, 2026)
+
+- Chose to write everything by hand, the JS engine included (the user's pick over a Chromium shell or a borrowed JS engine). Not by hand: TLS (a library), complex-script shaping (HarfBuzz), media codecs, WebP and AVIF (`docs/research/BROWSER_PLAN.md`).
+- Windows first, Linux later, no macOS: so TLS is a portable library rather than Schannel, OS code stays in `platform/`. Built on Windows only until a Linux phase at the end (movable earlier); no Linux CI or WSL until then. The repo is private.
+- From GameEngine's skills, hooks and build log: hooks and the docs test in phase 0, a `drive-browser` skill, a headless engine, a fake clock, reference pages from the CPU rasterizer shared across machines, an F4 overlay; LF instead of CRLF, designated initializers (`docs/research/FROM_GAMEENGINE.md`).
+- Code style, the user's ask: readable by humans, short and concise, the one true brace style; enforced by `.clang-format` and a hook rather than by review. GameEngine's block comment above every function became a short why-comment only where the name does not say it.
+- Docs kept small from day one (GameEngine spent phase 19 cutting CLAUDE.md from 103 KB to 5.5 KB): its checks ported to `tools/docs_check.py` (Python, so docs-only commits need no build), the vanished-facts hook, and skills `docs-review` and the new `compact-docs`.
+- CMake + Ninja over a makefile: GameEngine's no-op `make` takes about 0.75 s at 658 files and grows with every file (Chromium's reason for Ninja), and gives no `compile_commands.json` (its VS Code error squiggles are switched off). Chosen over Meson: SDL3 and BoringSSL are CMake projects and Ladybird uses it; CMake files only list targets, logic goes in `tools/`.
+- Plugins: a JavaScript API shaped like WebExtensions, our own and smaller.
