@@ -66,6 +66,7 @@ Milestone: a window, driven from the command line.
   - [ ] 6. Input as our own events: keys (HID usages), text, mouse, wheel; a setting printing them
   - [ ] 7. Idle measured: RAM and wakes per second of an open window, in the build log
 - [ ] `screenshot` from the pixel buffer, never the OS window
+- [ ] The docs check names launch options missing from `README.md` and setting keys it names that do not exist
 
 ## Phase 1: Text
 
