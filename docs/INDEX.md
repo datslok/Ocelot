@@ -19,6 +19,7 @@ Every doc, one line each.
 | `docs/research/BROWSER_PLAN.md` | How browsers are built, the ad blocker, plugins, what is not by hand, portability, testing, the phase plan |
 | `docs/research/FROM_GAMEENGINE.md` | What the workflow keeps from GameEngine, how it changes here, and why |
 | `docs/research/LIGHTWEIGHT.md` | How browsers keep RAM and CPU low (processes, background tabs, timers, gaming modes, EcoQoS) and what Ocelot takes |
+| `docs/research/CLOCK_HEADLESS.md` | Clocks tests can fake, headless runs and hidden copies in shipped browsers; what Ocelot takes |
 | `docs/research/SETTINGS_COMMANDS.md` | How browsers store settings and are driven from outside; why a named pipe, not a port |
 | `.claude/skills/compact-docs/SKILL.md` | Shrinking a doc under its budget without losing a fact |
 | `.claude/skills/docs-review/SKILL.md` | The docs review at the end of a phase |
