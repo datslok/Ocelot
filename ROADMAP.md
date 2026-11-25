@@ -43,7 +43,9 @@ Milestone: a window, driven from the command line.
   - [x] 3. Before a commit: facts gone from every doc, and changed code whose architecture doc did not change
   - [x] 4. When a turn ends: Claude's own browser copies still running
   - [x] 5. Each edited C++ file formatted with `.clang-format`
-- [ ] CI on Windows (build, tests, docs and format checks); a check that OS headers stay in `platform/`
+- [ ] Source checks in the suite: OS headers only in `platform/`, formatting by `.clang-format`: `source-checks`
+  - [ ] 1. OS headers (Windows, POSIX, SDL) only in `platform/`, in `docs_check.py`'s include scan
+  - [ ] 2. `clang-format --dry-run --Werror` over `src/` and `tests/`, run by `visible_tests.ps1`
 - [ ] Settings structs with `visit()`, `settings.cfg`, the command registry, the local command socket (`--send`)
 - [ ] The clock interface (real and fake), `--headless`, the `drive-browser` skill (hidden copy, `screenshot`, `quit`)
 - [ ] SDL3 window and input; a CPU pixel buffer presented only when it changed, waiting for input when idle
@@ -73,7 +75,7 @@ Milestone: a saved page, styled and scrollable; Acid1.
 - [ ] CSS tokenizer and parser (Syntax 3)
 - [ ] Selectors 4 matching (right to left, ancestor Bloom filter, rule buckets), the cascade, computed values
 - [ ] Layout tree; block and inline formatting contexts, line boxes
-- [ ] Paint into a display list, CPU rasterizer, reference pages (shared across machines, checked in CI)
+- [ ] Paint into a display list, CPU rasterizer, reference pages (shared across machines, checked by the suite)
 - [ ] F4 overlay: each frame's style, layout, paint and raster times
 - [ ] A first browser UI (address bar, scrolling), drawn directly
 - [ ] A benchmark: RAM and idle CPU over saved pages, tracked in the build log
@@ -179,6 +181,6 @@ Milestone: YouTube plays.
 
 Milestone: the browser builds, passes its tests and browses on Linux. It can move earlier whenever wanted: the engine is portable throughout, so this phase is `platform/` alone.
 
-- [ ] Linux CI (build, tests, reference pages), Ubuntu under WSL2 for local runs
+- [ ] CI on GitHub for Windows and Linux (build, tests, reference pages); Ubuntu under WSL2 for local runs
 - [ ] `platform/` for Linux: window and input (SDL3), font discovery (fontconfig), trust store, executable memory
 - [ ] Processes and the sandbox: Unix sockets, seccomp-bpf and namespaces
