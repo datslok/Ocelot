@@ -35,7 +35,7 @@ The event is read as UTF-8 with an optional byte-order mark, which a PowerShell 
 
 **Formatting** (CLAUDE.md, Conventions): a C++ file Claude wrote that is ours to format is formatted in place with the project's `.clang-format`. Which files are ours and where clang-format is found are the format check's (`docs/architecture/format-check.md`), imported: one home for each. The project is found from `CLAUDE_PROJECT_DIR`, not the shell's folder, which a `cd` moves. Not finding clang-format, or its failing, is shown to Claude, so no file stays unformatted in silence. Only the file written changes.
 
-**Leftover copies** (rule 1): when Claude's turn ends, any `ocelot.exe` whose command line holds `--port 47620` blocks the end, with how to quit it. Claude's copies always carry that port (`drive-browser` skill), the user's never do, so the user's are never named. `tasklist` looks first, as it is quick and almost always finds nothing; only then PowerShell reads the command lines, which is slower. It blocks every time, `stop_hook_active` or not: a copy Claude started, Claude can stop.
+**Leftover copies** (rule 1): when Claude's turn ends, any `ocelot.exe` whose command line holds `--pipe claude` or `--pipe claude-<something>` blocks the end, with how to quit it. Claude's copies always listen on such a pipe (`drive-browser` skill), the user's never do (theirs is `main` unless they name another), so the user's are never named; a name merely starting with "claude", such as `claudette`, is not Claude's. `tasklist` looks first, as it is quick and almost always finds nothing; only then PowerShell reads the command lines, which is slower. It blocks every time, `stop_hook_active` or not: a copy Claude started, Claude can stop.
 
 ## Before a commit
 
