@@ -5,8 +5,11 @@ Run from the repo root: python -I tools/hooks/test_claude_hooks.py (docs/archite
 
 import io
 import json
+import os
+import shutil
 import subprocess
 import sys
+import tempfile
 import unittest
 import unittest.mock
 from pathlib import Path
@@ -17,12 +20,15 @@ sys.path.insert(0, str(HOOKS_FOLDER))
 import claude_hooks  # noqa: E402
 
 SCRIPT = HOOKS_FOLDER / "claude_hooks.py"
+REPO_ROOT = HOOKS_FOLDER.parents[1]
 
 
-# Runs the hook script as Claude Code does: the check's name as argument, the event as JSON on stdin.
-def run_hook(check, event):
+# Runs the hook script as Claude Code does: the check's name as argument, the event as JSON on stdin, the project's
+# root in CLAUDE_PROJECT_DIR when given.
+def run_hook(check, event, project=None):
+    environment = dict(os.environ, CLAUDE_PROJECT_DIR=str(project)) if project is not None else None
     return subprocess.run([sys.executable, "-I", str(SCRIPT), check], input=json.dumps(event), capture_output=True,
-                          text=True, encoding="utf-8", timeout=60)
+                          text=True, encoding="utf-8", timeout=60, env=environment)
 
 
 class ReadingTheEvent(unittest.TestCase):
@@ -207,6 +213,33 @@ class DocsReminder(unittest.TestCase):
     def test_uncovered_code_is_named(self):
         reminder = claude_hooks.docs_reminder(["src/net/url.cpp"], self.COVERING)
         self.assertIn("src/net/url.cpp changed; no docs/architecture file's Covers: line claims it", reminder)
+
+
+class Formatting(unittest.TestCase):
+    ROOT = Path("E:/Code/Browser")
+
+    # Our .h and .cpp files are formatted; docs, scripts, build output, others' code and files elsewhere are not.
+    def test_which_files(self):
+        for path in ["src/base/utf8.cpp", "src/base/utf8.h", "tests/test.h", "src/app/main.cpp"]:
+            self.assertTrue(claude_hooks.wants_format(self.ROOT / path, self.ROOT), path)
+        for path in ["README.md", "tools/hooks/claude_hooks.py", "build/debug/x.cpp", "external/boringssl/a.cpp",
+                     "src/base/utf8.cpp.orig", "CMakeLists.txt"]:
+            self.assertFalse(claude_hooks.wants_format(self.ROOT / path, self.ROOT), path)
+        self.assertFalse(claude_hooks.wants_format(Path("C:/elsewhere/src/a.cpp"), self.ROOT))
+
+    # The hook formats a written file with the project's .clang-format, the project found from CLAUDE_PROJECT_DIR,
+    # not from the shell's folder (a cd into src leaves the shell there).
+    def test_format_hook(self):
+        with tempfile.TemporaryDirectory() as folder:
+            shutil.copy(REPO_ROOT / ".clang-format", Path(folder) / ".clang-format")
+            source = Path(folder) / "src" / "a.cpp"
+            source.parent.mkdir()
+            source.write_bytes(b"int f(int a){if(a) return 1; return 2;}\n")
+            event = {"tool_name": "Write", "cwd": str(source.parent), "tool_input": {"file_path": str(source)}}
+            result = run_hook("format", event, project=folder)
+            self.assertEqual((result.returncode, result.stderr), (0, ""))
+            self.assertEqual(source.read_bytes(),
+                             b"int f(int a) {\n    if (a) {\n        return 1;\n    }\n    return 2;\n}\n")
 
 
 class LeftoverCopies(unittest.TestCase):

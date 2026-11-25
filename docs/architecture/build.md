@@ -37,4 +37,4 @@ The top layer (`docs/LAYOUT.md`): `main`. For now it prints "Ocelot", proving th
 
 ## Code style
 
-`.clang-format` holds the style CLAUDE.md's conventions describe: the one true brace style (`BreakBeforeBraces: Attach`), braces on every branch (`InsertBraces`), 4 spaces, 120 columns, no short ifs or loops on one line, `template <typename T>` on a line of its own, `Type& name`. A hook formatting each edited file is planned (the `claude-hooks` branch).
+`.clang-format` holds the style CLAUDE.md's conventions describe: the one true brace style (`BreakBeforeBraces: Attach`), braces on every branch (`InsertBraces`), 4 spaces, 120 columns, no short ifs or loops on one line, `template <typename T>` on a line of its own, `Type& name`, adjacent string literals kept on one line (`"\xE2\x82" "a"` is split so the `a` is not read into the hex escape). A hook formats each C++ file Claude edits (`docs/architecture/hooks.md`).

@@ -7,7 +7,9 @@ Exit code 2 blocks the call and shows stderr to Claude; asking the user or remin
 """
 
 import json
+import os
 import re
+import shutil
 import subprocess
 import sys
 from dataclasses import dataclass
@@ -28,6 +30,13 @@ NUMBER = re.compile(r"(?<![\w.])(\d+(?:\.\d+)?)\s?(%|[kKMG]?B\b|ms\b|us\b|min\b|
 
 # The most vanished facts or uncovered paths a reminder names, so a big rewrite stays readable.
 MOST_NAMED = 30
+
+# C++ files the format check formats, outside the folders that hold what we did not write or what is built.
+FORMATTED_FILE = re.compile(r"\.(h|cpp)$")
+UNFORMATTED_FOLDERS = ("build/", "external/")
+
+# Where MSYS2 puts clang-format when it is not on PATH (CLAUDE.md, Build and test).
+MSYS_CLANG_FORMAT = Path("C:/msys64/ucrt64/bin/clang-format.exe")
 
 # Claude's own browser copies always carry this port (drive-browser skill); the user's copies never do.
 BROWSER_PROGRAM = "ocelot.exe"
@@ -307,6 +316,40 @@ def commit_reminders():
     return " ".join(reminders) if reminders else None
 
 
+# Whether a written file is ours to format: a .h or .cpp inside the project, outside build/ and external/.
+def wants_format(path, root):
+    try:
+        relative = Path(path).resolve().relative_to(Path(root).resolve()).as_posix()
+    except ValueError:
+        return False
+    return bool(FORMATTED_FILE.search(relative)) and not relative.startswith(UNFORMATTED_FOLDERS)
+
+
+# The clang-format program: on PATH, else MSYS2's; None when neither exists.
+def clang_format():
+    found = shutil.which("clang-format")
+    if found is not None:
+        return found
+    return str(MSYS_CLANG_FORMAT) if MSYS_CLANG_FORMAT.is_file() else None
+
+
+# The format check (PostToolUse, Edit and Write): formats a just-written C++ file in place with the repo's
+# .clang-format. A failure is shown to Claude (exit 2 after the tool ran), so an unformatted file is never silent.
+def check_format(event):
+    path = Path(event.get("tool_input", {}).get("file_path", ""))
+    # The project's root, not the event's cwd: that is the shell's folder after a cd.
+    root = Path(os.environ.get("CLAUDE_PROJECT_DIR") or REPO_ROOT)
+    if not path.is_file() or not wants_format(path, root):
+        return
+    program = clang_format()
+    if program is None:
+        block(f"clang-format was not found, so {path.name} is not formatted: install it with MSYS2 (pacman).")
+    result = subprocess.run([program, "-i", f"--style=file:{root / '.clang-format'}", str(path)], capture_output=True,
+                            text=True)
+    if result.returncode != 0:
+        block(f"clang-format failed on {path.name}: {result.stderr.strip()}")
+
+
 # The process ids among (pid, command line) pairs that are Claude's own browser copies.
 def claudes_copies(processes):
     return [pid for pid, command_line in processes if CLAUDE_COPY_PORT.search(command_line or "")]
@@ -367,7 +410,8 @@ def check_build_files(event):
         block(problem)
 
 
-CHECKS = {"commands": check_commands, "build-files": check_build_files, "copies": check_copies}
+CHECKS = {"commands": check_commands, "build-files": check_build_files, "format": check_format,
+          "copies": check_copies}
 
 
 # The hook event Claude Code writes on stdin. utf-8-sig: a PowerShell pipe puts a byte-order mark first.

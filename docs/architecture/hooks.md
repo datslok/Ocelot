@@ -24,6 +24,7 @@ The event is read as UTF-8 with an optional byte-order mark, which a PowerShell 
 |---|---|---|
 | `commands` | PreToolUse, Bash and PowerShell | Blocks forbidden flags in a build and breaks of the branch flow; asks before slow runs; reminds of the docs before a commit |
 | `build-files` | PreToolUse, Edit and Write | Blocks a forbidden flag written into a build file |
+| `format` | PostToolUse, Edit and Write | Formats the C++ file just written with `.clang-format` |
 | `copies` | Stop | Keeps the turn going while one of Claude's browser copies runs |
 
 **Forbidden flags** (rule 3): `-DNDEBUG` removes the asserts, `-ffast-math` changes floating-point results, `-Ofast` turns `-ffast-math` on. A command is blocked only when it builds (its program is CMake, Ninja, Make or a compiler) or sets a `FLAGS` variable, so searching for or writing about the flags passes. Build files are `CMakeLists.txt`, `CMakePresets.json` and `.cmake` files; a flag in a CMake comment passes.
@@ -31,6 +32,8 @@ The event is read as UTF-8 with an optional byte-order mark, which a PowerShell 
 **The branch flow** (rule 14): on `main`, every commit is blocked except the one finishing a merge (`MERGE_HEAD` exists), docs-only ones too. A merge into `main` needs `--no-ff`; `--abort`, `--continue` and `--quit` pass.
 
 **Slow runs:** building the `test262`, `wpt` or `reftest-save` target, with Ninja or `cmake --build`, asks the user.
+
+**Formatting** (CLAUDE.md, Conventions): a `.h` or `.cpp` file Claude wrote inside the project, outside `build/` and the external folder kept for others' code (BoringSSL, later), is formatted in place with the project's `.clang-format`. The project is found from `CLAUDE_PROJECT_DIR`, not the shell's folder, which a `cd` moves. clang-format comes from `PATH`, else from MSYS2's `C:\msys64\ucrt64\bin`; not finding it, or its failing, is shown to Claude, so no file stays unformatted in silence. Only the file written changes.
 
 **Leftover copies** (rule 1): when Claude's turn ends, any `ocelot.exe` whose command line holds `--port 47620` blocks the end, with how to quit it. Claude's copies always carry that port (`drive-browser` skill), the user's never do, so the user's are never named. `tasklist` looks first, as it is quick and almost always finds nothing; only then PowerShell reads the command lines, which is slower. It blocks every time, `stop_hook_active` or not: a copy Claude started, Claude can stop.
 
