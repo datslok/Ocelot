@@ -21,5 +21,6 @@ include_directories(src)
 # Programs land at the top of the build folder: build/debug/ocelot.exe.
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
 
+add_subdirectory(src/base)
 add_subdirectory(src/app)
 add_subdirectory(tests)

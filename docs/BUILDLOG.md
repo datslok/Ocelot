@@ -16,3 +16,12 @@ When a roadmap item is ticked off, add its story here in the same branch (at mos
 - CMake + Ninja over a makefile: GameEngine's no-op `make` takes about 0.75 s at 658 files and grows with every file (Chromium's reason for Ninja), and gives no `compile_commands.json` (its VS Code error squiggles are switched off). Chosen over Meson: SDL3 and BoringSSL are CMake projects and Ladybird uses it; CMake files only list targets, logic goes in `tools/`.
 - Named **Ocelot** (the user's pick, a cat like their ChatApp's logo). Checked: a small, apparently abandoned C# Windows browser of that name on SourceForge, no major browser or engine; one live "OCELOT" US mark (Ocelot Technologies, class 42, 2022) worth a proper check before any public release.
 - Plugins: a JavaScript API shaped like WebExtensions, our own and smaller.
+
+## Phase 0: Foundations
+
+### `repo-setup` (Nov 25, 2026)
+
+- CMake 4 scans every file for C++ modules unless `CMAKE_CXX_SCAN_FOR_MODULES` is off; its Release type adds `-DNDEBUG` unless the preset sets the flags itself (rule 3). `std::print` needs `stdc++exp` on MinGW, so `std::puts` for now.
+- Our own test framework rather than plain `assert`: a failed check prints both values and the test goes on; 5 planted bugs caught. Decoded text prints as `[U+0061 U+FFFD]`, since a run of printed U+FFFD glyphs cannot be counted.
+- UTF-8 decoder to the Encoding spec, in `base` (the first engine library). Output is code points (`std::u32string`): what fonts, shaping and line breaking need. Stored DOM and JS strings will likely be 8-bit or UTF-16 like Chromium (JS strings are UTF-16), to be researched in phase 2; that output comes from the same state machine.
+- Differs from the spec once: at the end of input the decoder clears all its state, not only bytes needed, so one decoder can start a new stream. 5 planted bugs caught (overlong `E0 80 AF` gave `/`, a surrogate slipped through, a skipped byte ate the next letter).

@@ -23,11 +23,12 @@ Each step is one short line: what it builds, its branch names and the doc holdin
 
 Milestone: a window, driven from the command line.
 
-- [ ] Repo (private), `.gitattributes` (LF), CMake + Ninja (`CMakePresets.json`: debug, release; hot files at `-O2` in debug)
-- [ ] Plain `assert` tests, the visible test runner
+- [x] Repo (private), `.gitattributes` (LF), CMake + Ninja presets (debug, release), `.clang-format` (1TBS): `repo-setup`
+- [x] Our own test framework: tests register themselves, `CHECK` and `REQUIRE` print both values: `repo-setup`
+- [ ] The visible test runner (`tools/visible_tests.ps1`, a progress bar): `repo-setup`
 - [ ] `tools/docs_check.py`: layers, budgets, prose length, roadmap lines, paths, index, `Covers:`, repeated text, `--report`
 - [ ] Claude Code hooks (forbidden flags, commits on `main`, slow runs, leftover copies, vanished doc facts), docs reminder
-- [ ] `.clang-format` (1TBS, braces inserted), a hook formatting each edited file, a format check in CI
+- [ ] A hook formatting each edited file with `.clang-format`, a format check in CI
 - [ ] CI on Windows (build, tests, docs and format checks); a check that OS headers stay in `platform/`
 - [ ] Settings structs with `visit()`, `settings.cfg`, the command registry, the local command socket (`--send`)
 - [ ] The clock interface (real and fake), `--headless`, the `drive-browser` skill (hidden copy, `screenshot`, `quit`)
@@ -37,9 +38,10 @@ Milestone: a window, driven from the command line.
 
 Milestone: a paragraph in a system font, crisp at any size.
 
-- [ ] UTF-8 decoding and encoding, Unicode data generated from the UCD
+- [x] UTF-8 decoding and encoding to the Encoding spec (U+FFFD per broken sequence): `repo-setup`
+- [ ] Unicode data generated from the UCD
 - [ ] TrueType/OpenType parser (`cmap`, `glyf`, `loca`, `hmtx`, `kern`, `GPOS` pairs)
-- [ ] Glyph rasterizer with anti-aliasing (quadratic outlines, coverage), glyph cache
+- [ ] Glyph rasterizer with anti-aliasing (quadratic outlines, coverage), glyph cache; hot files at `-O2` in debug
 - [ ] Latin shaping (kerning), line breaking (UAX 14)
 
 ## Phase 2: HTML

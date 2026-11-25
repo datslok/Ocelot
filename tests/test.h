@@ -88,6 +88,13 @@ std::string printable(const T& value) {
         return std::format("{:?}", value);
     } else if constexpr (character<T>) {
         return std::format("U+{:04X}", codeOf(value));
+    } else if constexpr (std::same_as<T, std::u32string>) {
+        // Decoded text prints code by code: a run of U+FFFD has to be countable, which printed glyphs are not.
+        std::string list = "[";
+        for (char32_t codePoint : value) {
+            list += (list.size() > 1 ? " " : "") + printable(codePoint);
+        }
+        return list + "]";
     } else if constexpr (std::formattable<T, char>) {
         return std::format("{}", value);
     } else {

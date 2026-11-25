@@ -87,10 +87,15 @@ TEST(cStringsCompareAsText) {
 TEST(textIsQuotedAndCodePointsPrintAsUPlus) {
     test::Outcome outcome = runBody([] {
         CHECK_EQUAL(std::string("a\n"), std::string("a"));
-        CHECK_EQUAL(U'é', U'e');
+        CHECK_EQUAL(U'\u00E9', U'e');
     });
     CHECK(anyFailureContains(outcome, R"("a\n" != "a")"));
     CHECK(anyFailureContains(outcome, "U+00E9 != U+0065"));
+}
+
+TEST(codePointStringsPrintAsUPlusLists) {
+    test::Outcome outcome = runBody([] { CHECK_EQUAL(std::u32string(U"a\uFFFD"), std::u32string(U"")); });
+    CHECK(anyFailureContains(outcome, "[U+0061 U+FFFD] != []"));
 }
 
 TEST(valuesWithNoFormatterStillCompare) {
