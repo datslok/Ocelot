@@ -2,6 +2,7 @@
 
 #include "progress.h"
 
+#include <algorithm>
 #include <map>
 #include <string>
 #include <string_view>
@@ -78,4 +79,24 @@ TEST(theLastLineSaysHowLongTheRunTook) {
     test::ProgressState state = {
         .done = 4, .total = 4, .expectedDone = 4.0, .expectedTotal = 4.0, .elapsed = 2.4, .current = ""};
     CHECK_EQUAL(test::finishedLine(state, 8), std::string("[########] 100%  4/4  done in 2 s"));
+}
+
+TEST(theTimesFileSitsBesideTheProgram) {
+    CHECK_EQUAL(test::timesFilePath("build/release/tests.exe"), std::string("build/release/test_times.txt"));
+    CHECK_EQUAL(test::timesFilePath(R"(E:\Code\tests.exe)"), std::string(R"(E:\Code\test_times.txt)"));
+    CHECK_EQUAL(test::timesFilePath("tests.exe"), std::string("test_times.txt"));
+}
+
+// Slowest first, ties in the order given, each with its share of the whole run.
+TEST(theSlowestTestsAreListedFirst) {
+    std::vector<test::TestTime> times = {
+        {.name = "a", .seconds = 1.0}, {.name = "b", .seconds = 3.0}, {.name = "c", .seconds = 0.0}};
+    CHECK_EQUAL(test::slowestTests(times, 2), std::string("   3.000 s   75.0%  b\n   1.000 s   25.0%  a\n"));
+    std::string all = test::slowestTests(times, 9);
+    CHECK_EQUAL(std::ranges::count(all, '\n'), 3);
+}
+
+TEST(aRunThatTookNoTimeListsNoShares) {
+    std::vector<test::TestTime> times = {{.name = "a", .seconds = 0.0}};
+    CHECK_EQUAL(test::slowestTests(times, 1), std::string("   0.000 s    0.0%  a\n"));
 }

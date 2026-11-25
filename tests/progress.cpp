@@ -83,4 +83,61 @@ std::string finishedLine(const ProgressState& state, int barWidth) {
                        std::lround(state.elapsed));
 }
 
+std::string timesFilePath(std::string_view program) {
+    std::size_t slash = program.find_last_of("/\\");
+    std::string_view folder = slash == std::string_view::npos ? std::string_view{} : program.substr(0, slash + 1);
+    return std::string(folder) + "test_times.txt";
+}
+
+std::string slowestTests(std::vector<TestTime> times, std::size_t count) {
+    double total = 0.0;
+    for (const TestTime& time : times) {
+        total += time.seconds;
+    }
+    std::ranges::stable_sort(times, std::greater{}, &TestTime::seconds);
+
+    std::string text;
+    for (std::size_t index = 0; index < std::min(count, times.size()); ++index) {
+        double share = total > 0.0 ? 100.0 * times[index].seconds / total : 0.0;
+        text += std::format("{:8.3f} s  {:5.1f}%  {}\n", times[index].seconds, share, times[index].name);
+    }
+    return text;
+}
+
+namespace {
+
+constexpr int progressBarWidth = 30;
+
+} // namespace
+
+// "CONOUT$" is Windows' name for the window's own screen: opened as a plain file, so no OS header is needed here
+// (rule 8). Linux will use "/dev/tty" in its phase.
+ConsoleProgress::ConsoleProgress() {
+#ifdef _WIN32
+    console = std::fopen("CONOUT$", "w");
+#endif
+}
+
+ConsoleProgress::~ConsoleProgress() {
+    if (console != nullptr) {
+        std::fclose(console);
+    }
+}
+
+void ConsoleProgress::show(const ProgressState& state) {
+    write(progressLine(state, progressBarWidth));
+}
+
+void ConsoleProgress::finish(const ProgressState& state) {
+    write(finishedLine(state, progressBarWidth));
+}
+
+void ConsoleProgress::write(const std::string& line) {
+    if (console == nullptr) {
+        return;
+    }
+    std::fputs((line + "\n").c_str(), console);
+    std::fflush(console);
+}
+
 } // namespace test

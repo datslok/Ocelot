@@ -1,10 +1,14 @@
 # Runs the tests in a window of their own, so the run shows on the screen while someone else starts it (an AI's
-# shell has no visible console): builds tests.exe, runs it in a new window that closes when it ends, then prints
-# what it wrote and exits with its code.
-#   powershell -File tools/visible_tests.ps1 [-Build release|debug] [-Arguments "name ..."]
+# shell has no visible console): builds tests.exe, runs it in a new window that draws the progress bar and closes
+# when it ends, then prints what it wrote and exits with its code. On a failure the window shows what failed and
+# stays open until closed or a minute passes (never forever: a run started by an AI would hang).
+#   powershell -File tools/visible_tests.ps1 [-Build release|debug] [-Arguments "--times name ..."]
+# -InWindow and -Log are this script's own, for the part that runs inside the window.
 param(
     [ValidateSet("release", "debug")] [string]$Build = "release",
-    [string]$Arguments = ""
+    [string]$Arguments = "",
+    [switch]$InWindow,
+    [string]$Log = ""
 )
 
 $env:PATH = "C:\msys64\ucrt64\bin;C:\msys64\usr\bin;" + $env:PATH
@@ -12,15 +16,41 @@ $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
 $folder = Join-Path $root "build\$Build"
 
+# How long the window stays open on a failure. No key closes it: the window takes the keyboard when it opens, so
+# someone typing elsewhere would close it by accident. Its close button ends it early.
+$failureSeconds = 60
+
+if ($InWindow) {
+    $host.UI.RawUI.WindowTitle = "Ocelot tests"
+    $testArguments = @($Arguments -split " " | Where-Object { $_ -ne "" })
+    & (Join-Path $folder "tests.exe") @testArguments *> $Log
+    $code = $LASTEXITCODE
+    # Written before waiting: a window closed with its button reports its own exit code, not the tests'.
+    Set-Content -Path "$Log.code" -Value $code
+    if ($code -ne 0) {
+        Get-Content $Log | Write-Host
+        Write-Host ""
+        Write-Host "Tests failed. Close this window, or it closes by itself in $failureSeconds s."
+        Start-Sleep -Seconds $failureSeconds
+    }
+    exit $code
+}
+
 ninja -C $folder tests.exe
 if ($LASTEXITCODE -ne 0) {
     exit $LASTEXITCODE
 }
 
-# The window runs the tests with their output going to a log; the progress bar is drawn on the window itself.
+# Start-Process joins its arguments with spaces, so each value is quoted.
 $log = Join-Path $env:TEMP "ocelot_tests.log"
-$exe = Join-Path $folder "tests.exe"
-$command = '$host.UI.RawUI.WindowTitle = ''Ocelot tests''; Set-Location ''{0}''; & ''{1}'' {2} *> ''{3}''; exit $LASTEXITCODE' -f $root, $exe, $Arguments, $log
-$window = Start-Process powershell -ArgumentList "-NoProfile", "-Command", $command -PassThru -Wait
+$windowArguments = @("-NoProfile", "-File", ('"{0}"' -f $PSCommandPath), "-InWindow", "-Build", $Build,
+    "-Log", ('"{0}"' -f $log), "-Arguments", ('"{0}"' -f $Arguments))
+Remove-Item "$log.code" -ErrorAction SilentlyContinue
+Start-Process powershell -ArgumentList $windowArguments -Wait
 Get-Content $log
-exit $window.ExitCode
+# No code file: the window was closed before the tests finished.
+if (-not (Test-Path "$log.code")) {
+    Write-Host "The test window was closed before the tests finished."
+    exit 1
+}
+exit [int](Get-Content "$log.code")

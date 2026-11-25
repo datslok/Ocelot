@@ -13,11 +13,11 @@ From PowerShell, prefix build commands with `$env:PATH = "C:\msys64\ucrt64\bin;C
 | `cmake --preset debug` / `cmake --preset release` | Once after cloning: configures `build/debug` / `build/release` (`CMakePresets.json`) |
 | `ninja -C build/debug` / `ninja -C build/release` | Debug build / `-O2` build of `ocelot.exe` |
 | `ninja -C build/debug run` | Build and run |
-| `powershell -File tools/visible_tests.ps1` | The routine suite, release, in a window the user sees |
+| `powershell -File tools/visible_tests.ps1` | The routine suite, release, in a window the user sees (`-Build debug`, `-Arguments --times`) |
 | `ocelot.exe --headless <file or url> --dump dom\|layout\|png <out>` | A page without a window: its DOM, layout tree or picture |
 | `ninja -C build/release test262` (also `wpt`, `reftest-save`) | Slow suites and saving references: only when the user asks (the hook asks first) |
 
-(Planned: none of this exists until phase 0 is built.)
+(Built so far: the presets, the builds and `visible_tests.ps1`; the rest arrives with phase 0.)
 
 ## Hard rules
 

@@ -1,8 +1,13 @@
 #include "test.h"
 
+#include "progress.h"
+
 #include <algorithm>
+#include <chrono>
 #include <cstdio>
 #include <exception>
+#include <fstream>
+#include <iterator>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -63,37 +68,108 @@ Outcome runTest(const Test& test) {
 
 } // namespace test
 
-// tests.exe [name...]: runs every test, or those whose names contain one of the given parts. Exit code 1 on failure.
-int main(int argumentCount, char** arguments) {
-    std::vector<std::string_view> wanted(arguments + 1, arguments + argumentCount);
+namespace {
 
-    // Files register in no fixed order, so sort for the same order every run.
-    std::vector<test::Test> tests = test::allTests();
-    std::ranges::sort(tests, {}, [](const test::Test& test) { return std::pair(test.file, test.line); });
-
-    int run = 0;
-    int failed = 0;
-    for (const test::Test& test : tests) {
-        if (!test::isWanted(test, wanted)) {
-            continue;
-        }
-        run++;
-        test::Outcome outcome = test::runTest(test);
-        if (outcome.failures.empty()) {
-            continue;
-        }
-        failed++;
-        test::print(std::format("FAILED {}\n", test.name));
-        for (const std::string& failure : outcome.failures) {
-            test::print(std::format("  {}\n", failure));
+// The tests asked for, in the same order every run: files register in no fixed order, so sorted by file and line.
+std::vector<test::Test> selectTests(const std::vector<std::string_view>& wanted) {
+    std::vector<test::Test> tests;
+    for (const test::Test& test : test::allTests()) {
+        if (test::isWanted(test, wanted)) {
+            tests.push_back(test);
         }
     }
+    std::ranges::sort(tests, {}, [](const test::Test& test) { return std::pair(test.file, test.line); });
+    return tests;
+}
 
+std::string readFile(const std::string& path) {
+    std::ifstream file(path, std::ios::binary);
+    return {std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()};
+}
+
+// This run's times replace last run's; tests not run this time keep theirs, so a filtered run loses nothing.
+void saveTimes(const std::string& path, test::TestTimes times, const std::vector<test::TestTime>& thisRun) {
+    for (const test::TestTime& time : thisRun) {
+        times.insert_or_assign(std::string(time.name), time.seconds);
+    }
+    std::vector<test::TestTime> all;
+    for (const auto& [name, seconds] : times) {
+        all.push_back({.name = name, .seconds = seconds});
+    }
+    std::ofstream(path, std::ios::binary) << test::formatTestTimes(all);
+}
+
+// Prints a failed test's messages; returns whether it passed.
+bool report(const test::Test& test, const test::Outcome& outcome) {
+    if (outcome.failures.empty()) {
+        return true;
+    }
+    test::print(std::format("FAILED {}\n", test.name));
+    for (const std::string& failure : outcome.failures) {
+        test::print(std::format("  {}\n", failure));
+    }
+    return false;
+}
+
+// The test runner's own clock: timing tests is not the engine, so rule 10's clock interface does not apply here.
+double secondsSince(std::chrono::steady_clock::time_point start) {
+    return std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+}
+
+} // namespace
+
+// tests.exe [--times] [name...]: runs every test, or those whose names contain one of the given parts, with the
+// progress bar on the window. --times lists the slowest tests after. Exit code 1 on failure.
+int main(int argumentCount, char** arguments) {
+    std::vector<std::string_view> wanted(arguments + 1, arguments + argumentCount);
+    bool showTimes = std::erase(wanted, "--times") > 0;
+
+    std::vector<test::Test> tests = selectTests(wanted);
     // A filter that matches nothing is a typo, not a pass.
-    if (run == 0) {
+    if (tests.empty()) {
         test::print("No test matches.\n");
         return 1;
     }
-    test::print(std::format("{} tests, {} failed\n", run, failed));
+
+    std::vector<std::string_view> names;
+    for (const test::Test& test : tests) {
+        names.push_back(test.name);
+    }
+    std::string timesPath = test::timesFilePath(arguments[0]);
+    test::TestTimes lastTimes = test::parseTestTimes(readFile(timesPath));
+    std::vector<double> expected = test::expectedTestSeconds(names, lastTimes);
+
+    test::ProgressState state = {.total = tests.size(), .current = ""};
+    for (double seconds : expected) {
+        state.expectedTotal += seconds;
+    }
+    test::ConsoleProgress progress;
+    std::vector<test::TestTime> thisRun;
+    int failed = 0;
+    auto runStart = std::chrono::steady_clock::now();
+
+    for (std::size_t index = 0; index < tests.size(); ++index) {
+        state.current = tests[index].name;
+        state.elapsed = secondsSince(runStart);
+        progress.show(state);
+
+        auto testStart = std::chrono::steady_clock::now();
+        test::Outcome outcome = test::runTest(tests[index]);
+        thisRun.push_back({.name = tests[index].name, .seconds = secondsSince(testStart)});
+        state.done++;
+        state.expectedDone += expected[index];
+        if (!report(tests[index], outcome)) {
+            failed++;
+        }
+    }
+
+    state.elapsed = secondsSince(runStart);
+    progress.finish(state);
+    saveTimes(timesPath, lastTimes, thisRun);
+
+    test::print(std::format("{} tests, {} failed\n", tests.size(), failed));
+    if (showTimes) {
+        test::print(test::slowestTests(thisRun, 30));
+    }
     return failed == 0 ? 0 : 1;
 }

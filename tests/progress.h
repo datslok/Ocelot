@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdio>
 #include <functional>
 #include <map>
 #include <string>
@@ -41,5 +42,30 @@ std::string progressLine(const ProgressState& state, int barWidth);
 
 // The run's last line: the bar full and the whole run's time.
 std::string finishedLine(const ProgressState& state, int barWidth);
+
+// The times file beside the program, from the program's path as the command line gave it.
+std::string timesFilePath(std::string_view program);
+
+// For --times: the count slowest tests, slowest first, each with its seconds and share of the whole run.
+std::string slowestTests(std::vector<TestTime> times, std::size_t count);
+
+// The bar on the window. It writes to the window itself, not to stdout, so the bar shows while the results go to a
+// log. With no window (CI, or not on Windows) it shows nothing.
+class ConsoleProgress {
+public:
+    ConsoleProgress();
+    ~ConsoleProgress();
+    ConsoleProgress(const ConsoleProgress&) = delete;
+    ConsoleProgress& operator=(const ConsoleProgress&) = delete;
+
+    // A line per test, scrolling: the last line is the test running.
+    void show(const ProgressState& state);
+    void finish(const ProgressState& state);
+
+private:
+    void write(const std::string& line);
+
+    std::FILE* console = nullptr;
+};
 
 } // namespace test
