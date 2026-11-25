@@ -10,6 +10,9 @@ AllowShortIfStatementsOnASingleLine: Never
 AllowShortLoopsOnASingleLine: false
 AllowShortFunctionsOnASingleLine: Empty
 
+# `template <typename T>` on a line of its own, above what it declares.
+BreakTemplateDeclarations: Yes
+
 # As in GameEngine: `public:` at the class's own indent, `Type& name`.
 AccessModifierOffset: -4
 PointerAlignment: Left

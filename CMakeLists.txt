@@ -12,6 +12,9 @@ set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
 
 add_compile_options(-Wall -Wextra)
 
+# __FILE__ relative to the repo (tests/x.cpp, not E:/Code/Browser/tests/x.cpp): short, clickable failure messages.
+add_compile_options(-fmacro-prefix-map=${CMAKE_SOURCE_DIR}/=)
+
 # Includes are written from the src root: #include "base/utf8.h".
 include_directories(src)
 
@@ -19,3 +22,4 @@ include_directories(src)
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
 
 add_subdirectory(src/app)
+add_subdirectory(tests)
