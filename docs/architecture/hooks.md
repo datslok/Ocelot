@@ -22,7 +22,18 @@ The event is read as UTF-8 with an optional byte-order mark, which a PowerShell 
 
 | Check | Event | Does |
 |---|---|---|
-| `commands` | PreToolUse, Bash and PowerShell | Registered; its checks arrive with the next steps of `claude-hooks` |
+| `commands` | PreToolUse, Bash and PowerShell | Blocks forbidden flags in a build and breaks of the branch flow; asks before slow runs |
+| `build-files` | PreToolUse, Edit and Write | Blocks a forbidden flag written into a build file |
+
+**Forbidden flags** (rule 3): `-DNDEBUG` removes the asserts, `-ffast-math` changes floating-point results, `-Ofast` turns `-ffast-math` on. A command is blocked only when it builds (its program is CMake, Ninja, Make or a compiler) or sets a `FLAGS` variable, so searching for or writing about the flags passes. Build files are `CMakeLists.txt`, `CMakePresets.json` and `.cmake` files; a flag in a CMake comment passes.
+
+**The branch flow** (rule 14): on `main`, every commit is blocked except the one finishing a merge (`MERGE_HEAD` exists), docs-only ones too. A merge into `main` needs `--no-ff`; `--abort`, `--continue` and `--quit` pass.
+
+**Slow runs:** building the `test262`, `wpt` or `reftest-save` target, with Ninja or `cmake --build`, asks the user.
+
+## Reading a command line
+
+A check sees each program a line runs, never text that only names one. Heredoc bodies are dropped. Quoted text is masked while the line is split at `;`, `|`, `&&`, `||` and line breaks, so a `;` in a commit message starts no command. Each command's program is its first word after PowerShell's `&` and bash's `VAR=value`, by bare name (`C:\x\Ninja.EXE` is `ninja`). Its words have quoted text emptied, for the program and target checks; its text keeps the quotes, where a flag may hide (`CMAKE_CXX_FLAGS="-O2 -DNDEBUG"`).
 
 ## Tests
 
