@@ -100,3 +100,8 @@ When a roadmap item is ticked off, add its story here in the same branch (at mos
 - The PNG writer in `image/`: 8-bit RGB, filter 0, one IDAT of stored blocks. Its two-pixel test compares byte for byte with a file made by Python (zlib level 0 writes the same blocks); a 300 by 200 gradient over three blocks passed Python's check of every CRC and pixel. 3 tests (187 now), 5 plants caught.
 - `screenshot <file>` in `app/`, painting what an earlier command changed before saving. A hidden copy at 400 by 300 saved `#121212` dark and white light, looked at by eye. 3 tests (190 now), 3 plants caught (one by the standard library's assertion aborting the run).
 
+### `readme-check` (Nov 25, 2026)
+
+- The user asked whether anything keeps the README true; nothing checked its content against the program. The user picked the docs check reading the program's own lists (option A) over a C++ test reading the README: options from `launch_options.cpp`'s printed list, keys from the settings-keys test.
+- 6 tests (62 for the docs check now), 4 of 5 plants caught; a guard skipping the check without the program's files was dead code (nothing to compare reports nothing anyway) and was removed. Planted in the real README, a missing `--hidden` row and a misspelt key were both named with their line.
+

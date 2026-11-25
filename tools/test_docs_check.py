@@ -378,6 +378,51 @@ class Repeats(RepoTest):
         self.assertEqual(docs_check.check_repeats(root), [])
 
 
+# A program whose README is checked: its option list and its settings-keys test, as the real files hold them.
+class ReadmeTest(RepoTest):
+    OPTIONS = 'constexpr const char* optionList = "Options: --pipe <name>, --hidden, --send <command...>";\n'
+    KEYS = ('TEST(theBrowserSettingsKeysAreKept) {\n'
+            '    const std::string expected = std::string("commands.pipe=\\"main\\" ") +\n'
+            '                                 "window.width=1024 window.printInput=false ";\n'
+            '}\n')
+
+    def program(self, readme):
+        return self.repo({"src/app/launch_options.cpp": self.OPTIONS,
+                          "tests/browser_settings_test.cpp": self.KEYS, "README.md": readme})
+
+
+class Readme(ReadmeTest):
+    def test_every_option_and_real_keys_pass(self):
+        root = self.program("| `ocelot.exe --pipe <name>` | a |\n| `ocelot.exe --hidden` | b |\n"
+                            "`--send set window.printInput true` and `--set window.width=800`.\n")
+        self.assertEqual(docs_check.check_readme(root), [])
+
+    def test_an_option_missing_from_the_readme_is_named(self):
+        root = self.program("`--pipe <name>`, `--send help`.\n")
+        self.assertOneProblem(docs_check.check_readme(root), "--hidden", "src/app/launch_options.cpp")
+
+    # An option named outside code, or as part of a longer one, does not count.
+    def test_an_option_only_in_prose_or_inside_another_is_missing(self):
+        root = self.program("Start it with --hidden. `--pipe x`, `--send-all`, `--send y`.\n")
+        self.assertOneProblem(docs_check.check_readme(root), "--hidden")
+        root = self.program("`--hiddenness`, `--pipe x`, `--send y`.\n")
+        self.assertOneProblem(docs_check.check_readme(root), "--hidden")
+
+    def test_a_key_that_does_not_exist_is_named_with_its_line(self):
+        root = self.program("`--pipe a` `--hidden` `--send b`\n`--send set window.background.red 0`\n")
+        self.assertOneProblem(docs_check.check_readme(root), "README.md:2", "window.background.red")
+
+    # Files and other dotted names are not keys: only a known group's first word makes one.
+    def test_names_outside_the_settings_groups_are_not_keys(self):
+        root = self.program("`--pipe a` `--hidden` `--send b` `settings.cfg` `ocelot.exe` `docs/INDEX.md`\n")
+        self.assertEqual(docs_check.check_readme(root), [])
+
+    # Without the program's files (another repo's docs), there is nothing to compare with.
+    def test_without_the_programs_files_nothing_is_checked(self):
+        root = self.repo({"README.md": "`--anything` `window.nothing`\n"})
+        self.assertEqual(docs_check.check_readme(root), [])
+
+
 class Report(RepoTest):
     def test_dates_in_current_docs_are_warned_of(self):
         root = self.repo({"README.md": "Built 2026-11-25.\nFixed on Nov 25.\n"})

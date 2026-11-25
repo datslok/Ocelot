@@ -70,7 +70,7 @@ Milestone: a window, driven from the command line.
   - [x] 1. CRC-32 in `base/`; zlib with stored (uncompressed) blocks and Adler-32 in `compression/`
   - [x] 2. A PNG writer in `image/`: 8-bit RGB, one IDAT
   - [x] 3. The `screenshot <file>` command; the `drive-browser` skill takes screenshots
-- [ ] The docs check names launch options missing from `README.md` and setting keys it names that do not exist
+- [x] The docs check names launch options missing from `README.md` and setting keys it names that do not exist: `readme-check`
 
 ## Phase 1: Text
 

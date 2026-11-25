@@ -363,6 +363,65 @@ def check_os_clock(root):
     return problems
 
 
+# ---- The README against the program ----
+
+# Where the program names its launch options and settings keys: the list printed for a wrong option, and the test
+# that keeps every key as it is. Read from there, so the check never keeps a list of its own.
+OPTIONS_FILE = "src/app/launch_options.cpp"
+KEYS_FILE = "tests/browser_settings_test.cpp"
+KEYS_TEST = "theBrowserSettingsKeysAreKept"
+
+
+def launch_options(root):
+    file = root / OPTIONS_FILE
+    if not file.is_file():
+        return []
+    found = re.search(r'"Options: ([^"]*)"', file.read_text(encoding="utf-8"))
+    return re.findall(r"--[a-z][a-z-]*", found.group(1)) if found else []
+
+
+def setting_keys(root):
+    file = root / KEYS_FILE
+    if not file.is_file():
+        return set()
+    text = file.read_text(encoding="utf-8")
+    start = text.find(f"TEST({KEYS_TEST})")
+    if start < 0:
+        return set()
+    body = text[start:text.find("\n}", start)]
+    return set(re.findall(r"([a-z][A-Za-z0-9]*(?:\.[A-Za-z0-9]+)+)=", body))
+
+
+# Dotted names in code spans whose first word is a settings group: settings.cfg or docs/INDEX.md are not keys.
+def named_keys(span, groups):
+    names = re.findall(r"(?<![\w./-])([a-z][A-Za-z0-9]*(?:\.[A-Za-z0-9]+)+)", span)
+    return [name for name in names if name.split(".")[0] in groups]
+
+
+# README.md names every launch option, in code, and only settings keys that exist, so a new or renamed option or
+# setting cannot leave it behind. Names only: whether it describes them well is left to the docs review.
+def check_readme(root):
+    options = launch_options(root)
+    keys = setting_keys(root)
+    readme = root / "README.md"
+    if not readme.is_file():
+        return []
+    spans = [(number, span) for number, line in prose_lines(readme.read_text(encoding="utf-8"))
+             for span in backticked(line)]
+    problems = []
+    for option in options:
+        mention = re.compile(rf"(?<![\w-]){re.escape(option)}(?![\w-])")
+        if not any(mention.search(span) for _, span in spans):
+            problems.append(f"README.md does not name the launch option `{option}` ({OPTIONS_FILE})")
+    groups = {key.split(".")[0] for key in keys}
+    for number, span in spans:
+        for name in named_keys(span, groups):
+            if name not in keys:
+                problems.append(f"README.md:{number}: names the setting `{name}`, which does not exist (every key: "
+                                f"{KEYS_FILE})")
+    return problems
+
+
 # ---- Repeated text ----
 
 
@@ -399,7 +458,7 @@ def check_repeats(root):
 def all_problems(root):
     return (check_budgets(root) + check_rule_lines(root) + check_roadmap_steps(root) + check_paths(root)
             + check_index(root) + check_coverage(root) + check_layers(root) + check_os_headers(root)
-            + check_os_clock(root)
+            + check_os_clock(root) + check_readme(root)
             + check_repeats(root))
 
 
