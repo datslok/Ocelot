@@ -60,8 +60,8 @@ Milestone: a window, driven from the command line.
 - [ ] SDL3 window and input; a CPU pixel buffer presented only when it changed, no CPU when idle: `window`, [plan](docs/research/WINDOW.md)
   - [x] 1. SDL 3.4.20 fetched by `tools/fetch_sdl.py` (SHA-256 checked), static, unused subsystems off
   - [x] 2. `base/`: rects and a pixel buffer (one 32-bit format, fills, damaged rects merged)
-  - [ ] 3. `platform::Window`: video only, timer resolution left alone, waking from the pipe's thread; close quits
-  - [ ] 4. `--hidden`, a window never shown, so the `drive-browser` skill's copies stay out of sight
+  - [x] 3. `platform::Window`: video only, timer resolution left alone, waking from the pipe's thread; close quits
+  - [x] 4. `--hidden`, a window never shown, so the `drive-browser` skill's copies stay out of sight
   - [ ] 5. Damaged rects copied to the window surface; resize and live drag repaint; the display scale kept
   - [ ] 6. Input as our own events: keys (HID usages), text, mouse, wheel; a setting printing them
   - [ ] 7. Idle measured: RAM and wakes per second of an open window, in the build log

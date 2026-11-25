@@ -21,5 +21,5 @@ TEST(theBrowserSettingsKeysAreKept) {
     for (const core::SettingEntry& entry : core::captureSettings(app::walkOf(settings))) {
         keys += entry.key + "=" + entry.value + " ";
     }
-    CHECK_EQUAL(keys, "commands.enabled=true commands.pipe=\"main\" ");
+    CHECK_EQUAL(keys, "commands.enabled=true commands.pipe=\"main\" window.width=1024 window.height=768 ");
 }

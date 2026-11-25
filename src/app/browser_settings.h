@@ -2,12 +2,14 @@
 
 #include "core/settings_visitor.h"
 #include "platform/command_pipe.h"
+#include "platform/window.h"
 
 namespace app {
 
 // Every system's settings, one group each: the tree settings.cfg, --set and the settings commands walk.
 struct BrowserSettings {
     platform::CommandPipeSettings commands;
+    platform::WindowSettings window;
 };
 
 // The walk over the settings, which must outlive it.

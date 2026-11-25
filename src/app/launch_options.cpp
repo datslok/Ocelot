@@ -8,7 +8,8 @@ namespace app {
 
 namespace {
 
-constexpr const char* optionList = "Options: --pipe <name>, --set <key=value>, --fake-clock, --send <command...>";
+constexpr const char* optionList =
+    "Options: --pipe <name>, --set <key=value>, --fake-clock, --hidden, --send <command...>";
 
 // The word after an option, which must be there.
 const std::string& valueAfter(const std::vector<std::string>& arguments, std::size_t& index, const char* missing) {
@@ -49,6 +50,11 @@ LaunchOptions parseLaunchOptions(const std::vector<std::string>& arguments) {
                 throw std::invalid_argument("--fake-clock was given twice");
             }
             options.fakeClock = true;
+        } else if (argument == "--hidden") {
+            if (options.hidden) {
+                throw std::invalid_argument("--hidden was given twice");
+            }
+            options.hidden = true;
         } else {
             throw std::invalid_argument("Unknown option \"" + argument + "\". " + optionList);
         }

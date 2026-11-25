@@ -14,6 +14,8 @@ namespace app {
  *   --set <key=value>    a setting over settings.cfg, as typed; given any number of times
  *   --fake-clock         time stands still until the advance command moves it (tests, docs/architecture/clock.md);
  *                        an option, never a setting, so a saved file can never fake someone's clock
+ *   --hidden             the window is never shown (Claude's copies, docs/architecture/window.md); an option, never
+ *                        a setting, so a saved file can never hide someone's browser
  *   --send <command...>  every later word is one command for a running browser; prints its reply and exits
  * Any order before --send, each once except --set.
  */
@@ -21,6 +23,7 @@ struct LaunchOptions {
     std::optional<std::string> pipe;
     std::vector<core::SettingEntry> settings;
     bool fakeClock = false;
+    bool hidden = false;
     std::optional<std::vector<std::string>> send;
 };
 

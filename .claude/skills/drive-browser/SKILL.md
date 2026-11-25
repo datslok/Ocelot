@@ -19,7 +19,7 @@ From PowerShell, in one step from start to cleanup. It runs in a folder of its o
 $exe = (Resolve-Path build/release/ocelot.exe).Path
 $work = "<scratchpad>\ocelot-run"
 New-Item -ItemType Directory -Force $work | Out-Null
-Start-Process -FilePath $exe -ArgumentList "--pipe", "claude", "--fake-clock" -WorkingDirectory $work -WindowStyle Hidden
+Start-Process -FilePath $exe -ArgumentList "--pipe", "claude", "--hidden", "--fake-clock" -WorkingDirectory $work -WindowStyle Hidden
 $answered = $false
 foreach ($try in 1..50) { & $exe --pipe claude --send clock *> $null; if ($LASTEXITCODE -eq 0) { $answered = $true; break }; Start-Sleep -Milliseconds 100 }
 if (-not $answered) { "Ocelot never answered" }
@@ -34,5 +34,6 @@ Get-CimInstance Win32_Process -Filter "name = 'ocelot.exe'" | Select-Object Proc
 - **Yours always carry `--pipe claude`,** or `--pipe claude-<something>` to run several side by side; never touch any other. The process check shows each copy's command line.
 - **Wait until it answers:** `--send` fails until the pipe is open (a fraction of a second); the loop above retries `clock` for up to 5 s. If it never answers, read the copy's output (`-RedirectStandardError` to a file in `$work`) before starting another.
 - **`--fake-clock`** when the result must not depend on time: time stands still until `advance`. Leave it out to see real time.
-- **Launch options:** `--pipe <name>`, `--set key=value` (a setting for this run only, never saved), `--fake-clock`. `screenshot` and `--hidden` arrive with the window.
+- **`--hidden` always:** the window is made but never shown, so nothing appears on the user's screen.
+- **Launch options:** `--pipe <name>`, `--set key=value` (a setting for this run only, never saved), `--fake-clock`, `--hidden`. `screenshot` arrives after the window step.
 - Each command prints its reply; a failed one goes to standard error with exit code 1.
