@@ -8,18 +8,18 @@ paths:
 
 Pick the narrowest home. One home per fact; elsewhere, link to it.
 
-| Kind | Home |
-|---|---|
-| A step, planned or done: one short line, its branch, the doc with its plan | `ROADMAP.md` |
-| How it works now | `docs/architecture/<system>.md`, its `Covers:` line naming its folders |
-| Why, what was tried and measured (at most 10 bullets a branch) | `docs/BUILDLOG.md` |
-| Research and sources | `docs/research/<TOPIC>.md`, listed in `docs/INDEX.md` |
-| Features, controls | `README.md` |
-| A rule for almost every task | root `CLAUDE.md` |
-| A rule for one folder | `src/<folder>/CLAUDE.md` |
-| A rule across folders | `.claude/rules/<name>.md` with `paths:` |
-| A procedure | `.claude/skills/<name>/SKILL.md` |
-| A check a tool can make | a test or a hook, not a rule |
+| Kind | Home | Read by Claude |
+|---|---|---|
+| A step, planned or done: one short line, its branch, the doc with its plan | `ROADMAP.md` | When looked up |
+| How it works now | `docs/architecture/<system>.md`, its `Covers:` line naming its folders | When looked up, from `docs/INDEX.md` |
+| Why, what was tried and measured (at most 10 bullets a branch) | `docs/BUILDLOG.md` | When looked up |
+| Research and sources | `docs/research/<TOPIC>.md`, listed in `docs/INDEX.md` | When looked up |
+| Features, controls | `README.md` | When looked up |
+| A rule for almost every task | root `CLAUDE.md` | Every session, in full |
+| A rule for one folder | `src/<folder>/CLAUDE.md` | Only when files in that folder are touched |
+| A rule across folders | `.claude/rules/<name>.md` with `paths:` | Only when matching files are touched |
+| A procedure | `.claude/skills/<name>/SKILL.md` | Only when the skill is invoked |
+| A check a tool can make | a test or a hook, not a rule | Never needs reading: it fails loudly |
 
 - **Written for a reader:** short paragraphs of one idea, headings, bullets with a bold lead-in, tables where data is tabular. In files Claude reads as rules, no paragraph past four sentences.
 - Dense: no history or dates outside `BUILDLOG.md` and `ROADMAP.md`. When behaviour changes, rewrite its section; do not append.
