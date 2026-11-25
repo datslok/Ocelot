@@ -47,7 +47,12 @@ Milestone: a window, driven from the command line.
   - [x] 1. OS headers (Windows, POSIX, SDL) only in `platform/`, in `docs_check.py`'s include scan
   - [x] 2. `tools/format_check.py`: every C++ file of ours matches `.clang-format`, run by `visible_tests.ps1`
   - [x] 3. Git hooks refuse personal details (home folders, emails, a private list outside the repo): `tools/githooks/`
-- [ ] Settings structs with `visit()`, `settings.cfg`, the command registry, the local command socket (`--send`)
+- [ ] Settings with `visit()`, `settings.cfg`, commands, `--send` over a named pipe: `settings-commands`, [plan](docs/research/SETTINGS_COMMANDS.md)
+  - [ ] 1. The settings visitor: each field named once, typed, with limits and start-up-only fields
+  - [ ] 2. `settings.cfg`: changed values only, unknown keys kept, saved atomically; `--set` on top
+  - [ ] 3. The command registry and the settings commands (`help`, `set`, `get`, `list`, `reset`, `save-settings`)
+  - [ ] 4. The pipe in `platform/`: current user only, a thread asleep until a line; `--send`, `--pipe`
+  - [ ] 5. The Stop hook and docs look for `--pipe claude` instead of `--port 47620`
 - [ ] The clock interface (real and fake), `--headless`, the `drive-browser` skill (hidden copy, `screenshot`, `quit`)
 - [ ] SDL3 window and input; a CPU pixel buffer presented only when it changed, waiting for input when idle
 
