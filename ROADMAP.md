@@ -62,7 +62,7 @@ Milestone: a window, driven from the command line.
   - [x] 2. `base/`: rects and a pixel buffer (one 32-bit format, fills, damaged rects merged)
   - [x] 3. `platform::Window`: video only, timer resolution left alone, waking from the pipe's thread; close quits
   - [x] 4. `--hidden`, a window never shown, so the `drive-browser` skill's copies stay out of sight
-  - [ ] 5. Damaged rects copied to the window surface; resize and live drag repaint; the display scale kept
+  - [x] 5. Damaged rects copied to the window surface; resize and live drag repaint; the display scale kept
   - [ ] 6. Input as our own events: keys (HID usages), text, mouse, wheel; a setting printing them
   - [ ] 7. Idle measured: RAM and wakes per second of an open window, in the build log
 - [ ] `screenshot` from the pixel buffer, never the OS window

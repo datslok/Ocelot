@@ -1,5 +1,6 @@
 #include "app/browser_settings.h"
 #include "app/launch_options.h"
+#include "app/picture.h"
 #include "core/clock.h"
 #include "core/clock_commands.h"
 #include "core/command_registry.h"
@@ -33,7 +34,7 @@ int sendAndPrint(const std::string& pipe, const std::vector<std::string>& words)
     return reply.ok ? 0 : 1;
 }
 
-// A running browser: a window, empty so far, and the command pipe, until the window closes or quit.
+// A running browser: a window showing its background, and the command pipe, until the window closes or quit.
 // The clock is the real one, or with --fake-clock one standing still until advanced (docs/architecture/clock.md).
 int runBrowser(const app::BrowserSettings& settings, core::SavedSettings& saved, const app::LaunchOptions& options) {
     core::RealClock realClock;
@@ -56,6 +57,9 @@ int runBrowser(const app::BrowserSettings& settings, core::SavedSettings& saved,
                              .width = settings.window.width,
                              .height = settings.window.height,
                              .hidden = options.hidden});
+    app::Picture picture(window, settings.window.background);
+    window.setLiveRepaint([&picture] { picture.showWhole(); });
+    picture.showWhole();
     std::optional<platform::CommandPipeServer> server;
     if (settings.commands.enabled) {
         server.emplace(settings.commands.name, [&window] { window.wake(); });
@@ -66,6 +70,8 @@ int runBrowser(const app::BrowserSettings& settings, core::SavedSettings& saved,
         for (const platform::WindowEvent event : window.waitForEvents()) {
             if (event == platform::WindowEvent::closeRequested) {
                 quitting = true;
+            } else if (event == platform::WindowEvent::repaintNeeded) {
+                picture.showWhole();
             }
         }
         if (server) {
@@ -73,6 +79,8 @@ int runBrowser(const app::BrowserSettings& settings, core::SavedSettings& saved,
                 server->reply(request.id, core::encodeReply(registry.execute(request.line)));
             }
         }
+        // A command may have changed what is shown (window.background).
+        picture.showChanges();
     }
     return 0;
 }

@@ -1,15 +1,21 @@
 #pragma once
 
+#include "base/pixel_buffer.h"
+#include "base/rect.h"
 #include "core/settings_visitor.h"
 
 #include <atomic>
 #include <chrono>
 #include <cstdint>
+#include <exception>
+#include <functional>
 #include <optional>
+#include <span>
 #include <string>
 #include <vector>
 
 struct SDL_Window;
+union SDL_Event;
 
 namespace platform {
 
@@ -21,12 +27,22 @@ namespace platform {
  *   and which keeps the CPU from its power-saving states.
  * - The window exists before the first wait: without one SDL's wait polls every millisecond.
  * - One window at a time, made and used on the main thread; wake() alone may be called from any thread.
+ * - Pixels reach the screen through SDL's window surface: a GDI bitmap on Windows, copied to the screen only where
+ *   present() is told something changed.
  */
 
-// The window's size when it opens, in pixels.
+// The colour behind everything, 0 to 255 each: white, the canvas colour CSS gives a page without one.
+struct BackgroundSettings {
+    int red = 255;
+    int green = 255;
+    int blue = 255;
+};
+
+// The window's size when it opens, in pixels, and its background.
 struct WindowSettings {
     int width = 1024;
     int height = 768;
+    BackgroundSettings background;
 };
 
 void visit(WindowSettings& settings, core::SettingsVisitor& visitor);
@@ -44,6 +60,8 @@ enum class WindowEvent {
     closeRequested,
     // wake() was called: something on another thread has work for the main thread.
     woken,
+    // The window's pixels need showing again whole: its size or display scale changed, or it was uncovered.
+    repaintNeeded,
 };
 
 class Window {
@@ -55,9 +73,27 @@ public:
     Window(const Window&) = delete;
     Window& operator=(const Window&) = delete;
 
+    // The size in pixels, which on Windows are the screen's own (docs/research/WINDOW.md, "High DPI").
     int width() const;
     int height() const;
     bool isShown() const;
+
+    // The monitor's scale: 1.0 at 100%, 1.5 at 150%. Kept for devicePixelRatio, which layout will read.
+    float displayScale() const;
+
+    // Resizes it as a user would, bringing repaintNeeded.
+    void setSize(int width, int height);
+
+    // Copies the rects of the buffer into the window and shows them; parts outside the buffer or the window are
+    // left out. A minimised window, with nothing to show, takes nothing.
+    void present(const base::PixelBuffer& buffer, std::span<const base::Rect> rects);
+
+    // The pixel the window last got at x, y, as 0x00RRGGBB: for tests, as screenshots come from the buffer.
+    base::Pixel shownPixel(int x, int y) const;
+
+    // Called while the user drags an edge, when Windows runs its own loop and waitForEvents does not return: about
+    // every 10 ms, from inside that loop on the main thread. It should repaint whole and present.
+    void setLiveRepaint(std::function<void()> repaint);
 
     // Sleeps until at least one event, or until the timeout passes (then returns none). Without a timeout it waits
     // as long as it takes, which is what the main loop does.
@@ -70,7 +106,12 @@ public:
     void requestClose();
 
 private:
+    static bool watchEvent(void* self, SDL_Event* event);
+
     SDL_Window* window = nullptr;
+    std::function<void()> liveRepaint;
+    // An exception thrown by liveRepaint, which cannot cross SDL's C code: rethrown by the next wait.
+    std::exception_ptr liveRepaintFailure;
     std::uint32_t wakeEventType = 0;
     std::atomic<bool> wakePending = false;
 };
