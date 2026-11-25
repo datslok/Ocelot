@@ -42,4 +42,5 @@ A running Ocelot takes commands from the command line, over a pipe only your Win
 | `ocelot.exe --send help` | Lists the commands of the running Ocelot; add `--pipe <name>` before `--send` for another one |
 | `ocelot.exe --send list` | Every setting, its value and what it takes |
 | `ocelot.exe --send set <key> <value>` | Changes a setting now; `save-settings` keeps it |
+| `ocelot.exe --send screenshot <file.png>` | Saves the window's picture as a PNG, the same whether shown, hidden or covered |
 | `ocelot.exe --send quit` | Closes it, as does closing its window |

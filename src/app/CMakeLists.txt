@@ -3,10 +3,13 @@ add_library(app STATIC
     browser_settings.cpp
     picture.cpp
     appearance.cpp
+    screenshot_command.cpp
 )
 target_link_libraries(app PUBLIC
     core
     platform
+PRIVATE
+    image
 )
 
 add_executable(ocelot

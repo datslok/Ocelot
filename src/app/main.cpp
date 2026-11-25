@@ -1,6 +1,7 @@
 #include "app/browser_settings.h"
 #include "app/launch_options.h"
 #include "app/picture.h"
+#include "app/screenshot_command.h"
 #include "core/clock.h"
 #include "core/clock_commands.h"
 #include "core/command_registry.h"
@@ -70,6 +71,7 @@ int runBrowser(const app::BrowserSettings& settings, core::SavedSettings& saved,
     app::Picture picture(window, settings.appearance);
     window.setRepaint([&picture] { picture.showWhole(); });
     picture.showWhole();
+    app::addScreenshotCommand(registry, picture);
     std::optional<platform::CommandPipeServer> server;
     if (settings.commands.enabled) {
         server.emplace(settings.commands.name, [&window] { window.wake(); });
