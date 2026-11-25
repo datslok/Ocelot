@@ -22,6 +22,7 @@ Every doc, one line each.
 | `docs/research/LIGHTWEIGHT.md` | How browsers keep RAM and CPU low (processes, background tabs, timers, gaming modes, EcoQoS) and what Ocelot takes |
 | `docs/research/CLOCK_HEADLESS.md` | Clocks tests can fake, headless runs and hidden copies in shipped browsers; what Ocelot takes |
 | `docs/research/SETTINGS_COMMANDS.md` | How browsers store settings and are driven from outside; why a named pipe, not a port |
+| `docs/research/WINDOW.md` | Waiting with no CPU, presenting CPU pixels, high DPI and input with SDL3, how SDL3 is built; what Ocelot takes |
 | `.claude/skills/compact-docs/SKILL.md` | Shrinking a doc under its budget without losing a fact |
 | `.claude/skills/drive-browser/SKILL.md` | Driving the user's copy or a hidden copy of Claude's own, and closing it in the same step |
 | `.claude/skills/docs-review/SKILL.md` | The docs review at the end of a phase |

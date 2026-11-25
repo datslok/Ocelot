@@ -57,8 +57,15 @@ Milestone: a window, driven from the command line.
   - [x] 1. `core::Clock`: a monotonic and a wall clock, real and fake (still until advanced, a fixed start date)
   - [x] 2. The `clock` and `advance` commands; `--fake-clock`
   - [x] 3. The `drive-browser` skill: a hidden copy on `--pipe claude`, driven, quit and checked in one step
-- [ ] SDL3 window and input; a CPU pixel buffer presented only when it changed, waiting for input when idle
-- [ ] `--hidden` (a window never shown) and `screenshot` from the pixel buffer, never the OS window
+- [ ] SDL3 window and input; a CPU pixel buffer presented only when it changed, no CPU when idle: `window`, [plan](docs/research/WINDOW.md)
+  - [ ] 1. SDL 3.4.20 fetched by `tools/fetch_sdl.py` (SHA-256 checked), static, unused subsystems off
+  - [ ] 2. `base/`: rects and a pixel buffer (one 32-bit format, fills, damaged rects merged)
+  - [ ] 3. `platform::Window`: video only, timer resolution left alone, waking from the pipe's thread; close quits
+  - [ ] 4. `--hidden`, a window never shown, so the `drive-browser` skill's copies stay out of sight
+  - [ ] 5. Damaged rects copied to the window surface; resize and live drag repaint; the display scale kept
+  - [ ] 6. Input as our own events: keys (HID usages), text, mouse, wheel; a setting printing them
+  - [ ] 7. Idle measured: RAM and wakes per second of an open window, in the build log
+- [ ] `screenshot` from the pixel buffer, never the OS window
 
 ## Phase 1: Text
 
