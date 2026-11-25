@@ -31,7 +31,7 @@ GCC from MSYS2's UCRT64 environment (`C:\msys64\ucrt64\bin`; `gcc` for others' C
 - **Includes from `src/`:** `#include "base/utf8.h"` from any folder (rule 6).
 - **Programs at the top of the build folder:** `build/release/ocelot.exe`, `build/release/tests.exe`.
 
-Each folder has its own `CMakeLists.txt` that only lists its target, its files one per line and its dependencies (rule 5): `src/base/`, `src/core/`, `src/platform/` and `src/app/` are the static libraries `base`, `core`, `platform` (which links Windows' `advapi32` for the pipe's security) and `app`; `src/app/` also makes the program `ocelot`, and `tests/` the program `tests`, which links all four.
+Each folder has its own `CMakeLists.txt` that only lists its target, its files one per line and its dependencies (rule 5): `src/base/`, `src/core/`, `src/compression/`, `src/image/`, `src/platform/` and `src/app/` are the static libraries `base`, `core`, `compression`, `image`, `platform` (which links Windows' `advapi32` for the pipe's security) and `app`; `src/app/` also makes the program `ocelot`, and `tests/` the program `tests`, which links all four.
 
 ## `third_party/`: others' code
 

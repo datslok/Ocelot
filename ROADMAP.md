@@ -66,7 +66,10 @@ Milestone: a window, driven from the command line.
   - [x] 6. Input as our own events: keys (HID usages), text, mouse, wheel; a setting printing them
   - [x] 7. `appearance.colorScheme` (dark by default, the spec's way) replaces `window.background`
   - [x] 8. Idle measured: RAM and wakes per second of an open window, in the build log
-- [ ] `screenshot` from the pixel buffer, never the OS window
+- [x] `screenshot` from the pixel buffer, never the OS window: `screenshot`, [plan](docs/research/CLOCK_HEADLESS.md)
+  - [x] 1. CRC-32 in `base/`; zlib with stored (uncompressed) blocks and Adler-32 in `compression/`
+  - [x] 2. A PNG writer in `image/`: 8-bit RGB, one IDAT
+  - [x] 3. The `screenshot <file>` command; the `drive-browser` skill takes screenshots
 - [ ] The docs check names launch options missing from `README.md` and setting keys it names that do not exist
 
 ## Phase 1: Text

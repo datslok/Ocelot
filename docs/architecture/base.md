@@ -2,7 +2,7 @@
 
 Covers: `src/base/`
 
-The lowest layer (`docs/LAYOUT.md`): small pieces every other folder may use, with no dependencies of its own. So far: UTF-8, rects, damage and the pixel buffer.
+The lowest layer (`docs/LAYOUT.md`): small pieces every other folder may use, with no dependencies of its own. So far: UTF-8, rects, damage, the pixel buffer and CRC-32.
 
 ## UTF-8 (`base/utf8.h`)
 
@@ -51,4 +51,8 @@ The picture the engine draws into: rows top-down with no padding, one `Pixel` (`
 | `takeDamage()` | The changed rects since the last call |
 
 **Cost:** 4 bytes a pixel, 8.3 MB at 1920 by 1080; a fill touches only its rect.
+
+## CRC-32 (`base/crc32.h`)
+
+`crc32(bytes, crc)`: the checksum ending every PNG chunk (and gzip's and ZIP's): the reflected polynomial `0xEDB88320`, starting from all ones and inverted at the end; pass a previous result to continue over more bytes. One look-up per byte in a 256-entry table made at compile time. Tests (`tests/checksum_test.cpp`): `"123456789"` gives the standard check value `0xCBF43926`, `"IEND"` the CRC every PNG ends with, and two pieces give the whole.
 

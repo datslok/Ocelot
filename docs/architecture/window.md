@@ -1,6 +1,6 @@
 # Window
 
-Covers: `src/platform/window`, `src/platform/input`, `src/app/picture`, `src/app/appearance`
+Covers: `src/platform/window`, `src/platform/input`, `src/app/picture`, `src/app/appearance`, `src/app/screenshot_command`
 
 The browser's window, through SDL3 (`platform/window.h`). Why each choice: `docs/research/WINDOW.md`. The rest of the engine never sees SDL: it gets `WindowEvent`s, and the header names SDL's window type only as a forward declaration.
 
@@ -62,6 +62,10 @@ What the window shows: the colour scheme's canvas alone until pages paint (phase
 
 **The colour scheme** (`app/appearance.h`, until the `browser/` layer exists): the live setting `appearance.colorScheme`, `dark` (the default) or `light`, the CSS keywords. `canvasColor` gives the `Canvas` system colour, Chromium's: `#121212` dark, `#FFFFFF` light. Pages will see the scheme in `prefers-color-scheme`, and one declaring no scheme renders light, the spec's way (`docs/research/COLOR_SCHEME.md`).
 
+## Screenshots (`app/screenshot_command`)
+
+`screenshot <file>` saves the picture as a PNG (`docs/architecture/image.md`): from the buffer, never the screen, so a hidden or covered window gives the same file. It paints what is not yet painted first, as a command earlier in the same batch (a new colour scheme) is shown only after the batch. A relative name is in the folder the browser started in. Refused: no file name or more than one, a minimised window (no pixels), a file that cannot be written. Replies `Saved 400x300 to dark.png`.
+
 ## The main loop (`app/main.cpp`)
 
 The window is made first, then the picture (shown whole once), then the command pipe, which wakes the window; the pipe is closed first. Each turn: wait; quit on `closeRequested`, show whole on `repaintNeeded`, print input on `input` if asked; run every command line the pipe took; show what the commands changed (a new colour scheme). With `commands.enabled` off there is just the window.
@@ -70,4 +74,4 @@ The window is made first, then the picture (shown whole once), then the command 
 
 ## Tests
 
-`tests/window_test.cpp`, on hidden windows: the size and not being shown, a new window asking to be painted, a wait timing out, a wake from another thread ending a wait, wakes before a wait being one, `requestClose`, the display scale, `present` copying only its rects and clipping to both sides, a resize asking for a repaint, an expose repainted at once and once only. `tests/input_test.cpp`: each event's line, and each kind sent through SDL by `simulate` and read back, control keys without a character, input kept in order and taken once. `tests/picture_test.cpp`: the scheme's canvas shown whole, the buffer following the window's size, a scheme change repainted once. `tests/appearance_test.cpp`: each scheme's canvas colour, dark by default. The live repaint during a drag is checked by eye.
+`tests/window_test.cpp`, on hidden windows: the size and not being shown, a new window asking to be painted, a wait timing out, a wake from another thread ending a wait, wakes before a wait being one, `requestClose`, the display scale, `present` copying only its rects and clipping to both sides, a resize asking for a repaint, an expose repainted at once and once only. `tests/input_test.cpp`: each event's line, and each kind sent through SDL by `simulate` and read back, control keys without a character, input kept in order and taken once. `tests/picture_test.cpp`: the scheme's canvas shown whole, the buffer following the window's size, a scheme change repainted once. `tests/appearance_test.cpp`: each scheme's canvas colour, dark by default. `tests/screenshot_command_test.cpp`: the PNG's size and first pixel, a scheme changed but not yet painted, bad uses refused. The live repaint during a drag is checked by eye.

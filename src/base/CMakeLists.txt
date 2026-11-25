@@ -3,4 +3,5 @@ add_library(base STATIC
     rect.cpp
     damage.cpp
     pixel_buffer.cpp
+    crc32.cpp
 )

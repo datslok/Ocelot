@@ -4,14 +4,14 @@ Folders under `src/`, lowest layer first. A folder includes only from folders in
 
 | Layer | Folder | Holds |
 |---|---|---|
-| 0 | `base/` | Strings, UTF-8, geometry (points, rects, 2D transforms), damage, the pixel buffer, hashing, checked arithmetic |
+| 0 | `base/` | Strings, UTF-8, geometry (points, rects, 2D transforms), damage, the pixel buffer, hashing, CRC-32, checked arithmetic |
 | 1 | `core/` | Settings visitor, commands, job system, profiler |
 | 1 | `unicode/` | Character data generated from the UCD, line breaking, bidi |
 | 2 | `gc/` | The garbage-collected heap shared by JS and the DOM |
 | 2 | `text/` | Font parsing, glyph rasterizer, glyph cache, shaping |
-| 2 | `compression/` | Inflate, brotli |
-| 2 | `image/` | PNG, JPEG, GIF decoders |
+| 2 | `compression/` | Inflate, brotli, zlib streams (stored blocks for now), Adler-32 |
 | 3 | `net/` | URL, TLS, HTTP, cookies, cache |
+| 3 | `image/` | PNG, JPEG, GIF decoders and the PNG writer (above `compression/`, which PNG needs) |
 | 3 | `adblock/` | Filter parsing, token index, matching |
 | 3 | `js/` | The JavaScript engine |
 | 4 | `dom/` | Nodes, the tree, events |

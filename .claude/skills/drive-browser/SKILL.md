@@ -5,7 +5,7 @@ description: Use when you need to look at or control a running Ocelot (its setti
 
 # Drive the browser by commands
 
-Commands reach a running Ocelot over a named pipe only the user's Windows account can open: `help`, every setting by its `settings.cfg` key (`set`, `get`, `list`, `reset`, `save-settings`), `clock`, `advance <ms>` (with `--fake-clock`), `quit`. How they work: `docs/architecture/settings-and-commands.md`, `docs/architecture/clock.md`.
+Commands reach a running Ocelot over a named pipe only the user's Windows account can open: `help`, every setting by its `settings.cfg` key (`set`, `get`, `list`, `reset`, `save-settings`), `clock`, `advance <ms>` (with `--fake-clock`), `screenshot <file>`, `quit`. How they work: `docs/architecture/settings-and-commands.md`, `docs/architecture/clock.md`.
 
 ## The user's copy
 
@@ -25,6 +25,7 @@ foreach ($try in 1..50) { & $exe --pipe claude --send clock *> $null; if ($LASTE
 if (-not $answered) { "Ocelot never answered" }
 & $exe --pipe claude --send list
 & $exe --pipe claude --send advance 16.667
+& $exe --pipe claude --send screenshot shot.png
 & $exe --pipe claude --send quit
 Start-Sleep -Milliseconds 300
 Get-CimInstance Win32_Process -Filter "name = 'ocelot.exe'" | Select-Object ProcessId, CommandLine
@@ -35,5 +36,6 @@ Get-CimInstance Win32_Process -Filter "name = 'ocelot.exe'" | Select-Object Proc
 - **Wait until it answers:** `--send` fails until the pipe is open (a fraction of a second); the loop above retries `clock` for up to 5 s. If it never answers, read the copy's output (`-RedirectStandardError` to a file in `$work`) before starting another.
 - **`--fake-clock`** when the result must not depend on time: time stands still until `advance`. Leave it out to see real time.
 - **`--hidden` always:** the window is made but never shown, so nothing appears on the user's screen.
-- **Launch options:** `--pipe <name>`, `--set key=value` (a setting for this run only, never saved), `--fake-clock`, `--hidden`. `screenshot` arrives after the window step.
+- **Launch options:** `--pipe <name>`, `--set key=value` (a setting for this run only, never saved), `--fake-clock`, `--hidden`.
+- **`screenshot <file>`** saves the window's picture as a PNG (relative to `$work`), the same hidden or shown; read the file to look at it. Set the size first with `--set window.width=800` and `--set window.height=600` when it matters.
 - Each command prints its reply; a failed one goes to standard error with exit code 1.

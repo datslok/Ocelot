@@ -51,3 +51,19 @@ HR-Time coarsens what pages read: 100 µs or coarser by default, 5 µs or coarse
 - **Screenshots come from the CPU pixel buffer,** never the OS window, so a hidden or covered window and a headless run give the same pixels. They arrive with that buffer (the window step).
 - **A hidden copy for Claude now:** `--pipe claude`, driven by commands, quit and checked in the same step (the `drive-browser` skill); `--hidden` (a window never shown, as Chrome's cloaked HWND) and `screenshot` join when the window exists.
 - **Viewport by default 800 by 600** for headless and reference pages, as Chrome and Ladybird.
+
+## Screenshots
+
+| Who | Gives | Source |
+|---|---|---|
+| WebDriver, "Take Screenshot" | The page as a PNG, base64-encoded in the reply | [WebDriver §17.1](https://w3c.github.io/webdriver/#take-screenshot) |
+| Chrome's DevTools protocol | `Page.captureScreenshot`: PNG by default, JPEG or WebP on request | [Page domain](https://chromedevtools.github.io/devtools-protocol/tot/Page/#method-captureScreenshot) |
+| Chrome headless | `--screenshot` writes `screenshot.png` | [headless](https://developer.chrome.com/docs/chromium/headless) |
+| Firefox, Ladybird | `--screenshot [path]`; Ladybird's `--headless=screenshot` (above) | (above) |
+
+**PNG without compression:** a PNG holds its rows, each led by a filter byte, in a zlib stream ([PNG §10](https://www.w3.org/TR/png-3/#10Compression)); deflate allows stored blocks, a header byte, `LEN` and its one's complement `NLEN`, then up to 65535 bytes as they are ([RFC 1951 §3.2.4](https://www.rfc-editor.org/rfc/rfc1951#section-3.2.4)); zlib adds a 2-byte header and an Adler-32 of the data ([RFC 1950](https://www.rfc-editor.org/rfc/rfc1950)). Each chunk ends with a CRC-32 of its type and data ([PNG §5.3](https://www.w3.org/TR/png-3/#5Chunk-layout)).
+
+### What Ocelot takes
+
+- **`screenshot <file>`** writes the pixel buffer as a PNG: 8-bit RGB, filter 0 on every row, stored blocks (the user's pick: exact and small to write; real compression replaces them with phase 4's compression work). 2.4 MB at 1024 by 768.
+- **From the buffer, never the screen,** so a hidden or covered window gives the same file.
