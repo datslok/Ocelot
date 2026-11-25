@@ -3,6 +3,8 @@
 Run from the repo root: python -I tools/test_docs_check.py (docs/architecture/docs-check.md)
 """
 
+import contextlib
+import io
 import sys
 import tempfile
 import unittest
@@ -285,6 +287,61 @@ class Repeats(RepoTest):
             "README.md": f"```\n{TWELVE}\n```\n",
         })
         self.assertEqual(docs_check.check_repeats(root), [])
+
+
+class Report(RepoTest):
+    def test_dates_in_current_docs_are_warned_of(self):
+        root = self.repo({"README.md": "Built 2026-11-25.\nFixed on Nov 25.\n"})
+        warnings = docs_check.docs_warnings(root)
+        self.assertEqual(len(warnings), 2, warnings)
+        self.assertIn("README.md:1", warnings[0])
+        self.assertIn("README.md:2", warnings[1])
+
+    def test_measurements_are_warned_of(self):
+        root = self.repo({"README.md": "A frame takes 16 ms.\n"})
+        self.assertEqual(len(docs_check.docs_warnings(root)), 1)
+
+    def test_dates_in_code_in_code_blocks_or_in_history_are_not(self):
+        root = self.repo({
+            "README.md": "Run `--since 2026-11-25`.\n```\nNov 25\n```\n",
+            "docs/BUILDLOG.md": "## Nov 25\n",
+        })
+        self.assertEqual(docs_check.docs_warnings(root), [])
+
+    def test_names_the_code_has_pass(self):
+        root = self.repo({
+            "src/base/utf8.h": "class Utf8Decoder {\n    void decode();\n};\nint REPEATED_RUN_WORDS = 12;\n",
+            "README.md": "`Utf8Decoder`, `Utf8Decoder::decode`, `decode()`, `RUN_WORDS`, `utf8`, `quit`, `make`\n",
+        })
+        self.assertEqual(docs_check.docs_warnings(root), [])
+
+    def test_a_name_the_code_no_longer_has_is_warned_of_once(self):
+        root = self.repo({
+            "src/base/utf8.h": "class Utf8Decoder {};\n",
+            "README.md": "`OldDecoder` and `OldDecoder` and `Utf8Decoder::gone`\n",
+        })
+        warnings = docs_check.docs_warnings(root)
+        self.assertEqual(len(warnings), 2, warnings)
+        self.assertIn("`OldDecoder`", warnings[0])
+        self.assertIn("`Utf8Decoder::gone`", warnings[1])
+
+    def test_the_report_prints_warnings_and_never_fails(self):
+        root = self.repo({"README.md": "Built 2026-11-25.\n", "CLAUDE.md": "x\n" * 5000})
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            code = docs_check.main(["--report"], root)
+        self.assertEqual(code, 0)
+        self.assertIn("README.md:1", output.getvalue())
+        self.assertIn("1 docs warnings", output.getvalue())
+
+    def test_the_check_fails_on_problems_and_ignores_warnings(self):
+        root = self.repo({"README.md": "Built 2026-11-25.\n", "CLAUDE.md": "x\n" * 5000})
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            code = docs_check.main([], root)
+        self.assertEqual(code, 1)
+        self.assertIn("CLAUDE.md", output.getvalue())
+        self.assertNotIn("2026-11-25", output.getvalue())
 
 
 class WholeRun(RepoTest):

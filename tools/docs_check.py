@@ -41,6 +41,15 @@ REPEATED_RUN_WORDS = 12
 # Where every code file needs an architecture file's Covers: line.
 COVERED_FOLDERS = ("src", "tests", "tools")
 
+# Build files at the root whose names docs may mention, besides the code in COVERED_FOLDERS.
+ROOT_CODE_FILES = ("CMakeLists.txt", "CMakePresets.json", ".clang-format")
+
+# A date as the docs write them ("2026-11-25", "Nov 25"): history, which belongs in the build log or roadmap.
+DATE = re.compile(r"\b(19|20)\d\d-\d\d-\d\d\b|\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]* \d{1,2}\b")
+
+# A timing ("16 ms", "60 fps"): measured, it belongs in the build log; a budget may stay.
+MEASUREMENT = re.compile(r"\b\d+(\.\d+)? ?(ms|us|fps|FPS)\b")
+
 
 def relative(root, file):
     return file.relative_to(root).as_posix()
@@ -321,12 +330,92 @@ def all_problems(root):
             + check_index(root) + check_coverage(root) + check_layers(root) + check_repeats(root))
 
 
-def main():
-    problems = all_problems(Path.cwd())
+# ---- The docs report (warnings, never a failure) ----
+
+
+# A line without its `code` spans: a path or command may hold digits that are not dates or timings.
+def without_code(line):
+    return re.sub(r"`[^`]*`", "", line)
+
+
+# Every name in the code, its build files and its tools, in lowercase: the names a doc may put in backticks.
+def code_identifiers(root):
+    files = [root / name for name in ROOT_CODE_FILES if (root / name).exists()]
+    for folder in COVERED_FOLDERS:
+        files.extend(file for file in (root / folder).rglob("*") if file.is_file() and not is_skipped(root, file))
+    names = set()
+    for file in files:
+        names.add(file.stem.lower())
+        text = file.read_text(encoding="utf-8", errors="replace")
+        names.update(name.lower() for name in re.findall(r"[A-Za-z0-9_]+", text))
+    return names
+
+
+# Whether the code has a name, in any case, whole or as underscore-separated parts of a longer one (`RUN_WORDS` in
+# REPEATED_RUN_WORDS).
+def code_has(identifiers, name):
+    wanted = name.lower()
+    if wanted in identifiers:
+        return True
+    pattern = re.compile(rf"(^|_){re.escape(wanted)}(_|$)")
+    return any(pattern.search(identifier) for identifier in identifiers)
+
+
+# The parts of a backticked span that name code: `Type`, `function()`, `Type::member`. Only spans that look like code
+# (a capital past the first letter, an underscore, :: or a call) count, so plain words (`make`, `quit`) are not names.
+def code_names(span):
+    looks_like_code = "(" in span or "::" in span
+    parts = span.split("(")[0].split("::")
+    for part in parts:
+        if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]*", part):
+            return []
+        if "_" in part or any(character.isupper() for character in part[1:]):
+            looks_like_code = True
+    return parts if looks_like_code else []
+
+
+# What the docs-review skill reads at the end of a phase: dates and measurements that belong in the build log or the
+# roadmap, and backticked names the code no longer has. Warnings, not failures: a budget ("16 ms a frame") is a
+# measurement-shaped fact that belongs where it is, and a rule may name what a later branch builds.
+def docs_warnings(root):
+    identifiers = code_identifiers(root)
+    warnings = []
+    for file in markdown_files(root):
+        path = relative(root, file)
+        if not is_current_doc(path):
+            continue
+        missing_names = set()
+        for number, line in prose_lines(file.read_text(encoding="utf-8")):
+            where = f"{path}:{number}"
+            prose = without_code(line)
+            date = DATE.search(prose)
+            if date is not None:
+                warnings.append(f'{where} has a date ("{date.group()}"): history goes in the build log')
+            measurement = MEASUREMENT.search(prose)
+            if measurement is not None:
+                warnings.append(f'{where} has a measurement ("{measurement.group()}"): if it was measured, '
+                                f"not a budget, it goes in the build log")
+            for span in backticked(line):
+                for name in code_names(span):
+                    if name not in missing_names and not code_has(identifiers, name):
+                        missing_names.add(name)
+                        warnings.append(f"{where} names `{span}`, which the code no longer has")
+    return warnings
+
+
+# tools/docs_check.py [--report]: the check fails on any problem; --report prints the warnings and never fails.
+def main(arguments, root):
+    if "--report" in arguments:
+        warnings = docs_warnings(root)
+        for warning in warnings:
+            print(warning)
+        print(f"{len(warnings)} docs warnings")
+        return 0
+    problems = all_problems(root)
     for problem in problems:
         print(f"docs: {problem}")
     return 1 if problems else 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:], Path.cwd()))

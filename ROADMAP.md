@@ -34,7 +34,7 @@ Milestone: a window, driven from the command line.
   - [x] 2. Paths named in docs exist, every doc in the index, every folder on a `Covers:` line
   - [x] 3. Layers: each `#include` in `src/` from a lower layer only
   - [x] 4. No 12 words repeated between docs
-  - [ ] 5. `--report`: warnings for the docs review, never a failure
+  - [x] 5. `--report`: warnings for the docs review, never a failure
   - [ ] 6. Run by `visible_tests.ps1`; the first real run and fixing what it finds
 - [ ] Claude Code hooks (forbidden flags, commits on `main`, slow runs, leftover copies, vanished doc facts), docs reminder
 - [ ] A hook formatting each edited file with `.clang-format`, a format check in CI
