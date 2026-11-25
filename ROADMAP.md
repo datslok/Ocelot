@@ -29,13 +29,13 @@ Milestone: a window, driven from the command line.
   - [x] 1. The script: tests in a window of their own, the log printed after
   - [x] 2. The bar's logic: last run's times per test, the share done, the time left
   - [x] 3. The bar on the window, scrolling; `--times`; on failure the window stays open (closed, or 60 s)
-- [ ] `tools/docs_check.py`: layers, budgets, prose length, roadmap lines, paths, index, `Covers:`, repeated text, `--report`: `docs-check`
+- [x] `tools/docs_check.py`: layers, budgets, prose length, roadmap lines, paths, index, `Covers:`, repeated text, `--report`: `docs-check`
   - [x] 1. The skeleton; budgets, long lines in rule files, roadmap step length
   - [x] 2. Paths named in docs exist, every doc in the index, every folder on a `Covers:` line
   - [x] 3. Layers: each `#include` in `src/` from a lower layer only
   - [x] 4. No 12 words repeated between docs
   - [x] 5. `--report`: warnings for the docs review, never a failure
-  - [ ] 6. Run by `visible_tests.ps1`; the first real run and fixing what it finds
+  - [x] 6. Run by `visible_tests.ps1`; the first real run and fixing what it finds
 - [ ] Claude Code hooks (forbidden flags, commits on `main`, slow runs, leftover copies, vanished doc facts), docs reminder
 - [ ] A hook formatting each edited file with `.clang-format`, a format check in CI
 - [ ] CI on Windows (build, tests, docs and format checks); a check that OS headers stay in `platform/`

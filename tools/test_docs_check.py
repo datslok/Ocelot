@@ -153,6 +153,14 @@ class Paths(RepoTest):
         root = self.repo({"CLAUDE.md": "```\n`src/example.cpp`\n```\n"})
         self.assertEqual(docs_check.check_paths(root), [])
 
+    # The layout table is the plan for src/: its folders may be named before they exist, but not files in them.
+    def test_a_planned_folder_of_the_layout_may_be_named(self):
+        root = self.repo({
+            "docs/LAYOUT.md": "| 9 | `platform/` | Window |\n",
+            "CLAUDE.md": "OS headers only in `platform/`, as in `platform/window.h`.\n",
+        })
+        self.assertOneProblem(docs_check.check_paths(root), "CLAUDE.md:1", "`platform/window.h`")
+
 
 class Index(RepoTest):
     def test_every_doc_listed_passes(self):
@@ -314,6 +322,19 @@ class Report(RepoTest):
             "README.md": "`Utf8Decoder`, `Utf8Decoder::decode`, `decode()`, `RUN_WORDS`, `utf8`, `quit`, `make`\n",
         })
         self.assertEqual(docs_check.docs_warnings(root), [])
+
+    def test_hex_numbers_are_not_names(self):
+        root = self.repo({"README.md": "After `E0` the next byte is `A0`-`BF`; after `ED` it is `80`-`9F`.\n"})
+        self.assertEqual(docs_check.docs_warnings(root), [])
+
+    # The docs check's own tests hold made-up names as data; they are not code.
+    def test_names_only_in_the_docs_checks_tests_are_missing(self):
+        root = self.repo({"tools/test_docs_check.py": "OldDecoder = 1\n", "README.md": "`OldDecoder`\n"})
+        self.assertEqual(len(docs_check.docs_warnings(root)), 1)
+
+    def test_a_name_of_several_missing_parts_is_warned_of_once(self):
+        root = self.repo({"README.md": "`CommandRegistry::execute`\n"})
+        self.assertEqual(len(docs_check.docs_warnings(root)), 1)
 
     def test_a_name_the_code_no_longer_has_is_warned_of_once(self):
         root = self.repo({

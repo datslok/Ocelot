@@ -1,6 +1,6 @@
-# Runs the tests in a window of their own, so the run shows on the screen while someone else starts it (an AI's
-# shell has no visible console): builds tests.exe, runs it in a new window that draws the progress bar and closes
-# when it ends, then prints what it wrote and exits with its code. On a failure the window shows what failed and
+# Runs the tests and the docs check in a window of their own, so the run shows on the screen while someone else
+# starts it (an AI's shell has no visible console): builds tests.exe, runs it in a new window that draws the progress
+# bar and closes when it ends, then prints what it wrote and exits with its code. On a failure the window shows what failed and
 # stays open until closed or a minute passes (never forever: a run started by an AI would hang).
 #   powershell -File tools/visible_tests.ps1 [-Build release|debug] [-Arguments "--times name ..."]
 # -InWindow and -Log are this script's own, for the part that runs inside the window.
@@ -25,6 +25,11 @@ if ($InWindow) {
     $testArguments = @($Arguments -split " " | Where-Object { $_ -ne "" })
     & (Join-Path $folder "tests.exe") @testArguments *> $Log
     $code = $LASTEXITCODE
+    # The docs check (docs/architecture/docs-check.md) runs too, into the same log: either failing fails the run.
+    & python -I tools/docs_check.py *>> $Log
+    if ($code -eq 0) {
+        $code = $LASTEXITCODE
+    }
     # Written before waiting: a window closed with its button reports its own exit code, not the tests'.
     Set-Content -Path "$Log.code" -Value $code
     if ($code -ne 0) {

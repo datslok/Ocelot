@@ -10,6 +10,8 @@ Every doc, one line each.
 | `docs/BUILDLOG.md` | Why things were built, what was tried and measured |
 | `docs/architecture/testing.md` | The test framework, `tests.exe` and its options, the progress bar, the visible runner |
 | `docs/architecture/base.md` | `src/base/`: UTF-8 decoding and encoding |
+| `docs/architecture/build.md` | CMake, the presets, compiler flags, `src/app/`, the code style file |
+| `docs/architecture/docs-check.md` | `tools/docs_check.py`: what each check fails on, the report, its tests |
 | `docs/research/BROWSER_PLAN.md` | How browsers are built, the ad blocker, plugins, what is not by hand, portability, testing, the phase plan |
 | `docs/research/FROM_GAMEENGINE.md` | What the workflow keeps from GameEngine, how it changes here, and why |
 | `.claude/skills/compact-docs/SKILL.md` | Shrinking a doc under its budget without losing a fact |

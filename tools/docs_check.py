@@ -183,6 +183,8 @@ def path_exists(root, span, doc):
 
 def check_paths(root):
     names = repo_file_names(root)
+    # The layout table is the plan for src/: its folders may be named before they exist (rules name platform/).
+    planned_folders = {f"{folder}/" for folder in layout_layers(root)}
     problems = []
     for file in markdown_files(root):
         path = relative(root, file)
@@ -190,7 +192,7 @@ def check_paths(root):
             continue
         for number, line in prose_lines(file.read_text(encoding="utf-8")):
             for span in backticked(line):
-                if not is_repo_path(span):
+                if not is_repo_path(span) or span in planned_folders:
                     continue
                 found = path_exists(root, span, file) if "/" in span else span in names
                 if not found:
@@ -343,6 +345,8 @@ def code_identifiers(root):
     files = [root / name for name in ROOT_CODE_FILES if (root / name).exists()]
     for folder in COVERED_FOLDERS:
         files.extend(file for file in (root / folder).rglob("*") if file.is_file() and not is_skipped(root, file))
+    # This check's own tests hold made-up names as data (`OldDecoder`): counted, every name would seem to exist.
+    files = [file for file in files if relative(root, file) != "tools/test_docs_check.py"]
     names = set()
     for file in files:
         names.add(file.stem.lower())
@@ -364,6 +368,9 @@ def code_has(identifiers, name):
 # The parts of a backticked span that name code: `Type`, `function()`, `Type::member`. Only spans that look like code
 # (a capital past the first letter, an underscore, :: or a call) count, so plain words (`make`, `quit`) are not names.
 def code_names(span):
+    # Hex numbers in capitals (bytes like `BF` and `ED`) are values, not names.
+    if re.fullmatch(r"[0-9A-F]+", span):
+        return []
     looks_like_code = "(" in span or "::" in span
     parts = span.split("(")[0].split("::")
     for part in parts:
@@ -384,7 +391,7 @@ def docs_warnings(root):
         path = relative(root, file)
         if not is_current_doc(path):
             continue
-        missing_names = set()
+        spans_warned = set()
         for number, line in prose_lines(file.read_text(encoding="utf-8")):
             where = f"{path}:{number}"
             prose = without_code(line)
@@ -395,11 +402,13 @@ def docs_warnings(root):
             if measurement is not None:
                 warnings.append(f'{where} has a measurement ("{measurement.group()}"): if it was measured, '
                                 f"not a budget, it goes in the build log")
+            # Once per span in a doc, however many of its parts are missing (a type and its member both planned).
             for span in backticked(line):
-                for name in code_names(span):
-                    if name not in missing_names and not code_has(identifiers, name):
-                        missing_names.add(name)
-                        warnings.append(f"{where} names `{span}`, which the code no longer has")
+                if span in spans_warned:
+                    continue
+                if any(not code_has(identifiers, name) for name in code_names(span)):
+                    spans_warned.add(span)
+                    warnings.append(f"{where} names `{span}`, which the code no longer has")
     return warnings
 
 
