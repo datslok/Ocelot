@@ -22,9 +22,55 @@ Each step is one short line: what it builds, its branch names and the doc holdin
 
 ## Phase 0: Foundations (done)
 
-Milestone, reached: a window, driven from the command line. A dark window asleep when idle, commands over a named pipe, input, screenshots; our test framework, the docs check, Claude Code and git hooks.
+Milestone: a window, driven from the command line.
 
-Branches: `repo-setup`, `docs-check`, `lightweight-research`, `game-mode-plan`, `claude-hooks`, `source-checks`, `settings-commands`, `clock-and-driving`, `window`, `screenshot`, `readme-check`. What each built: `docs/BUILDLOG.md`; how it works: `docs/INDEX.md`.
+- [x] Repo (private), `.gitattributes` (LF), CMake + Ninja presets (debug, release), `.clang-format` (1TBS): `repo-setup`
+- [x] Our own test framework: tests register themselves, `CHECK` and `REQUIRE` print both values: `repo-setup`
+- [x] The visible test runner (`tools/visible_tests.ps1`, a progress bar): `repo-setup`
+  - [x] 1. The script: tests in a window of their own, the log printed after
+  - [x] 2. The bar's logic: last run's times per test, the share done, the time left
+  - [x] 3. The bar on the window, scrolling; `--times`; on failure the window stays open (closed, or 60 s)
+- [x] `tools/docs_check.py`: layers, budgets, prose length, roadmap lines, paths, index, `Covers:`, repeated text, `--report`: `docs-check`
+  - [x] 1. The skeleton; budgets, long lines in rule files, roadmap step length
+  - [x] 2. Paths named in docs exist, every doc in the index, every folder on a `Covers:` line
+  - [x] 3. Layers: each `#include` in `src/` from a lower layer only
+  - [x] 4. No 12 words repeated between docs
+  - [x] 5. `--report`: warnings for the docs review, never a failure
+  - [x] 6. Run by `visible_tests.ps1`; the first real run and fixing what it finds
+- [x] Claude Code hooks, so the hard rules a script can check are checked: `claude-hooks`
+  - [x] 1. `tools/hooks/claude_hooks.py` and its tests, run by the suite; `.claude/settings.json`
+  - [x] 2. Forbidden flags in commands and build files, commits on `main`, merges without `--no-ff`, slow runs ask first
+  - [x] 3. Before a commit: facts gone from every doc, and changed code whose architecture doc did not change
+  - [x] 4. When a turn ends: Claude's own browser copies still running
+  - [x] 5. Each edited C++ file formatted with `.clang-format`
+- [x] Source checks: OS headers only in `platform/`, formatting, no personal details in a commit: `source-checks`
+  - [x] 1. OS headers (Windows, POSIX, SDL) only in `platform/`, in `docs_check.py`'s include scan
+  - [x] 2. `tools/format_check.py`: every C++ file of ours matches `.clang-format`, run by `visible_tests.ps1`
+  - [x] 3. Git hooks refuse personal details (home folders, emails, a private list outside the repo): `tools/githooks/`
+- [x] Settings with `visit()`, `settings.cfg`, commands, `--send` over a named pipe: `settings-commands`, [plan](docs/research/SETTINGS_COMMANDS.md)
+  - [x] 1. The settings visitor: each field named once, typed, with limits and start-up-only fields
+  - [x] 2. `settings.cfg`: changed values only, unknown keys kept, saved atomically; `--set` on top
+  - [x] 3. The command registry and the settings commands (`help`, `set`, `get`, `list`, `reset`, `save-settings`)
+  - [x] 4. The pipe in `platform/`: current user only, a thread asleep until a line; `--send`, `--pipe`
+  - [x] 5. The Stop hook and docs look for `--pipe claude` instead of `--port 47620`
+- [x] The clock (real and fake) and its commands, the `drive-browser` skill: `clock-and-driving`, [plan](docs/research/CLOCK_HEADLESS.md)
+  - [x] 1. `core::Clock`: a monotonic and a wall clock, real and fake (still until advanced, a fixed start date)
+  - [x] 2. The `clock` and `advance` commands; `--fake-clock`
+  - [x] 3. The `drive-browser` skill: a hidden copy on `--pipe claude`, driven, quit and checked in one step
+- [x] SDL3 window and input; a CPU pixel buffer presented only when it changed, no CPU when idle: `window`, [plan](docs/research/WINDOW.md)
+  - [x] 1. SDL 3.4.20 fetched by `tools/fetch_sdl.py` (SHA-256 checked), static, unused subsystems off
+  - [x] 2. `base/`: rects and a pixel buffer (one 32-bit format, fills, damaged rects merged)
+  - [x] 3. `platform::Window`: video only, timer resolution left alone, waking from the pipe's thread; close quits
+  - [x] 4. `--hidden`, a window never shown, so the `drive-browser` skill's copies stay out of sight
+  - [x] 5. Damaged rects copied to the window surface; resize and live drag repaint; the display scale kept
+  - [x] 6. Input as our own events: keys (HID usages), text, mouse, wheel; a setting printing them
+  - [x] 7. `appearance.colorScheme` (dark by default, the spec's way) replaces `window.background`
+  - [x] 8. Idle measured: RAM and wakes per second of an open window, in the build log
+- [x] `screenshot` from the pixel buffer, never the OS window: `screenshot`, [plan](docs/research/CLOCK_HEADLESS.md)
+  - [x] 1. CRC-32 in `base/`; zlib with stored (uncompressed) blocks and Adler-32 in `compression/`
+  - [x] 2. A PNG writer in `image/`: 8-bit RGB, one IDAT
+  - [x] 3. The `screenshot <file>` command; the `drive-browser` skill takes screenshots
+- [x] The docs check names launch options missing from `README.md` and setting keys it names that do not exist: `readme-check`
 
 ## Phase 1: Text (current)
 
