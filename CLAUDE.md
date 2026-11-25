@@ -1,6 +1,6 @@
 # Ocelot
 
-Ocelot is a web browser written from scratch in C++23: its own HTML, CSS, layout, painting, networking and JavaScript engine. Fast and capable, with a built-in ad blocker and plugins written in JavaScript. Same workflow as `E:\Code\GameEngine`.
+A web browser written from scratch in C++23, the JavaScript engine included; what it is and why: `README.md`. Same workflow as `E:\Code\GameEngine`.
 
 Current phase and work order: `ROADMAP.md`. Research and the plan: `docs/research/BROWSER_PLAN.md`.
 
@@ -17,7 +17,7 @@ From PowerShell, prefix build commands with `$env:PATH = "C:\msys64\ucrt64\bin;C
 | `ocelot.exe --headless <file or url> --dump dom\|layout\|png <out>` | A page without a window: its DOM, layout tree or picture |
 | `ninja -C build/release test262` (also `wpt`, `reftest-save`) | Slow suites and saving references: only when the user asks (the hook asks first) |
 
-(Built so far: the presets, the builds and `visible_tests.ps1`; the rest arrives with phase 0.)
+(Built so far: the presets, the builds, `visible_tests.ps1` and `tools/docs_check.py`; the rest arrives with phase 0.)
 
 ## Hard rules
 
@@ -28,7 +28,7 @@ From PowerShell, prefix build commands with `$env:PATH = "C:\msys64\ucrt64\bin;C
 5. **CMake files only list:** targets, their files and their dependencies, one `CMakeLists.txt` per folder, files named one per line. Any logic (generating code, fetching) is a Python script in `tools/` that CMake calls.
 6. **Layers:** a `src/` folder includes only from lower layers (`docs/LAYOUT.md`). Includes from the `src` root with the folder, never `../`.
 7. **Headless below `platform/`:** the engine never includes SDL, the GPU or OS headers, so tests and `--headless` run it without a window.
-8. **Windows now, Linux later (no macOS):** OS headers (`windows.h`, POSIX) only in `platform/`, behind interfaces the rest uses. No compiler-only extensions. Only the JIT may assume x86-64.
+8. **Windows now, Linux later (no macOS):** OS headers (`<windows.h>`, POSIX) only in `platform/`, behind interfaces the rest uses. No compiler-only extensions. Only the JIT may assume x86-64.
 9. **The engine never trusts a page.** Bytes from the network are untrusted: check every length and index, no unchecked casts. Page code reaches the network, storage and screen only through interfaces shaped as messages (no shared pointers across them), so they can move into separate processes.
 10. **Deterministic for tests:** the engine reads time only through its clock interface (timers, animations, `Date.now()`), never the OS clock, and never iterates containers ordered by address. The same page and clock give the same pixels.
 11. **Settings and commands:** every tunable lives in its system's settings struct, named once in its `visit()`. Actions that are not values get a command, tested through `CommandRegistry::execute`.

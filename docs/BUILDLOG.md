@@ -27,3 +27,10 @@ When a roadmap item is ticked off, add its story here in the same branch (at mos
 - Differs from the spec once: at the end of input the decoder clears all its state, not only bytes needed, so one decoder can start a new stream. 5 planted bugs caught (overlong `E0 80 AF` gave `/`, a surrogate slipped through, a skipped byte ate the next letter).
 - The visible test runner, GameEngine's: `tools/visible_tests.ps1` runs the tests in a window of their own with a scrolling progress bar, weighted by last run's time per test (the UTF-8 round trip is 99.8% of the run, so a bar by count would sit at 97%). The bar writes to `CONOUT$`, so no OS header outside `platform/`.
 - On a failure the window stays open: closing on any key failed, as the window takes the keyboard when it opens and the user's typing closed it at once. Now only its close button or 60 s; the tests' exit code goes to a file first, since a closed window reports its own. 9 planted bugs caught in the bar's logic.
+
+### `docs-check` (Nov 25, 2026)
+
+- `tools/docs_check.py`, GameEngine's 917-line C++ docs test ported to Python, so a docs-only change needs no build: budgets, long lines in rule files, roadmap steps, paths, the index, `Covers:` lines, layers, 12-word repeats, and `--report` (dates, timings, names the code lacks). 47 tests, 36 planted bugs caught.
+- Changed from GameEngine: `Covers:` lines must claim `tests/` and `tools/` too, not only `src/`; folders in `docs/LAYOUT.md`'s table may be named before they exist (rules name `platform/`); hex numbers (`BF`) are not names; a name is warned of once per span; the check's own tests are not counted as code, as they hold made-up names.
+- The first real run found 26 problems: 21 planned folders, `windows.h` (now `<windows.h>`), 3 code files with no architecture doc (now `build.md` and `docs-check.md`), and the pitch repeated in CLAUDE.md and README (README is its home now).
+- Python's bytecode cache hid a planted bug: a plant of the same size in the same second (12 to 11) looked unchanged, so the old code ran. Plants now delete the cache and run with `-B`.
