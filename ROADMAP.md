@@ -57,7 +57,7 @@ Milestone: a window, driven from the command line.
   - [x] 1. `core::Clock`: a monotonic and a wall clock, real and fake (still until advanced, a fixed start date)
   - [x] 2. The `clock` and `advance` commands; `--fake-clock`
   - [x] 3. The `drive-browser` skill: a hidden copy on `--pipe claude`, driven, quit and checked in one step
-- [ ] SDL3 window and input; a CPU pixel buffer presented only when it changed, no CPU when idle: `window`, [plan](docs/research/WINDOW.md)
+- [x] SDL3 window and input; a CPU pixel buffer presented only when it changed, no CPU when idle: `window`, [plan](docs/research/WINDOW.md)
   - [x] 1. SDL 3.4.20 fetched by `tools/fetch_sdl.py` (SHA-256 checked), static, unused subsystems off
   - [x] 2. `base/`: rects and a pixel buffer (one 32-bit format, fills, damaged rects merged)
   - [x] 3. `platform::Window`: video only, timer resolution left alone, waking from the pipe's thread; close quits
@@ -65,7 +65,7 @@ Milestone: a window, driven from the command line.
   - [x] 5. Damaged rects copied to the window surface; resize and live drag repaint; the display scale kept
   - [x] 6. Input as our own events: keys (HID usages), text, mouse, wheel; a setting printing them
   - [x] 7. `appearance.colorScheme` (dark by default, the spec's way) replaces `window.background`
-  - [ ] 8. Idle measured: RAM and wakes per second of an open window, in the build log
+  - [x] 8. Idle measured: RAM and wakes per second of an open window, in the build log
 - [ ] `screenshot` from the pixel buffer, never the OS window
 - [ ] The docs check names launch options missing from `README.md` and setting keys it names that do not exist
 
