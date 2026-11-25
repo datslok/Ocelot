@@ -33,7 +33,7 @@ The event is read as UTF-8 with an optional byte-order mark, which a PowerShell 
 
 **Slow runs:** building the `test262`, `wpt` or `reftest-save` target, with Ninja or `cmake --build`, asks the user.
 
-**Formatting** (CLAUDE.md, Conventions): a `.h` or `.cpp` file Claude wrote inside the project, outside `build/` and the external folder kept for others' code (BoringSSL, later), is formatted in place with the project's `.clang-format`. The project is found from `CLAUDE_PROJECT_DIR`, not the shell's folder, which a `cd` moves. clang-format comes from `PATH`, else from MSYS2's `C:\msys64\ucrt64\bin`; not finding it, or its failing, is shown to Claude, so no file stays unformatted in silence. Only the file written changes.
+**Formatting** (CLAUDE.md, Conventions): a C++ file Claude wrote that is ours to format is formatted in place with the project's `.clang-format`. Which files are ours and where clang-format is found are the format check's (`docs/architecture/format-check.md`), imported: one home for each. The project is found from `CLAUDE_PROJECT_DIR`, not the shell's folder, which a `cd` moves. Not finding clang-format, or its failing, is shown to Claude, so no file stays unformatted in silence. Only the file written changes.
 
 **Leftover copies** (rule 1): when Claude's turn ends, any `ocelot.exe` whose command line holds `--port 47620` blocks the end, with how to quit it. Claude's copies always carry that port (`drive-browser` skill), the user's never do, so the user's are never named. `tasklist` looks first, as it is quick and almost always finds nothing; only then PowerShell reads the command lines, which is slower. It blocks every time, `stop_hook_active` or not: a copy Claude started, Claude can stop.
 

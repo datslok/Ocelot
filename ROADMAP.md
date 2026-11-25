@@ -45,7 +45,7 @@ Milestone: a window, driven from the command line.
   - [x] 5. Each edited C++ file formatted with `.clang-format`
 - [ ] Source checks: OS headers only in `platform/`, formatting, no personal details in a commit: `source-checks`
   - [x] 1. OS headers (Windows, POSIX, SDL) only in `platform/`, in `docs_check.py`'s include scan
-  - [ ] 2. `clang-format --dry-run --Werror` over `src/` and `tests/`, run by `visible_tests.ps1`
+  - [x] 2. `tools/format_check.py`: every C++ file of ours matches `.clang-format`, run by `visible_tests.ps1`
   - [ ] 3. The commit hook refuses personal details: patterns from a file outside the repo, so the repo can go public
 - [ ] Settings structs with `visit()`, `settings.cfg`, the command registry, the local command socket (`--send`)
 - [ ] The clock interface (real and fake), `--headless`, the `drive-browser` skill (hidden copy, `screenshot`, `quit`)
