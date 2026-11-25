@@ -41,7 +41,10 @@ Milestone: a window, driven from the command line.
 Milestone: a paragraph in a system font, crisp at any size.
 
 - [x] UTF-8 decoding and encoding to the Encoding spec (U+FFFD per broken sequence): `repo-setup`
-- [ ] Unicode data generated from the UCD
+- [ ] Unicode data generated from the UCD: `unicode-data`, [plan](docs/research/UNICODE.md)
+  - [ ] 1. `tools/fetch_ucd.py`: Unicode 18.0's `UCD.zip`, SHA-256 checked, unpacked beside SDL
+  - [ ] 2. `tools/generate_unicode.py`: code point tries (10:6 over the BMP, blocks shared) as C++, at build time
+  - [ ] 3. `unicode/`: Line_Break, East_Asian_Width, General_Category, Extended_Pictographic; every code point checked
 - [ ] TrueType/OpenType parser (`cmap`, `glyf`, `loca`, `hmtx`, `kern`, `GPOS` pairs)
 - [ ] Glyph rasterizer with anti-aliasing (quadratic outlines, coverage), glyph cache; hot files at `-O2` in debug
 - [ ] Latin shaping (kerning), line breaking (UAX 14)
