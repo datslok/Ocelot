@@ -194,6 +194,57 @@ class Coverage(RepoTest):
         self.assertOneProblem(docs_check.check_coverage(root), "src/html/tokenizer.cpp")
 
 
+LAYOUT = """# Source layout
+
+| Layer | Folder | Holds |
+|---|---|---|
+| 0 | `base/` | Strings |
+| 1 | `core/` | Settings |
+| 1 | `unicode/` | Character data |
+| 2 | `text/` | Fonts |
+| 11 | `app/` | main |
+"""
+
+
+class Layers(RepoTest):
+    def layered_repo(self, files):
+        return self.repo({"docs/LAYOUT.md": LAYOUT, **files})
+
+    def test_includes_from_lower_layers_and_the_own_folder_pass(self):
+        root = self.layered_repo({
+            "src/text/font.cpp": '#include "text/font.h"\n#include "core/settings.h"\n#include "base/utf8.h"\n',
+            "src/core/settings.h": "#include <vector>\n",
+            "src/app/main.cpp": '#include "text/font.h"\n',
+        })
+        self.assertEqual(docs_check.check_layers(root), [])
+
+    def test_an_include_from_a_higher_layer_is_named_with_its_line(self):
+        root = self.layered_repo({"src/base/utf8.cpp": '#include "base/utf8.h"\n#include "core/settings.h"\n'})
+        self.assertOneProblem(docs_check.check_layers(root), "src/base/utf8.cpp:2", "`core/settings.h`")
+
+    def test_an_include_from_another_folder_of_the_same_layer_is_named(self):
+        root = self.layered_repo({"src/core/settings.cpp": '#include "unicode/data.h"\n'})
+        self.assertOneProblem(docs_check.check_layers(root), "src/core/settings.cpp:1", "`unicode/data.h`")
+
+    def test_includes_must_name_their_folder_from_the_src_root(self):
+        root = self.layered_repo({"src/core/settings.cpp": '#include "settings.h"\n#include "../base/utf8.h"\n'})
+        problems = docs_check.check_layers(root)
+        self.assertEqual(len(problems), 2, problems)
+        self.assertIn("src/core/settings.cpp:1", problems[0])
+        self.assertIn("src/core/settings.cpp:2", problems[1])
+
+    def test_folders_missing_from_the_layout_are_named(self):
+        root = self.layered_repo({"src/mystery/a.cpp": "", "src/core/b.cpp": '#include "nowhere/x.h"\n'})
+        problems = docs_check.check_layers(root)
+        self.assertEqual(len(problems), 2, problems)
+        self.assertIn("src/core/b.cpp:1", problems[0])
+        self.assertIn("src/mystery", problems[1])
+
+    def test_commented_out_includes_are_not_includes(self):
+        root = self.layered_repo({"src/base/utf8.cpp": '// #include "core/settings.h"\n'})
+        self.assertEqual(docs_check.check_layers(root), [])
+
+
 class WholeRun(RepoTest):
     def test_a_clean_repo_has_no_problems(self):
         root = self.repo({"CLAUDE.md": "# Rules\n\nShort.\n", "ROADMAP.md": "- [ ] A step\n"})

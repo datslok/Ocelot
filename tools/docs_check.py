@@ -228,9 +228,61 @@ def check_coverage(root):
     return problems
 
 
+# ---- Layers ----
+
+
+# Each src/ folder's layer, from the table in docs/LAYOUT.md: rows like "| 0 | `base/` | Strings |".
+def layout_layers(root):
+    layout = root / "docs" / "LAYOUT.md"
+    if not layout.exists():
+        return {}
+    layers = {}
+    for line in layout.read_text(encoding="utf-8").split("\n"):
+        row = re.match(r"\|\s*(\d+)\s*\|\s*`([^`/]+)/`\s*\|", line)
+        if row is not None:
+            layers[row.group(2)] = int(row.group(1))
+    return layers
+
+
+# Why an include breaks the layers (CLAUDE.md rule 6), or None when it keeps them.
+def include_problem(target, folder, layers):
+    if "/" not in target or target.startswith("."):
+        return "includes are written from the src root with their folder, never ../"
+    target_folder = target.split("/")[0]
+    if target_folder == folder:
+        return None
+    if target_folder not in layers:
+        return f"its folder {target_folder}/ is not in docs/LAYOUT.md"
+    if layers[target_folder] >= layers[folder]:
+        return f"layer {layers[target_folder]} from layer {layers[folder]}: only lower layers may be included"
+    return None
+
+
+# Every quoted #include in src/ comes from the file's own folder or a folder of a lower layer.
+def check_layers(root):
+    layers = layout_layers(root)
+    problems = []
+    for file in sorted((root / "src").rglob("*")):
+        if not file.is_file() or file.suffix not in (".h", ".cpp"):
+            continue
+        path = relative(root, file)
+        folder = file.relative_to(root / "src").parts[0]
+        if folder not in layers:
+            problems.append(f"{path}: its folder src/{folder}/ is not in docs/LAYOUT.md")
+            continue
+        for number, line in enumerate(file.read_text(encoding="utf-8").split("\n"), start=1):
+            include = re.match(r'\s*#\s*include\s*"([^"]+)"', line)
+            if include is None:
+                continue
+            reason = include_problem(include.group(1), folder, layers)
+            if reason is not None:
+                problems.append(f"{path}:{number}: includes `{include.group(1)}`: {reason}")
+    return problems
+
+
 def all_problems(root):
     return (check_budgets(root) + check_rule_lines(root) + check_roadmap_steps(root) + check_paths(root)
-            + check_index(root) + check_coverage(root))
+            + check_index(root) + check_coverage(root) + check_layers(root))
 
 
 def main():
