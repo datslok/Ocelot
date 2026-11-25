@@ -31,7 +31,7 @@ Milestone: a window, driven from the command line.
   - [x] 3. The bar on the window, scrolling; `--times`; on failure the window stays open (closed, or 60 s)
 - [ ] `tools/docs_check.py`: layers, budgets, prose length, roadmap lines, paths, index, `Covers:`, repeated text, `--report`: `docs-check`
   - [x] 1. The skeleton; budgets, long lines in rule files, roadmap step length
-  - [ ] 2. Paths named in docs exist, every doc in the index, every folder on a `Covers:` line
+  - [x] 2. Paths named in docs exist, every doc in the index, every folder on a `Covers:` line
   - [ ] 3. Layers: each `#include` in `src/` from a lower layer only
   - [ ] 4. No 12 words repeated between docs
   - [ ] 5. `--report`: warnings for the docs review, never a failure

@@ -26,23 +26,35 @@ LONGEST_ROADMAP_STEP = 120
 # Folders that hold no docs of ours: build output and git's own.
 SKIPPED_FOLDERS = {"build", ".git"}
 
+# Files that are code or docs: a bare name with one of these is looked for in the repo.
+CODE_EXTENSIONS = (".md", ".h", ".cpp", ".py", ".ps1")
+
+# Build outputs a doc may name: they need not exist.
+UNVERSIONED_PREFIXES = ("build/",)
+
+# Characters no repo path holds: placeholders (<name>), wildcards, commands, Windows paths, links, assignments.
+NOT_IN_PATHS = set(' <>*{}\\:$="')
+
+# Where every code file needs an architecture file's Covers: line.
+COVERED_FOLDERS = ("src", "tests", "tools")
+
 
 def relative(root, file):
     return file.relative_to(root).as_posix()
 
 
+def is_skipped(root, file):
+    return bool(SKIPPED_FOLDERS.intersection(file.relative_to(root).parts))
+
+
 def markdown_files(root):
-    files = []
-    for file in sorted(root.rglob("*.md")):
-        if not SKIPPED_FOLDERS.intersection(file.relative_to(root).parts):
-            files.append(file)
-    return files
+    return [file for file in sorted(root.rglob("*.md")) if not is_skipped(root, file)]
 
 
 # The files Claude reads as instructions: CLAUDE.md files, rules and skills.
 def is_rule_file(path):
-    return (path == "CLAUDE.md" or path.endswith("/CLAUDE.md") or re.fullmatch(r"\.claude/rules/[^/]+\.md", path)
-            or re.fullmatch(r"\.claude/skills/[^/]+/SKILL\.md", path))
+    return bool(path == "CLAUDE.md" or path.endswith("/CLAUDE.md") or re.fullmatch(r"\.claude/rules/[^/]+\.md", path)
+                or re.fullmatch(r"\.claude/skills/[^/]+/SKILL\.md", path))
 
 
 # A file's budget in kilobytes, or None when it has none.
@@ -71,6 +83,13 @@ def prose_lines(text):
         if not in_code:
             lines.append((number, line))
     return lines
+
+
+def backticked(line):
+    return re.findall(r"`([^`]+)`", line)
+
+
+# ---- Sizes ----
 
 
 def check_budgets(root):
@@ -118,8 +137,100 @@ def check_roadmap_steps(root):
     return problems
 
 
+# ---- Paths named in docs ----
+
+
+# Docs saying how things are now. The roadmap, build log and research may name what is planned or gone.
+def is_current_doc(path):
+    return bool(is_rule_file(path) or path in ("README.md", "docs/INDEX.md", "docs/LAYOUT.md")
+                or re.fullmatch(r"docs/architecture/[^/]+\.md", path))
+
+
+# Whether a code span names a file or folder of the repo, rather than a command, a placeholder or another name.
+def is_repo_path(span):
+    if NOT_IN_PATHS.intersection(span) or span.startswith("-"):
+        return False
+    if "/" not in span and (span.startswith(".") or not span.endswith(CODE_EXTENSIONS)):
+        return False
+    return not span.startswith(UNVERSIONED_PREFIXES)
+
+
+def repo_file_names(root):
+    return {file.name for file in root.rglob("*") if file.is_file() and not is_skipped(root, file)}
+
+
+# A path is looked for from the repo root, src/ and the doc's own folder, with or without .h or .cpp (docs name a
+# module by its stem: base/utf8).
+def path_exists(root, span, doc):
+    for base in (root, root / "src", doc.parent):
+        for suffix in ("", ".h", ".cpp"):
+            if (base / (span + suffix)).exists():
+                return True
+    return False
+
+
+def check_paths(root):
+    names = repo_file_names(root)
+    problems = []
+    for file in markdown_files(root):
+        path = relative(root, file)
+        if not is_current_doc(path):
+            continue
+        for number, line in prose_lines(file.read_text(encoding="utf-8")):
+            for span in backticked(line):
+                if not is_repo_path(span):
+                    continue
+                found = path_exists(root, span, file) if "/" in span else span in names
+                if not found:
+                    problems.append(f"{path}:{number}: `{span}` does not exist")
+    return problems
+
+
+# ---- The index ----
+
+
+# Every doc under docs/ is listed in docs/INDEX.md, as a code span.
+def check_index(root):
+    index_file = root / "docs" / "INDEX.md"
+    index = index_file.read_text(encoding="utf-8") if index_file.exists() else ""
+    problems = []
+    for file in markdown_files(root):
+        path = relative(root, file)
+        if path.startswith("docs/") and path != "docs/INDEX.md" and f"`{path}`" not in index:
+            problems.append(f"{path} is missing from docs/INDEX.md")
+    return problems
+
+
+# ---- Coverage ----
+
+
+# The prefixes architecture files claim on their "Covers:" line.
+def covered_prefixes(root):
+    prefixes = []
+    for file in sorted((root / "docs" / "architecture").glob("*.md")):
+        for line in file.read_text(encoding="utf-8").split("\n"):
+            if line.startswith("Covers:"):
+                prefixes.extend(backticked(line))
+                break
+    return tuple(prefixes)
+
+
+# Every code file in src/, tests/ and tools/ is claimed by an architecture file's Covers: line, so each has one
+# place that says how it works.
+def check_coverage(root):
+    prefixes = covered_prefixes(root)
+    problems = []
+    for folder in COVERED_FOLDERS:
+        for file in sorted((root / folder).rglob("*")):
+            path = relative(root, file)
+            if file.is_file() and path.endswith(CODE_EXTENSIONS) and not path.startswith(prefixes):
+                problems.append(f"{path} is on no docs/architecture file's Covers: line")
+    return problems
+
+
 def all_problems(root):
-    return check_budgets(root) + check_rule_lines(root) + check_roadmap_steps(root)
+    return (check_budgets(root) + check_rule_lines(root) + check_roadmap_steps(root) + check_paths(root)
+            + check_index(root) + check_coverage(root))
 
 
 def main():

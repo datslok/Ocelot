@@ -112,6 +112,88 @@ class RoadmapSteps(RepoTest):
         self.assertEqual(docs_check.check_roadmap_steps(root), [])
 
 
+class Paths(RepoTest):
+    def test_paths_that_exist_pass(self):
+        root = self.repo({
+            "CLAUDE.md": "See `tools/check.py`, `src/base/`, `base/utf8.h`, `base/utf8` and `utf8.cpp`.\n",
+            "tools/check.py": "",
+            "src/base/utf8.h": "",
+            "src/base/utf8.cpp": "",
+        })
+        self.assertEqual(docs_check.check_paths(root), [])
+
+    def test_a_missing_path_is_named_with_its_doc(self):
+        root = self.repo({"docs/architecture/a.md": "Covers: `src/a/`\n\nRead `tools/gone.py`.\n"})
+        problems = docs_check.check_paths(root)
+        self.assertEqual(len(problems), 2, problems)
+        self.assertIn("docs/architecture/a.md:3: `tools/gone.py`", problems[1])
+
+    def test_a_missing_bare_file_name_is_named(self):
+        root = self.repo({"README.md": "Run `gone.ps1`.\n"})
+        self.assertOneProblem(docs_check.check_paths(root), "README.md:1", "`gone.ps1`")
+
+    # Placeholders, wildcards, commands, flags, Windows paths, links, build outputs and other names are not paths.
+    def test_things_that_are_not_repo_paths_are_skipped(self):
+        spans = ["docs/<name>.md", "*.md", "-Build", "tests.exe utf8", r"E:\Code", "https://a.org/b",
+                 "build/release/tests.exe", "tests.exe", "test_times.txt", ".gitattributes", "std::u32string"]
+        root = self.repo({"CLAUDE.md": " ".join(f"`{span}`" for span in spans) + "\n"})
+        self.assertEqual(docs_check.check_paths(root), [])
+
+    def test_plans_history_and_research_may_name_what_does_not_exist_yet(self):
+        root = self.repo({
+            "ROADMAP.md": "- [ ] `src/html/tokenizer.cpp`\n",
+            "docs/BUILDLOG.md": "`src/old.cpp` was dropped.\n",
+            "docs/research/PLAN.md": "`src/js/` later.\n",
+        })
+        self.assertEqual(docs_check.check_paths(root), [])
+
+    def test_code_blocks_are_skipped(self):
+        root = self.repo({"CLAUDE.md": "```\n`src/example.cpp`\n```\n"})
+        self.assertEqual(docs_check.check_paths(root), [])
+
+
+class Index(RepoTest):
+    def test_every_doc_listed_passes(self):
+        root = self.repo({
+            "docs/INDEX.md": "| `docs/architecture/base.md` | Base |\n| `docs/BUILDLOG.md` | Log |\n",
+            "docs/architecture/base.md": "",
+            "docs/BUILDLOG.md": "",
+        })
+        self.assertEqual(docs_check.check_index(root), [])
+
+    def test_a_doc_missing_from_the_index_is_named(self):
+        root = self.repo({"docs/INDEX.md": "# Docs index\n", "docs/architecture/base.md": ""})
+        self.assertOneProblem(docs_check.check_index(root), "docs/architecture/base.md", "docs/INDEX.md")
+
+
+class Coverage(RepoTest):
+    def test_code_under_a_covers_prefix_passes(self):
+        root = self.repo({
+            "docs/architecture/base.md": "# Base\n\nCovers: `src/base/`, `tests/`, `tools/check.py`\n",
+            "src/base/utf8.cpp": "",
+            "tests/test.h": "",
+            "tools/check.py": "",
+        })
+        self.assertEqual(docs_check.check_coverage(root), [])
+
+    def test_code_no_covers_line_claims_is_named(self):
+        root = self.repo({
+            "docs/architecture/base.md": "Covers: `src/base/`\n",
+            "src/base/utf8.cpp": "",
+            "src/html/tokenizer.cpp": "",
+            "tools/check.py": "",
+        })
+        problems = docs_check.check_coverage(root)
+        self.assertEqual(len(problems), 2, problems)
+        self.assertIn("src/html/tokenizer.cpp", problems[0])
+        self.assertIn("tools/check.py", problems[1])
+
+    def test_only_the_covers_line_claims(self):
+        root = self.repo({"docs/architecture/base.md": "Covers: `src/base/`\n\nSee `src/html/`.\n",
+                          "src/html/tokenizer.cpp": ""})
+        self.assertOneProblem(docs_check.check_coverage(root), "src/html/tokenizer.cpp")
+
+
 class WholeRun(RepoTest):
     def test_a_clean_repo_has_no_problems(self):
         root = self.repo({"CLAUDE.md": "# Rules\n\nShort.\n", "ROADMAP.md": "- [ ] A step\n"})
