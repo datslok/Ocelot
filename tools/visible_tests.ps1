@@ -25,10 +25,13 @@ if ($InWindow) {
     $testArguments = @($Arguments -split " " | Where-Object { $_ -ne "" })
     & (Join-Path $folder "tests.exe") @testArguments *> $Log
     $code = $LASTEXITCODE
-    # The docs check (docs/architecture/docs-check.md) runs too, into the same log: either failing fails the run.
-    & python -I tools/docs_check.py *>> $Log
-    if ($code -eq 0) {
-        $code = $LASTEXITCODE
+    # The docs check (docs/architecture/docs-check.md) and the hooks' tests (docs/architecture/hooks.md) run too, into
+    # the same log: any of them failing fails the run.
+    foreach ($script in @("tools/docs_check.py", "tools/hooks/test_claude_hooks.py")) {
+        & python -I $script *>> $Log
+        if ($code -eq 0) {
+            $code = $LASTEXITCODE
+        }
     }
     # Written before waiting: a window closed with its button reports its own exit code, not the tests'.
     Set-Content -Path "$Log.code" -Value $code

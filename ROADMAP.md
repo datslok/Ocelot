@@ -37,8 +37,12 @@ Milestone: a window, driven from the command line.
   - [x] 4. No 12 words repeated between docs
   - [x] 5. `--report`: warnings for the docs review, never a failure
   - [x] 6. Run by `visible_tests.ps1`; the first real run and fixing what it finds
-- [ ] Claude Code hooks (forbidden flags, commits on `main`, slow runs, leftover copies, vanished doc facts), docs reminder
-- [ ] A hook formatting each edited file with `.clang-format`, a format check in CI
+- [ ] Claude Code hooks, so the hard rules a script can check are checked: `claude-hooks`
+  - [x] 1. `tools/hooks/claude_hooks.py` and its tests, run by the suite; `.claude/settings.json`
+  - [ ] 2. Forbidden flags in commands and build files, commits on `main`, merges without `--no-ff`, slow runs ask first
+  - [ ] 3. Before a commit: facts gone from every doc, and changed code whose architecture doc did not change
+  - [ ] 4. When a turn ends: Claude's own browser copies still running
+  - [ ] 5. Each edited C++ file formatted with `.clang-format`
 - [ ] CI on Windows (build, tests, docs and format checks); a check that OS headers stay in `platform/`
 - [ ] Settings structs with `visit()`, `settings.cfg`, the command registry, the local command socket (`--send`)
 - [ ] The clock interface (real and fake), `--headless`, the `drive-browser` skill (hidden copy, `screenshot`, `quit`)
