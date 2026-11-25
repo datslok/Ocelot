@@ -50,6 +50,18 @@ DATE = re.compile(r"\b(19|20)\d\d-\d\d-\d\d\b|\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug
 # A timing ("16 ms", "60 fps"): measured, it belongs in the build log; a budget may stay.
 MEASUREMENT = re.compile(r"\b\d+(\.\d+)? ?(ms|us|fps|FPS)\b")
 
+# The one src/ folder that may include OS, SDL and GPU headers.
+OS_FOLDER = "platform"
+
+# Headers of the OS, SDL and the GPU, lowercase (Windows file names ignore case). Windows: the API, sockets, COM and
+# shell, the C runtime's own extras, Direct3D. POSIX beyond the C library: unistd, threads, dynamic loading, and the
+# sys/, net and arpa folders. C and C++ standard headers are not here, so they pass everywhere.
+OS_HEADER = re.compile(
+    r"(win[a-z0-9_]*|ws2[a-z0-9_]*|shlobj|shellapi|objbase|combaseapi|dwmapi|io|direct|conio|process|tchar"
+    r"|d3d[a-z0-9_]*|dxgi[a-z0-9_]*"
+    r"|unistd|fcntl|pthread|dlfcn|dirent|poll|termios|sched|semaphore|spawn|syslog|pwd|grp)\.h$"
+    r"|(sys|netinet|arpa|net|sdl2|sdl3|vulkan|gl)/|sdl\.h$")
+
 
 def relative(root, file):
     return file.relative_to(root).as_posix()
@@ -277,25 +289,51 @@ def include_problem(target, folder, layers):
     return None
 
 
+# Each C++ file in src/, sorted: (the file, its repo path, its src/ folder).
+def src_code_files(root):
+    for file in sorted((root / "src").rglob("*")):
+        if file.is_file() and file.suffix in (".h", ".cpp"):
+            yield file, relative(root, file), file.relative_to(root / "src").parts[0]
+
+
+# Each #include of a file: (its line number, the opening quote or bracket, the included name).
+def includes_of(file):
+    for number, line in enumerate(file.read_text(encoding="utf-8").split("\n"), start=1):
+        include = re.match(r'\s*#\s*include\s*([<"])([^>"]+)[>"]', line)
+        if include is not None:
+            yield number, include.group(1), include.group(2)
+
+
 # Every quoted #include in src/ comes from the file's own folder or a folder of a lower layer.
 def check_layers(root):
     layers = layout_layers(root)
     problems = []
-    for file in sorted((root / "src").rglob("*")):
-        if not file.is_file() or file.suffix not in (".h", ".cpp"):
-            continue
-        path = relative(root, file)
-        folder = file.relative_to(root / "src").parts[0]
+    for file, path, folder in src_code_files(root):
         if folder not in layers:
             problems.append(f"{path}: its folder src/{folder}/ is not in docs/LAYOUT.md")
             continue
-        for number, line in enumerate(file.read_text(encoding="utf-8").split("\n"), start=1):
-            include = re.match(r'\s*#\s*include\s*"([^"]+)"', line)
-            if include is None:
-                continue
-            reason = include_problem(include.group(1), folder, layers)
+        for number, opening, target in includes_of(file):
+            reason = include_problem(target, folder, layers) if opening == '"' else None
             if reason is not None:
-                problems.append(f"{path}:{number}: includes `{include.group(1)}`: {reason}")
+                problems.append(f"{path}:{number}: includes `{target}`: {reason}")
+    return problems
+
+
+def is_os_header(target):
+    return OS_HEADER.match(target.lower()) is not None
+
+
+# OS, SDL and GPU headers only in platform/ (CLAUDE.md rules 7 and 8), so the engine runs headless and ports by
+# rewriting platform/ alone.
+def check_os_headers(root):
+    problems = []
+    for file, path, folder in src_code_files(root):
+        if folder == OS_FOLDER:
+            continue
+        for number, opening, target in includes_of(file):
+            if opening == "<" and is_os_header(target):
+                problems.append(f"{path}:{number}: includes `{target}`: OS, SDL and GPU headers only in "
+                                f"src/{OS_FOLDER}/")
     return problems
 
 
@@ -334,7 +372,8 @@ def check_repeats(root):
 
 def all_problems(root):
     return (check_budgets(root) + check_rule_lines(root) + check_roadmap_steps(root) + check_paths(root)
-            + check_index(root) + check_coverage(root) + check_layers(root) + check_repeats(root))
+            + check_index(root) + check_coverage(root) + check_layers(root) + check_os_headers(root)
+            + check_repeats(root))
 
 
 # ---- The docs report (warnings, never a failure) ----

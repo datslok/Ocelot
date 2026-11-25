@@ -222,14 +222,17 @@ LAYOUT = """# Source layout
 | 1 | `core/` | Settings |
 | 1 | `unicode/` | Character data |
 | 2 | `text/` | Fonts |
+| 9 | `platform/` | Window |
 | 11 | `app/` | main |
 """
 
 
-class Layers(RepoTest):
+class LayeredTest(RepoTest):
     def layered_repo(self, files):
         return self.repo({"docs/LAYOUT.md": LAYOUT, **files})
 
+
+class Layers(LayeredTest):
     def test_includes_from_lower_layers_and_the_own_folder_pass(self):
         root = self.layered_repo({
             "src/text/font.cpp": '#include "text/font.h"\n#include "core/settings.h"\n#include "base/utf8.h"\n',
@@ -263,6 +266,35 @@ class Layers(RepoTest):
     def test_commented_out_includes_are_not_includes(self):
         root = self.layered_repo({"src/base/utf8.cpp": '// #include "core/settings.h"\n'})
         self.assertEqual(docs_check.check_layers(root), [])
+
+
+class OsHeaders(LayeredTest):
+    def test_os_sdl_and_gpu_headers_in_platform_pass(self):
+        root = self.layered_repo({"src/platform/window.cpp": (
+            "#include <windows.h>\n#include <unistd.h>\n#include <sys/mman.h>\n"
+            "#include <SDL3/SDL.h>\n#include <vulkan/vulkan.h>\n")})
+        self.assertEqual(docs_check.check_os_headers(root), [])
+
+    def test_standard_headers_pass_everywhere(self):
+        root = self.layered_repo({"src/base/utf8.cpp": (
+            "#include <vector>\n#include <cstdio>\n#include <csignal>\n#include <string.h>\n")})
+        self.assertEqual(docs_check.check_os_headers(root), [])
+
+    def test_windows_h_outside_platform_is_named_with_its_line(self):
+        root = self.layered_repo({"src/core/settings.cpp": '#include "core/settings.h"\n#include <windows.h>\n'})
+        self.assertOneProblem(docs_check.check_os_headers(root), "src/core/settings.cpp:2", "`windows.h`",
+                              "platform/")
+
+    def test_each_kind_of_os_header_is_named(self):
+        root = self.layered_repo({"src/text/font.cpp": (
+            "#include <Windows.h>\n#include <winsock2.h>\n#include <unistd.h>\n#include <sys/mman.h>\n"
+            "#include <pthread.h>\n#include <SDL3/SDL.h>\n#include <vulkan/vulkan.h>\n#include <d3d11.h>\n")})
+        problems = docs_check.check_os_headers(root)
+        self.assertEqual([problem.split(":")[1] for problem in problems], [str(line) for line in range(1, 9)])
+
+    def test_commented_out_os_headers_are_not_includes(self):
+        root = self.layered_repo({"src/base/utf8.cpp": "// #include <windows.h>\n"})
+        self.assertEqual(docs_check.check_os_headers(root), [])
 
 
 TWELVE = "one two three four five six seven eight nine ten eleven twelve"
