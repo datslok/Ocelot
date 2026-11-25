@@ -12,6 +12,7 @@ Every doc, one line each.
 | `docs/architecture/base.md` | `src/base/`: UTF-8 decoding and encoding |
 | `docs/architecture/build.md` | CMake, the presets, compiler flags, `src/app/`, the code style file |
 | `docs/architecture/settings-and-commands.md` | `src/core/`, the command pipe, `src/app/`: settings, `settings.cfg`, commands, the pipe, launch options |
+| `docs/architecture/clock.md` | `src/core/clock`: the monotonic and wall clocks, real and fake, and the check that keeps the OS's out |
 | `docs/architecture/docs-check.md` | `tools/docs_check.py`: what each check fails on, the report, its tests |
 | `docs/architecture/format-check.md` | `tools/format_check.py`: which C++ files must match `.clang-format`, how it runs, its tests |
 | `docs/architecture/personal-check.md` | `tools/githooks/`: git hooks that refuse personal details in a commit, what counts, its tests |
@@ -19,6 +20,8 @@ Every doc, one line each.
 | `docs/research/BROWSER_PLAN.md` | How browsers are built, the ad blocker, plugins, what is not by hand, portability, testing, the phase plan |
 | `docs/research/FROM_GAMEENGINE.md` | What the workflow keeps from GameEngine, how it changes here, and why |
 | `docs/research/LIGHTWEIGHT.md` | How browsers keep RAM and CPU low (processes, background tabs, timers, gaming modes, EcoQoS) and what Ocelot takes |
+| `docs/research/CLOCK_HEADLESS.md` | Clocks tests can fake, headless runs and hidden copies in shipped browsers; what Ocelot takes |
 | `docs/research/SETTINGS_COMMANDS.md` | How browsers store settings and are driven from outside; why a named pipe, not a port |
 | `.claude/skills/compact-docs/SKILL.md` | Shrinking a doc under its budget without losing a fact |
+| `.claude/skills/drive-browser/SKILL.md` | Driving the user's copy or a hidden copy of Claude's own, and closing it in the same step |
 | `.claude/skills/docs-review/SKILL.md` | The docs review at the end of a phase |

@@ -1,5 +1,7 @@
 #include "app/browser_settings.h"
 #include "app/launch_options.h"
+#include "core/clock.h"
+#include "core/clock_commands.h"
 #include "core/command_registry.h"
 #include "core/settings_commands.h"
 #include "core/settings_file.h"
@@ -55,13 +57,18 @@ int sendAndPrint(const std::string& pipe, const std::vector<std::string>& words)
 }
 
 // A running browser. No window yet (phase 0's last step): it listens on its pipe and runs commands until quit.
-int runBrowser(const app::BrowserSettings& settings, core::SavedSettings& saved) {
+// The clock is the real one, or with --fake-clock one standing still until advanced (docs/architecture/clock.md).
+int runBrowser(const app::BrowserSettings& settings, core::SavedSettings& saved, bool fakeClock) {
     if (!settings.commands.enabled) {
         printTo(stdout, "Ocelot has no window yet and commands.enabled is off, so there is nothing to do.");
         return 0;
     }
+    core::RealClock realClock;
+    core::FakeClock fake;
+    const core::Clock& clock = fakeClock ? static_cast<const core::Clock&>(fake) : realClock;
     core::CommandRegistry registry;
     core::addSettingsCommands(registry, saved);
+    core::addClockCommands(registry, clock, fakeClock ? &fake : nullptr);
     bool quitting = false;
     registry.add("quit", "quit", "Closes the browser once this reply is sent.",
                  [&quitting](const core::CommandArguments& arguments) {
@@ -105,7 +112,7 @@ int main(int argc, char** argv) {
         if (options.send) {
             return sendAndPrint(settings.commands.name, *options.send);
         }
-        return runBrowser(settings, saved);
+        return runBrowser(settings, saved, options.fakeClock);
     } catch (const std::exception& error) {
         printTo(stderr, error.what());
         return 1;

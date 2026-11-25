@@ -24,6 +24,7 @@ Every limit is a named constant at the top of the script.
 | Coverage | A code file in `src/`, `tests/` or `tools/` is on no architecture file's `Covers:` line |
 | Layers | A quoted `#include` in `src/` comes from a higher layer or another folder of the same layer of `docs/LAYOUT.md`, uses `../`, or has no folder; or a `src/` folder is not in the table |
 | OS headers | An angle-bracket `#include` of an OS, SDL or GPU header (`<windows.h>`, `<unistd.h>`, `<sys/...>`, `<SDL3/...>`, `<vulkan/...>`, Direct3D; any case) in `src/` outside `platform/`; the list is `OS_HEADER`, and standard headers pass |
+| OS clock | A line in `src/` outside `platform/` and the clock's own files (`CLOCK_FILES`) reads the OS's time: `steady_clock`, `system_clock`, `high_resolution_clock`, `time()`, `clock()`, `GetTickCount`, `QueryPerformanceCounter`, `GetSystemTime...` and POSIX's (`OS_CLOCK`); a line comment, and a name only containing such a word (`runtime()`, `timer.clock()`), pass. Rule 10 |
 | Repeats | Twelve identical words in a row in two current docs (one fact with two homes) |
 
 **Current docs** are the ones saying how things are now: `CLAUDE.md` files, rules, skills, `README.md`, `docs/INDEX.md`, `docs/LAYOUT.md` and architecture files. The roadmap, build log and research name what is planned or gone, so paths, repeats and the report skip them. Fenced code blocks are skipped everywhere: they hold examples, not claims.

@@ -33,6 +33,7 @@ A running Ocelot takes commands from the command line, over a pipe only your Win
 | `ocelot.exe` | Starts Ocelot, listening on the pipe `main` |
 | `ocelot.exe --pipe <name>` | Starts it on another pipe, so several can run side by side |
 | `ocelot.exe --set <key=value>` | Starts it with a setting changed for this run only (any number of times) |
+| `ocelot.exe --fake-clock` | Starts it with time standing still, for tests: `--send advance <ms>` moves it, `--send clock` shows it |
 | `ocelot.exe --send help` | Lists the commands of the running Ocelot; add `--pipe <name>` before `--send` for another one |
 | `ocelot.exe --send list` | Every setting, its value and what it takes |
 | `ocelot.exe --send set <key> <value>` | Changes a setting now; `save-settings` keeps it |
