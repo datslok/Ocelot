@@ -22,5 +22,6 @@ include_directories(src)
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
 
 add_subdirectory(src/base)
+add_subdirectory(src/core)
 add_subdirectory(src/app)
 add_subdirectory(tests)

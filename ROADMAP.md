@@ -48,7 +48,7 @@ Milestone: a window, driven from the command line.
   - [x] 2. `tools/format_check.py`: every C++ file of ours matches `.clang-format`, run by `visible_tests.ps1`
   - [x] 3. Git hooks refuse personal details (home folders, emails, a private list outside the repo): `tools/githooks/`
 - [ ] Settings with `visit()`, `settings.cfg`, commands, `--send` over a named pipe: `settings-commands`, [plan](docs/research/SETTINGS_COMMANDS.md)
-  - [ ] 1. The settings visitor: each field named once, typed, with limits and start-up-only fields
+  - [x] 1. The settings visitor: each field named once, typed, with limits and start-up-only fields
   - [ ] 2. `settings.cfg`: changed values only, unknown keys kept, saved atomically; `--set` on top
   - [ ] 3. The command registry and the settings commands (`help`, `set`, `get`, `list`, `reset`, `save-settings`)
   - [ ] 4. The pipe in `platform/`: current user only, a thread asleep until a line; `--send`, `--pipe`
