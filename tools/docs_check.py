@@ -32,8 +32,9 @@ CODE_EXTENSIONS = (".md", ".h", ".cpp", ".py", ".ps1")
 # Build outputs a doc may name: they need not exist.
 UNVERSIONED_PREFIXES = ("build/",)
 
-# Characters no repo path holds: placeholders (<name>), wildcards, commands, Windows paths, links, assignments.
-NOT_IN_PATHS = set(' <>*{}\\:$="')
+# Characters no repo path holds: placeholders (<name>), wildcards, commands, Windows paths, links, assignments, home
+# folders (~/).
+NOT_IN_PATHS = set(' <>*{}\\:$="~')
 
 # Twelve identical words in a row are almost never a coincidence, while shorter runs catch stock phrases.
 REPEATED_RUN_WORDS = 12

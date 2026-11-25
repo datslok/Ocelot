@@ -137,7 +137,8 @@ class Paths(RepoTest):
     # Placeholders, wildcards, commands, flags, Windows paths, links, build outputs and other names are not paths.
     def test_things_that_are_not_repo_paths_are_skipped(self):
         spans = ["docs/<name>.md", "*.md", "-Build", "tests.exe utf8", r"E:\Code", "https://a.org/b",
-                 "build/release/tests.exe", "tests.exe", "test_times.txt", ".gitattributes", "std::u32string"]
+                 "build/release/tests.exe", "tests.exe", "test_times.txt", ".gitattributes", "std::u32string",
+                 "~/.ocelot-private.txt"]
         root = self.repo({"CLAUDE.md": " ".join(f"`{span}`" for span in spans) + "\n"})
         self.assertEqual(docs_check.check_paths(root), [])
 

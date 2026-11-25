@@ -96,4 +96,5 @@ class Check(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    unittest.main()
+    # The report on stdout: PowerShell 5.1 wraps a program's stderr in error records, which clutter the suite's log.
+    unittest.main(testRunner=unittest.TextTestRunner(stream=sys.stdout))

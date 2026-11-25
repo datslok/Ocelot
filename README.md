@@ -11,3 +11,13 @@ Status: planned; no code yet.
 ## Requirements
 
 Windows with **MSYS2** (UCRT64): GCC with C++23, CMake, Ninja, SDL3. Linux support is planned.
+
+## After cloning
+
+Switch on the git hooks, which refuse a commit holding personal details (home folders, email addresses):
+
+```
+git config core.hooksPath tools/githooks
+```
+
+Words of your own to refuse too, such as your username, go one per line in `~/.ocelot-private.txt`, outside the repo ([docs/architecture/personal-check.md](docs/architecture/personal-check.md)).

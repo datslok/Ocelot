@@ -30,7 +30,7 @@ Every limit is a named constant at the top of the script.
 
 ## What counts as a path
 
-A code span is a path when it names a repo file or folder: it has a `/`, or it is a bare name ending in `.md`, `.h`, `.cpp`, `.py` or `.ps1`. Not paths: placeholders (`<name>`), wildcards, commands (spaces, leading `-`), Windows paths, links and build outputs under `build/`.
+A code span is a path when it names a repo file or folder: it has a `/`, or it is a bare name ending in `.md`, `.h`, `.cpp`, `.py` or `.ps1`. Not paths: placeholders (`<name>`), wildcards, commands (spaces, leading `-`), Windows paths, home folders (`~/`), links and build outputs under `build/`.
 
 - **Found** from the repo root, `src/` or the doc's own folder, with or without `.h` or `.cpp` (a module by its stem: `base/utf8`); a bare name anywhere in the repo.
 - **Planned folders:** a folder in `docs/LAYOUT.md`'s table may be named before it exists (`platform/`), as the layout is the plan for `src/`; a file inside it may not.

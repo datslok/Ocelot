@@ -43,10 +43,10 @@ Milestone: a window, driven from the command line.
   - [x] 3. Before a commit: facts gone from every doc, and changed code whose architecture doc did not change
   - [x] 4. When a turn ends: Claude's own browser copies still running
   - [x] 5. Each edited C++ file formatted with `.clang-format`
-- [ ] Source checks: OS headers only in `platform/`, formatting, no personal details in a commit: `source-checks`
+- [x] Source checks: OS headers only in `platform/`, formatting, no personal details in a commit: `source-checks`
   - [x] 1. OS headers (Windows, POSIX, SDL) only in `platform/`, in `docs_check.py`'s include scan
   - [x] 2. `tools/format_check.py`: every C++ file of ours matches `.clang-format`, run by `visible_tests.ps1`
-  - [ ] 3. The commit hook refuses personal details: patterns from a file outside the repo, so the repo can go public
+  - [x] 3. Git hooks refuse personal details (home folders, emails, a private list outside the repo): `tools/githooks/`
 - [ ] Settings structs with `visit()`, `settings.cfg`, the command registry, the local command socket (`--send`)
 - [ ] The clock interface (real and fake), `--headless`, the `drive-browser` skill (hidden copy, `screenshot`, `quit`)
 - [ ] SDL3 window and input; a CPU pixel buffer presented only when it changed, waiting for input when idle
