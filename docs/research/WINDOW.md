@@ -58,6 +58,12 @@ While the user drags an edge, `DefWindowProc` runs a loop of its own and `SDL_Wa
 - **Ladybird** (Qt): the page's process sends a shared bitmap with a damage rect, but the widget path draws the whole bitmap, ignoring it (`(void)damage_rect`, [WebContentView.cpp](https://github.com/LadybirdBrowser/ladybird/blob/master/UI/Qt/WebContentView.cpp)).
 - **Servo** is GL-first; its software context is a software OpenGL, "bad performance but consistent output" ([rendering_context](https://doc.servo.org/paint_api/rendering_context/index.html)).
 
+### Damage: how many rects
+
+- **Chromium** copies one rect a frame, the damage's bounding box (`damage_rect` in [software_output_device_win.cc](https://chromium.googlesource.com/chromium/src/+/refs/heads/main/components/viz/service/display_embedder/software_output_device_win.cc)).
+- **Firefox** keeps a region of rects and simplifies it to a few when it grows, merging into bounding boxes (`nsRegion::SimplifyOutward(maxRects)`, [nsRegion.h](https://searchfox.org/mozilla-central/source/gfx/src/nsRegion.h)).
+- **Ocelot:** up to 8 rects, those overlapping or touching merged, all into one past 8: two small far-apart changes stay two small copies, and merging stays cheap.
+
 ### Linux later
 
 X11's window surface uses MIT-SHM, one `XShmPutImage` per rect ([SDL_x11framebuffer.c](https://github.com/libsdl-org/SDL/blob/release-3.4.0/src/video/x11/SDL_x11framebuffer.c)). Wayland has no native window surface in SDL, so it goes through the renderer and presents the whole window [inf]; damage-only there would need our own `wl_shm` path in `platform/` (phase 15).

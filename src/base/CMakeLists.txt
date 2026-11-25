@@ -1,3 +1,6 @@
 add_library(base STATIC
     utf8.cpp
+    rect.cpp
+    damage.cpp
+    pixel_buffer.cpp
 )

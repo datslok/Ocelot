@@ -59,7 +59,7 @@ Milestone: a window, driven from the command line.
   - [x] 3. The `drive-browser` skill: a hidden copy on `--pipe claude`, driven, quit and checked in one step
 - [ ] SDL3 window and input; a CPU pixel buffer presented only when it changed, no CPU when idle: `window`, [plan](docs/research/WINDOW.md)
   - [x] 1. SDL 3.4.20 fetched by `tools/fetch_sdl.py` (SHA-256 checked), static, unused subsystems off
-  - [ ] 2. `base/`: rects and a pixel buffer (one 32-bit format, fills, damaged rects merged)
+  - [x] 2. `base/`: rects and a pixel buffer (one 32-bit format, fills, damaged rects merged)
   - [ ] 3. `platform::Window`: video only, timer resolution left alone, waking from the pipe's thread; close quits
   - [ ] 4. `--hidden`, a window never shown, so the `drive-browser` skill's copies stay out of sight
   - [ ] 5. Damaged rects copied to the window surface; resize and live drag repaint; the display scale kept

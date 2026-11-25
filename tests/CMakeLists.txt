@@ -4,6 +4,9 @@ add_executable(tests
     framework_test.cpp
     progress_test.cpp
     utf8_test.cpp
+    rect_test.cpp
+    damage_test.cpp
+    pixel_buffer_test.cpp
     settings_visitor_test.cpp
     clock_test.cpp
     clock_commands_test.cpp
