@@ -5,7 +5,7 @@ description: Use when a doc, CLAUDE.md, rule or skill is over its budget, has gr
 
 # Compact docs without losing meaning
 
-Budgets and homes: root `CLAUDE.md`, "Where new information goes". The goal is the same facts in fewer words, each in its narrowest home.
+Budgets and homes: `.claude/rules/docs.md`. The goal is the same facts in fewer words, each in its narrowest home.
 
 **Meaning comes before size.** If a cut would drop or blur any meaning (a reason, a condition, a number, a nuance), do not make it: split the file instead. Two files that keep every meaning beat one file under budget.
 
