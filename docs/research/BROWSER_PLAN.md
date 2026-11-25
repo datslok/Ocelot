@@ -161,7 +161,7 @@ Built and used on Windows; nothing may close the door on Linux. macOS is not a t
 
 | Suite | Checks | When |
 |---|---|---|
-| Unit tests (plain `assert`, as in GameEngine) | Every system | Every commit |
+| Unit tests (our own framework in `tests/`: both values printed, a failed check lets the test go on) | Every system | Every commit |
 | html5lib-tests | Tokenizer and tree builder | From phase 2 |
 | test262 | The JS engine | From phase 6; pass rate tracked per commit |
 | WPT (a chosen subset, growing) | DOM, CSS, layout, fetch | From phase 7 |
