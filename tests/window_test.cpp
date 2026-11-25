@@ -125,3 +125,16 @@ TEST(resizeAsksForARepaintAndPresentsAtTheNewSize) {
     window.present(buffer, std::vector{buffer.bounds()});
     CHECK_EQUAL(window.shownPixel(399, 299), base::rgb(7, 8, 9));
 }
+
+// Windows asking for the window's pixels (uncovered, grown during a drag) is answered at once, inside its own
+// handling, not on the next turn of the loop, so a newly shown area never waits with nothing painted.
+TEST(exposeRepaintsAtOnceAndOnlyOnce) {
+    platform::Window window(hiddenWindow());
+    takeFirstPaint(window);
+    int repaints = 0;
+    window.setRepaint([&repaints] { ++repaints; });
+    window.expose();
+    CHECK_EQUAL(repaints, 1);
+    CHECK(window.waitForEvents(20ms).empty());
+    CHECK_EQUAL(repaints, 1);
+}

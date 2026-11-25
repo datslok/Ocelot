@@ -21,7 +21,7 @@ The browser's window, through SDL3 (`platform/window.h`). Why each choice: `docs
 | `closeRequested` | The close button, Alt+F4, the system ending the program (`SDL_EVENT_WINDOW_CLOSE_REQUESTED`, `SDL_EVENT_QUIT`; both come for the last window, kept once), or `requestClose()` |
 | `woken` | `wake()` |
 | `input` | Keys, text, the pointer or the wheel; `takeInput()` hands them over in order |
-| `repaintNeeded` | A new size (`SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED`, which a new window sends too), the window uncovered (`SDL_EVENT_WINDOW_EXPOSED`), a new display scale |
+| `repaintNeeded` | A new size (`SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED`, which a new window sends too), a new display scale. Windows asking for the pixels is answered by the repaint function instead (below) |
 
 SDL's own events (a new window's size, focus) wake the wait too; it sleeps again until one of ours arrives. The timeout is for tests, so a broken wake fails a test instead of hanging the suite; the main loop waits without one.
 
@@ -35,7 +35,7 @@ SDL's own events (a new window's size, focus) wake the wait too; it sleeps again
 - **Rows copied by hand in our format:** the surface is `XRGB8888`, as the buffer is, and each row of a rect is copied with `memcpy`. Not `SDL_ConvertPixels`: given the same format and matching pitches, it copies height times the pitch in one go, as if the rect spanned whole rows, and wrote 640 pixels for a 2 by 2 rect. Another format goes through its blit, which keeps to the rect.
 - **`shownPixel(x, y)`** reads what the window got, for tests; screenshots will come from the buffer.
 
-**While the user drags an edge,** Windows runs its own loop and the wait does not return. SDL then sends `EXPOSED` with `data1 = 1` every 10 ms; an event watch (`SDL_AddEventWatch`) catches it inside that loop, on the main thread, and calls the function given to `setLiveRepaint`. An exception from it cannot cross SDL's C code: it is kept and rethrown by the next wait. The watch sees every event SDL queues, on the queuing thread (the pipe's for a wake), and acts on that one alone.
+**When Windows asks for the pixels,** the function given to `setRepaint` answers at once. SDL sends `EXPOSED` from `WM_PAINT` (`data1 = 0`: uncovered, or grown during a drag) and every 10 ms while the user drags an edge (`data1 = 1`), when Windows runs its own loop and the wait does not return. An event watch (`SDL_AddEventWatch`) catches both inside the window procedure, on the main thread. Answering only the 10 ms ticks, the first way, left a grown strip unpainted until the next tick: the colour lagged behind the edge. The loop no longer repaints on `EXPOSED`, so nothing is painted twice. An exception from the function cannot cross SDL's C code: it is kept and rethrown by the next wait. The watch sees every event SDL queues, on the queuing thread (the pipe's for a wake), and acts on `EXPOSED` alone. `expose()` sends one, for tests.
 
 ## Input (`platform/input.h`)
 
@@ -57,7 +57,7 @@ SDL's input becomes our own events, one `InputEvent` (a `std::variant`) each; `d
 
 What the window shows: the colour scheme's canvas alone until pages paint (phase 3). `Picture` owns the pixel buffer.
 
-- **`showWhole()`** sizes the buffer to the window, paints the canvas colour and presents it all: at start, on `repaintNeeded`, and during a drag.
+- **`showWhole()`** sizes the buffer to the window, paints the canvas colour and presents it all: at start, on `repaintNeeded`, and as the repaint function.
 - **`showChanges()`** paints what changed and presents only its damage; so far that is the colour scheme.
 
 **The colour scheme** (`app/appearance.h`, until the `browser/` layer exists): the live setting `appearance.colorScheme`, `dark` (the default) or `light`, the CSS keywords. `canvasColor` gives the `Canvas` system colour, Chromium's: `#121212` dark, `#FFFFFF` light. Pages will see the scheme in `prefers-color-scheme`, and one declaring no scheme renders light, the spec's way (`docs/research/COLOR_SCHEME.md`).
@@ -70,4 +70,4 @@ The window is made first, then the picture (shown whole once), then the command 
 
 ## Tests
 
-`tests/window_test.cpp`, on hidden windows: the size and not being shown, a new window asking to be painted, a wait timing out, a wake from another thread ending a wait, wakes before a wait being one, `requestClose`, the display scale, `present` copying only its rects and clipping to both sides, a resize asking for a repaint. `tests/input_test.cpp`: each event's line, and each kind sent through SDL by `simulate` and read back, control keys without a character, input kept in order and taken once. `tests/picture_test.cpp`: the scheme's canvas shown whole, the buffer following the window's size, a scheme change repainted once. `tests/appearance_test.cpp`: each scheme's canvas colour, dark by default. The live repaint during a drag is checked by eye.
+`tests/window_test.cpp`, on hidden windows: the size and not being shown, a new window asking to be painted, a wait timing out, a wake from another thread ending a wait, wakes before a wait being one, `requestClose`, the display scale, `present` copying only its rects and clipping to both sides, a resize asking for a repaint, an expose repainted at once and once only. `tests/input_test.cpp`: each event's line, and each kind sent through SDL by `simulate` and read back, control keys without a character, input kept in order and taken once. `tests/picture_test.cpp`: the scheme's canvas shown whole, the buffer following the window's size, a scheme change repainted once. `tests/appearance_test.cpp`: each scheme's canvas colour, dark by default. The live repaint during a drag is checked by eye.

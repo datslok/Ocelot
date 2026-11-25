@@ -56,7 +56,8 @@ enum class WindowEvent {
     closeRequested,
     // wake() was called: something on another thread has work for the main thread.
     woken,
-    // The window's pixels need showing again whole: its size or display scale changed, or it was uncovered.
+    // The window's pixels need showing again whole: its size or display scale changed. Windows asking for them
+    // (uncovered, grown) is answered at once by the repaint function instead (setRepaint).
     repaintNeeded,
     // Keys, text, the pointer or the wheel: takeInput() has them.
     input,
@@ -89,9 +90,13 @@ public:
     // The pixel the window last got at x, y, as 0x00RRGGBB: for tests, as screenshots come from the buffer.
     base::Pixel shownPixel(int x, int y) const;
 
-    // Called while the user drags an edge, when Windows runs its own loop and waitForEvents does not return: about
-    // every 10 ms, from inside that loop on the main thread. It should repaint whole and present.
-    void setLiveRepaint(std::function<void()> repaint);
+    // Called whenever Windows asks for the window's pixels (uncovered, or grown while the user drags an edge) and every
+    // 10 ms during a drag, from inside Windows' handling on the main thread, where waitForEvents may not be running.
+    // It should repaint whole and present.
+    void setRepaint(std::function<void()> repaint);
+
+    // Asks for the window's pixels as Windows does when uncovering it, through the same event: for tests.
+    void expose();
 
     // Sleeps until at least one event, or until the timeout passes (then returns none). Without a timeout it waits
     // as long as it takes, which is what the main loop does.
@@ -114,9 +119,9 @@ private:
     static bool watchEvent(void* self, SDL_Event* event);
 
     SDL_Window* window = nullptr;
-    std::function<void()> liveRepaint;
-    // An exception thrown by liveRepaint, which cannot cross SDL's C code: rethrown by the next wait.
-    std::exception_ptr liveRepaintFailure;
+    std::function<void()> repaint;
+    // An exception thrown by repaint, which cannot cross SDL's C code: rethrown by the next wait.
+    std::exception_ptr repaintFailure;
     std::vector<InputEvent> input;
     // simulate's texts: SDL's text event holds a pointer, so they live until the wait has read them.
     std::vector<std::unique_ptr<std::string>> simulatedTexts;

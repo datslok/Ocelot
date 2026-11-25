@@ -68,7 +68,7 @@ int runBrowser(const app::BrowserSettings& settings, core::SavedSettings& saved,
                              .height = settings.window.height,
                              .hidden = options.hidden});
     app::Picture picture(window, settings.appearance);
-    window.setLiveRepaint([&picture] { picture.showWhole(); });
+    window.setRepaint([&picture] { picture.showWhole(); });
     picture.showWhole();
     std::optional<platform::CommandPipeServer> server;
     if (settings.commands.enabled) {

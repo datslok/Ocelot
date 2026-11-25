@@ -164,24 +164,33 @@ Window::~Window() {
     SDL_Quit();
 }
 
-// Every event SDL queues passes here first, on the thread that queues it (the pipe's thread for a wake). Only the
-// live-resize expose (data1 = 1) is acted on, which SDL sends from its timer inside Windows' drag loop.
+// Every event SDL queues passes here first, on the thread that queues it (the pipe's thread for a wake). Only
+// SDL_EVENT_WINDOW_EXPOSED is acted on: SDL sends it from WM_PAINT (data1 = 0) and from its 10 ms timer during a
+// drag (data1 = 1), both on the main thread inside the window procedure. Answering here, not in the loop, paints a
+// grown window before Windows shows the new area, where the loop would leave it empty until the next timer tick.
 bool Window::watchEvent(void* self, SDL_Event* event) {
     auto& owner = *static_cast<Window*>(self);
-    const bool liveResize = event->type == SDL_EVENT_WINDOW_EXPOSED && event->window.data1 == 1 &&
-                            event->window.windowID == SDL_GetWindowID(owner.window);
-    if (liveResize && owner.liveRepaint && !owner.liveRepaintFailure) {
+    const bool exposed =
+        event->type == SDL_EVENT_WINDOW_EXPOSED && event->window.windowID == SDL_GetWindowID(owner.window);
+    if (exposed && owner.repaint && !owner.repaintFailure) {
         try {
-            owner.liveRepaint();
+            owner.repaint();
         } catch (...) {
-            owner.liveRepaintFailure = std::current_exception();
+            owner.repaintFailure = std::current_exception();
         }
     }
     return true;
 }
 
-void Window::setLiveRepaint(std::function<void()> repaint) {
-    liveRepaint = std::move(repaint);
+void Window::setRepaint(std::function<void()> function) {
+    repaint = std::move(function);
+}
+
+void Window::expose() {
+    SDL_Event event{};
+    event.window.type = SDL_EVENT_WINDOW_EXPOSED;
+    event.window.windowID = SDL_GetWindowID(window);
+    SDL_PushEvent(&event);
 }
 
 float Window::displayScale() const {
@@ -246,8 +255,8 @@ std::vector<WindowEvent> Window::waitForEvents(std::optional<std::chrono::millis
     std::vector<WindowEvent> events;
     // SDL's own events (a new window's size, focus) wake the wait too; it sleeps again until one is ours.
     while (true) {
-        if (liveRepaintFailure) {
-            std::rethrow_exception(std::exchange(liveRepaintFailure, nullptr));
+        if (repaintFailure) {
+            std::rethrow_exception(std::exchange(repaintFailure, nullptr));
         }
         SDL_Event event;
         bool got = deadline ? SDL_WaitEventTimeout(&event, millisecondsUntil(*deadline)) : SDL_WaitEvent(&event);
@@ -262,7 +271,7 @@ std::vector<WindowEvent> Window::waitForEvents(std::optional<std::chrono::millis
             } else if (std::optional<InputEvent> translated = inputOf(event)) {
                 input.push_back(std::move(*translated));
                 addOnce(events, WindowEvent::input);
-            } else if (event.type == SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED || event.type == SDL_EVENT_WINDOW_EXPOSED ||
+            } else if (event.type == SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED ||
                        event.type == SDL_EVENT_WINDOW_DISPLAY_SCALE_CHANGED) {
                 addOnce(events, WindowEvent::repaintNeeded);
             }
