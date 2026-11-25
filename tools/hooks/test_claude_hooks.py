@@ -209,6 +209,29 @@ class DocsReminder(unittest.TestCase):
         self.assertIn("src/net/url.cpp changed; no docs/architecture file's Covers: line claims it", reminder)
 
 
+class LeftoverCopies(unittest.TestCase):
+    # Claude's copies carry --port 47620; the user's never do.
+    def test_only_claudes_copies_count(self):
+        processes = [(10, '"build/release/ocelot.exe" --hidden --port 47620'), (11, "build/release/ocelot.exe"),
+                     (12, "build\\ocelot.exe --port 47621"), (13, None)]
+        self.assertEqual(claude_hooks.claudes_copies(processes), [10])
+
+    # The process listing finds a live process by its command line: a stand-in named as the check asks.
+    def test_process_listing(self):
+        sleeper = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)", "--port", "47620"])
+        try:
+            found = claude_hooks.processes_named(Path(sys.executable).name)
+            self.assertIn(sleeper.pid, claude_hooks.claudes_copies(found))
+        finally:
+            sleeper.kill()
+            sleeper.wait()
+
+    # With no copy running, the turn ends: exit 0, nothing printed.
+    def test_no_copies_pass(self):
+        result = run_hook("copies", {"hook_event_name": "Stop"})
+        self.assertEqual((result.returncode, result.stdout, result.stderr), (0, "", ""))
+
+
 class EndToEnd(unittest.TestCase):
     # A routine command passes silently: exit 0, nothing on stdout.
     def test_routine_command_passes(self):

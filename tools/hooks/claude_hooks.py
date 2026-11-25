@@ -29,6 +29,10 @@ NUMBER = re.compile(r"(?<![\w.])(\d+(?:\.\d+)?)\s?(%|[kKMG]?B\b|ms\b|us\b|min\b|
 # The most vanished facts or uncovered paths a reminder names, so a big rewrite stays readable.
 MOST_NAMED = 30
 
+# Claude's own browser copies always carry this port (drive-browser skill); the user's copies never do.
+BROWSER_PROGRAM = "ocelot.exe"
+CLAUDE_COPY_PORT = re.compile(r"--port\s+47620\b")
+
 # Flags that break the tests (CLAUDE.md rule 3): -DNDEBUG removes the asserts, -ffast-math changes floating-point
 # results, and -Ofast turns -ffast-math on.
 FORBIDDEN_FLAG = re.compile(r"-D\s*NDEBUG\b|-ffast-math\b|-Ofast\b")
@@ -303,6 +307,37 @@ def commit_reminders():
     return " ".join(reminders) if reminders else None
 
 
+# The process ids among (pid, command line) pairs that are Claude's own browser copies.
+def claudes_copies(processes):
+    return [pid for pid, command_line in processes if CLAUDE_COPY_PORT.search(command_line or "")]
+
+
+# (pid, command line) of every running process with this executable name. tasklist first, since it is quick and
+# almost always finds nothing; only then PowerShell, slower, for the command lines.
+def processes_named(name):
+    listed = subprocess.run(["tasklist", "/FI", f"IMAGENAME eq {name}", "/NH", "/FO", "CSV"], capture_output=True,
+                            text=True).stdout
+    if f'"{name.lower()}"' not in listed.lower():
+        return []
+    query = (f"Get-CimInstance Win32_Process -Filter \"name = '{name}'\" | "
+             "ForEach-Object { \"$($_.ProcessId)`t$($_.CommandLine)\" }")
+    output = subprocess.run(["powershell", "-NoProfile", "-Command", query], capture_output=True, text=True).stdout
+    processes = []
+    for line in output.splitlines():
+        pid, _, command_line = line.partition("\t")
+        if pid.strip().isdigit():
+            processes.append((int(pid), command_line))
+    return processes
+
+
+# The copies check (Stop): keeps the turn going while one of Claude's browser copies runs (CLAUDE.md rule 1).
+def check_copies(event):
+    pids = claudes_copies(processes_named(BROWSER_PROGRAM))
+    if pids:
+        block(f"Your browser copies are still running (process {', '.join(map(str, pids))}). Quit each with "
+              f"'ocelot.exe --port 47620 --send quit', Stop-Process any left, check Get-Process ocelot (rule 1).")
+
+
 # The commands check (PreToolUse, Bash and PowerShell): blocks forbidden flags and breaks of the branch flow, asks
 # before slow runs, reminds of the docs before a commit.
 def check_commands(event):
@@ -332,7 +367,7 @@ def check_build_files(event):
         block(problem)
 
 
-CHECKS = {"commands": check_commands, "build-files": check_build_files}
+CHECKS = {"commands": check_commands, "build-files": check_build_files, "copies": check_copies}
 
 
 # The hook event Claude Code writes on stdin. utf-8-sig: a PowerShell pipe puts a byte-order mark first.
