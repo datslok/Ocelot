@@ -69,3 +69,12 @@ When a roadmap item is ticked off, add its story here in the same branch (at mos
 - A planted bug hung the suite for 300 s instead of failing it (a client waiting on a line never answered); each pipe test now declares its replies before its server and waits 10 s at most.
 - 86 tests (36 before, 122 now), 24 planted bugs caught; two tests were too weak and were tightened (a batch, a backslash in a pipe name). clang-format chops long runs of adjacent string literals inside calls, so long expected texts join with `+`.
 - The Stop hook looks for `--pipe claude` (or `claude-<something>`) instead of `--port 47620`.
+
+### `clock-and-driving` (Nov 25, 2026)
+
+- The step was split, the user's pick: the clock, its commands and `drive-browser` now; `--headless --dump` moves to phases 2 and 3 and `screenshot` with `--hidden` to after the window, as each headless mode shows something the engine already makes (Ladybird's way) and none existed yet (`docs/research/CLOCK_HEADLESS.md`).
+- `core::Clock` holds a monotonic and a wall clock, as Chromium's `Clock` and `TickClock` and HR-Time keep them apart; the fake one is Chromium's `SimpleTestTickClock`, its date at 2000-01-01 so `Date.now()` is the same every run. Waiting through the clock (Chrome's virtual time) waits for the first timers, phase 7.
+- Rule 10 is now checked: the docs check names any read of the OS's clock in `src/` outside the clock's files and `platform/`.
+- `clock` and `advance <ms>` (fractions rounded to the microsecond), `--fake-clock` a launch option, never a setting. Driven end to end on hidden copies, fake and real.
+- The `drive-browser` skill runs each copy in a scratchpad folder of its own, so it never reads the user's `settings.cfg`; its example was run word for word.
+- 13 C++ tests (122 before, 135 now) and 3 for the check; 10 planted bugs caught after two tests were made stricter (a name test that never took the shape the guard keeps out, a rounding test whose step cut and rounded alike). A commit chained with `;` went in with the docs check failing; commits chain with `&&` again.
