@@ -3,12 +3,14 @@
 #include "base/pixel_buffer.h"
 #include "base/rect.h"
 #include "core/settings_visitor.h"
+#include "platform/input.h"
 
 #include <atomic>
 #include <chrono>
 #include <cstdint>
 #include <exception>
 #include <functional>
+#include <memory>
 #include <optional>
 #include <span>
 #include <string>
@@ -38,11 +40,13 @@ struct BackgroundSettings {
     int blue = 255;
 };
 
-// The window's size when it opens, in pixels, and its background.
+// The window's size when it opens, in pixels, its background, and whether its input is printed.
 struct WindowSettings {
     int width = 1024;
     int height = 768;
     BackgroundSettings background;
+    // Each key, text, pointer and wheel event printed as it arrives, to see what input the browser gets.
+    bool printInput = false;
 };
 
 void visit(WindowSettings& settings, core::SettingsVisitor& visitor);
@@ -62,6 +66,8 @@ enum class WindowEvent {
     woken,
     // The window's pixels need showing again whole: its size or display scale changed, or it was uncovered.
     repaintNeeded,
+    // Keys, text, the pointer or the wheel: takeInput() has them.
+    input,
 };
 
 class Window {
@@ -105,6 +111,13 @@ public:
     // Asks the window to close as its close button does, through the same event.
     void requestClose();
 
+    // The input that arrived since the last call, in order.
+    std::vector<InputEvent> takeInput();
+
+    // Queues an input event as SDL queues a real one, through the same translation: for tests, and later for
+    // commands that type and click into pages.
+    void simulate(const InputEvent& event);
+
 private:
     static bool watchEvent(void* self, SDL_Event* event);
 
@@ -112,6 +125,9 @@ private:
     std::function<void()> liveRepaint;
     // An exception thrown by liveRepaint, which cannot cross SDL's C code: rethrown by the next wait.
     std::exception_ptr liveRepaintFailure;
+    std::vector<InputEvent> input;
+    // simulate's texts: SDL's text event holds a pointer, so they live until the wait has read them.
+    std::vector<std::unique_ptr<std::string>> simulatedTexts;
     std::uint32_t wakeEventType = 0;
     std::atomic<bool> wakePending = false;
 };

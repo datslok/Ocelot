@@ -27,6 +27,16 @@ void printTo(std::FILE* stream, const std::string& text) {
     std::fflush(stream);
 }
 
+// Nothing acts on input until pages exist (phase 7); window.printInput shows what arrives.
+void handleInput(const std::vector<platform::InputEvent>& events, const platform::WindowSettings& settings) {
+    if (!settings.printInput) {
+        return;
+    }
+    for (const platform::InputEvent& event : events) {
+        printTo(stdout, platform::describe(event));
+    }
+}
+
 // --send: one command to a running browser; its reply printed, errors to standard error.
 int sendAndPrint(const std::string& pipe, const std::vector<std::string>& words) {
     const core::CommandReply reply = core::decodeReply(platform::sendCommand(pipe, core::joinCommandWords(words)));
@@ -72,6 +82,8 @@ int runBrowser(const app::BrowserSettings& settings, core::SavedSettings& saved,
                 quitting = true;
             } else if (event == platform::WindowEvent::repaintNeeded) {
                 picture.showWhole();
+            } else if (event == platform::WindowEvent::input) {
+                handleInput(window.takeInput(), settings.window);
             }
         }
         if (server) {

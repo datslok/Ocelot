@@ -15,6 +15,7 @@ add_executable(tests
     settings_commands_test.cpp
     command_pipe_test.cpp
     window_test.cpp
+    input_test.cpp
     picture_test.cpp
     launch_options_test.cpp
     browser_settings_test.cpp

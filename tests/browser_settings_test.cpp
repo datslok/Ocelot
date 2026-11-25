@@ -21,6 +21,8 @@ TEST(theBrowserSettingsKeysAreKept) {
     for (const core::SettingEntry& entry : core::captureSettings(app::walkOf(settings))) {
         keys += entry.key + "=" + entry.value + " ";
     }
-    CHECK_EQUAL(keys, std::string("commands.enabled=true commands.pipe=\"main\" window.width=1024 window.height=768 ") +
-                          "window.background.red=255 window.background.green=255 window.background.blue=255 ");
+    const std::string expected = std::string("commands.enabled=true commands.pipe=\"main\" ") +
+                                 "window.width=1024 window.height=768 window.printInput=false " +
+                                 "window.background.red=255 window.background.green=255 window.background.blue=255 ";
+    CHECK_EQUAL(keys, expected);
 }

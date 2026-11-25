@@ -24,6 +24,8 @@ Words of your own to refuse too, such as your username, go one per line in `~/.o
 
 ## Settings and commands
 
+`--send set window.printInput true` prints every key, text, pointer and wheel event the window gets.
+
 The window's background is the settings `window.background.red`, `.green` and `.blue` (0 to 255); `--send set window.background.red 0` repaints it at once.
 
 Settings live in `settings.cfg` in the folder Ocelot starts in: one `key = value` line for each setting changed from its default. Delete a line to bring that default back.

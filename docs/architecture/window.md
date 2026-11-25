@@ -1,6 +1,6 @@
 # Window
 
-Covers: `src/platform/window`, `src/app/picture`
+Covers: `src/platform/window`, `src/platform/input`, `src/app/picture`
 
 The browser's window, through SDL3 (`platform/window.h`). Why each choice: `docs/research/WINDOW.md`. The rest of the engine never sees SDL: it gets `WindowEvent`s, and the header names SDL's window type only as a forward declaration.
 
@@ -20,6 +20,7 @@ The browser's window, through SDL3 (`platform/window.h`). Why each choice: `docs
 |---|---|
 | `closeRequested` | The close button, Alt+F4, the system ending the program (`SDL_EVENT_WINDOW_CLOSE_REQUESTED`, `SDL_EVENT_QUIT`; both come for the last window, kept once), or `requestClose()` |
 | `woken` | `wake()` |
+| `input` | Keys, text, the pointer or the wheel; `takeInput()` hands them over in order |
 | `repaintNeeded` | A new size (`SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED`, which a new window sends too), the window uncovered (`SDL_EVENT_WINDOW_EXPOSED`), a new display scale |
 
 SDL's own events (a new window's size, focus) wake the wait too; it sleeps again until one of ours arrives. The timeout is for tests, so a broken wake fails a test instead of hanging the suite; the main loop waits without one.
@@ -36,6 +37,22 @@ SDL's own events (a new window's size, focus) wake the wait too; it sleeps again
 
 **While the user drags an edge,** Windows runs its own loop and the wait does not return. SDL then sends `EXPOSED` with `data1 = 1` every 10 ms; an event watch (`SDL_AddEventWatch`) catches it inside that loop, on the main thread, and calls the function given to `setLiveRepaint`. An exception from it cannot cross SDL's C code: it is kept and rethrown by the next wait. The watch sees every event SDL queues, on the queuing thread (the pipe's for a wake), and acts on that one alone.
 
+## Input (`platform/input.h`)
+
+SDL's input becomes our own events, one `InputEvent` (a `std::variant`) each; `describe` gives one line for each ("key down 0x04 'a' shift"). Positions are the window's pixels.
+
+| Event | Holds |
+|---|---|
+| `KeyEvent` | Down or up; `physicalKey`, the USB HID usage on page 0x07 (SDL's scancode: 0x04 is A on a US layout, whatever the layout), the source of `KeyboardEvent.code` later; `character`, what the layout puts on the key unshifted (SDL's key code, which applies no modifiers by default), 0 for named keys and for the control characters SDL gives Escape, Enter, Tab, Backspace and Delete; Shift, Control, Alt, Meta (the Windows key); repeat |
+| `TextEvent` | Text typed, UTF-8, after the layout, Shift, dead keys and the IME. Text input is on from the start (`SDL_StartTextInput`) |
+| `PointerMoveEvent` | Position |
+| `PointerButtonEvent` | Down or up; the button in the DOM's order (left, middle, right, back, forward; SDL counts from 1); position; clicks (2 on a double click) |
+| `WheelEvent` | Notches (1 per click of a mouse wheel, fractions from a touchpad), y positive away from the user whatever natural scrolling says; the pointer's position |
+
+**`simulate(event)`** turns one of ours back into SDL's and queues it, so it takes the same translation a real one does: for tests, and later for commands that type and click into pages. A simulated text event's string is kept until the wait has read it, as SDL's holds only a pointer.
+
+**`window.printInput`** (live, off by default) prints each event as it arrives. Nothing else acts on input until pages exist; `KeyboardEvent`'s `code` and `key`, wheel pixels, the IME's window and cursors come with DOM events (phase 7) and CSS.
+
 ## The picture (`app/picture`)
 
 What the window shows: the background alone until pages paint (phase 3). `Picture` owns the pixel buffer.
@@ -45,10 +62,10 @@ What the window shows: the background alone until pages paint (phase 3). `Pictur
 
 ## The main loop (`app/main.cpp`)
 
-The window is made first, then the picture (shown whole once), then the command pipe, which wakes the window; the pipe is closed first. Each turn: wait; quit on `closeRequested`, show whole on `repaintNeeded`; run every command line the pipe took; show what the commands changed. With `commands.enabled` off there is just the window.
+The window is made first, then the picture (shown whole once), then the command pipe, which wakes the window; the pipe is closed first. Each turn: wait; quit on `closeRequested`, show whole on `repaintNeeded`, print input on `input` if asked; run every command line the pipe took; show what the commands changed. With `commands.enabled` off there is just the window.
 
 **Cost:** asleep while nothing happens. A hidden copy at 1024 by 768, measured idle (release): 0.03 s of CPU in all after start-up, 9.3 MB private memory, of which the buffer and the window's bitmap are 3.1 MB each. Showing a change copies its rects once into the bitmap and once to the screen. Wakes per second come with substep 7.
 
 ## Tests
 
-`tests/window_test.cpp`, on hidden windows: the size and not being shown, a new window asking to be painted, a wait timing out, a wake from another thread ending a wait, wakes before a wait being one, `requestClose`, the display scale, `present` copying only its rects and clipping to both sides, a resize asking for a repaint. `tests/picture_test.cpp`: the background shown whole, the buffer following the window's size, a background change repainted once. The live repaint during a drag is checked by eye.
+`tests/window_test.cpp`, on hidden windows: the size and not being shown, a new window asking to be painted, a wait timing out, a wake from another thread ending a wait, wakes before a wait being one, `requestClose`, the display scale, `present` copying only its rects and clipping to both sides, a resize asking for a repaint. `tests/input_test.cpp`: each event's line, and each kind sent through SDL by `simulate` and read back, control keys without a character, input kept in order and taken once. `tests/picture_test.cpp`: the background shown whole, the buffer following the window's size, a background change repainted once. The live repaint during a drag is checked by eye.
