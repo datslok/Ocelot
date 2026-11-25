@@ -1,6 +1,6 @@
 # Settings and commands
 
-Covers: `src/core/settings_visitor`
+Covers: `src/core/`
 
 Every tunable value described once (CLAUDE.md rule 11). Why it is shaped this way, and what shipped browsers do: `docs/research/SETTINGS_COMMANDS.md`.
 

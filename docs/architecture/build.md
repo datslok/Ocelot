@@ -29,7 +29,7 @@ GCC from MSYS2's UCRT64 environment (`C:\msys64\ucrt64\bin`), CMake and Ninja. C
 - **Includes from `src/`:** `#include "base/utf8.h"` from any folder (rule 6).
 - **Programs at the top of the build folder:** `build/release/ocelot.exe`, `build/release/tests.exe`.
 
-Each folder has its own `CMakeLists.txt` that only lists its target, its files one per line and its dependencies (rule 5): `src/base/` is the static library `base`, `src/app/` the program `ocelot`, `tests/` the program `tests`, which links `base`.
+Each folder has its own `CMakeLists.txt` that only lists its target, its files one per line and its dependencies (rule 5): `src/base/` and `src/core/` are the static libraries `base` and `core`, `src/app/` the program `ocelot`, `tests/` the program `tests`, which links both.
 
 ## `src/app/`
 
