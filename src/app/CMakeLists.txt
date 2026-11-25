@@ -13,3 +13,10 @@ add_executable(ocelot
 target_link_libraries(ocelot PRIVATE
     app
 )
+
+# ninja run: builds and starts the browser from the repo root, where settings.cfg lives.
+add_custom_target(run
+    COMMAND ocelot
+    WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
+    USES_TERMINAL
+)

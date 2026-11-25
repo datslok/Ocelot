@@ -45,7 +45,7 @@ Others' code is built from a pinned release, not taken from MSYS2, so every mach
 
 ## `src/app/`
 
-The top layer (`docs/LAYOUT.md`): `main`, the launch options and the browser's settings tree, described with the commands they drive (`docs/architecture/settings-and-commands.md`). It is a library, `app`, which `tests` links too, and the program `ocelot` around `main.cpp`.
+The top layer (`docs/LAYOUT.md`): `main`, the launch options and the browser's settings tree, described with the commands they drive (`docs/architecture/settings-and-commands.md`). It is a library, `app`, which `tests` links too, and the program `ocelot` around `main.cpp`. The target `run` (`ninja -C build/release run`) builds `ocelot` and starts it from the repo root, where `settings.cfg` lives.
 
 ## Code style
 
