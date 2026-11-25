@@ -198,6 +198,16 @@ class Coverage(RepoTest):
         self.assertIn("src/html/tokenizer.cpp", problems[0])
         self.assertIn("tools/check.py", problems[1])
 
+    # Each prefix with the doc claiming it, which the hooks' docs reminder names.
+    def test_covering_docs(self):
+        root = self.repo({
+            "docs/architecture/base.md": "Covers: `src/base/`\n",
+            "docs/architecture/hooks.md": "# Hooks\n\nCovers: `tools/hooks/`, `.claude/settings.json`\n",
+        })
+        self.assertEqual(docs_check.covering_docs(root), {"src/base/": "docs/architecture/base.md",
+                                                          "tools/hooks/": "docs/architecture/hooks.md",
+                                                          ".claude/settings.json": "docs/architecture/hooks.md"})
+
     def test_only_the_covers_line_claims(self):
         root = self.repo({"docs/architecture/base.md": "Covers: `src/base/`\n\nSee `src/html/`.\n",
                           "src/html/tokenizer.cpp": ""})
@@ -376,4 +386,5 @@ class WholeRun(RepoTest):
 
 
 if __name__ == "__main__":
-    unittest.main()
+    # The report on stdout: PowerShell 5.1 wraps a program's stderr in error records, which clutter the suite's log.
+    unittest.main(testRunner=unittest.TextTestRunner(stream=sys.stdout))

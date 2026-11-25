@@ -16,3 +16,6 @@ BreakTemplateDeclarations: Yes
 # As in GameEngine: `public:` at the class's own indent, `Type& name`.
 AccessModifierOffset: -4
 PointerAlignment: Left
+
+# "\xE2\x82" "a" stays on one line: a literal split so the next character is not read into a hex escape.
+BreakAdjacentStringLiterals: false

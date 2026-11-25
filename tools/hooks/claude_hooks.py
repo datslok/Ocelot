@@ -1,0 +1,423 @@
+"""Checks Claude Code runs around Claude's tool calls, so CLAUDE.md's hard rules a script can check are checked.
+
+Registered in .claude/settings.json; how each works: docs/architecture/hooks.md; tested by
+tools/hooks/test_claude_hooks.py.
+Usage: python -I tools/hooks/claude_hooks.py <check>, with the hook event as JSON on stdin.
+Exit code 2 blocks the call and shows stderr to Claude; asking the user or reminding Claude is JSON on stdout.
+"""
+
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+from dataclasses import dataclass
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+
+# The docs check's Covers: lines and its notion of a current doc, one home for each (CLAUDE.md rule 12).
+sys.path.insert(0, str(REPO_ROOT / "tools"))
+import docs_check  # noqa: E402
+
+# A doc's facts a script can see (.claude/rules/docs.md, "Compact, never lose meaning"): backticked names, links, and
+# numbers that say something (a decimal, two digits or more, or a unit), each with its unit. Bare one-digit numbers
+# are left out: they are in every doc, so one vanishing says nothing.
+BACKTICKED = re.compile(r"`([^`\n]+)`")
+LINK = re.compile(r"\]\(([^)\s]+)\)|https?://[^\s)>\]]+")
+NUMBER = re.compile(r"(?<![\w.])(\d+(?:\.\d+)?)\s?(%|[kKMG]?B\b|ms\b|us\b|min\b|s\b|Hz\b|px\b|fps\b|pt\b|em\b)?")
+
+# The most vanished facts or uncovered paths a reminder names, so a big rewrite stays readable.
+MOST_NAMED = 30
+
+# C++ files the format check formats, outside the folders that hold what we did not write or what is built.
+FORMATTED_FILE = re.compile(r"\.(h|cpp)$")
+UNFORMATTED_FOLDERS = ("build/", "external/")
+
+# Where MSYS2 puts clang-format when it is not on PATH (CLAUDE.md, Build and test).
+MSYS_CLANG_FORMAT = Path("C:/msys64/ucrt64/bin/clang-format.exe")
+
+# Claude's own browser copies always carry this port (drive-browser skill); the user's copies never do.
+BROWSER_PROGRAM = "ocelot.exe"
+CLAUDE_COPY_PORT = re.compile(r"--port\s+47620\b")
+
+# Flags that break the tests (CLAUDE.md rule 3): -DNDEBUG removes the asserts, -ffast-math changes floating-point
+# results, and -Ofast turns -ffast-math on.
+FORBIDDEN_FLAG = re.compile(r"-D\s*NDEBUG\b|-ffast-math\b|-Ofast\b")
+
+# Programs that build: only in them, or in a flags variable, is a forbidden flag a problem (a search is fine).
+BUILDERS = {"cmake", "ninja", "make", "g++", "gcc", "c++", "cc", "clang", "clang++"}
+SETS_FLAGS = re.compile(r"FLAGS\w*\s*=")
+
+# Build files whose text must not hold a forbidden flag, and the ones whose comments start with #.
+BUILD_FILE = re.compile(r"(^CMakeLists\.txt|^CMakePresets\.json|\.cmake)$")
+HASH_COMMENTS = re.compile(r"(^CMakeLists\.txt|\.cmake)$")
+
+# Build targets that take long: run only when the user asks (CLAUDE.md's build table).
+SLOW_TARGET = re.compile(r"test262|wpt|reftest-save")
+
+# A heredoc's body (the text a script feeds a program), from its << line to its closing word.
+HEREDOC = re.compile(r"<<-?\s*['\"]?(\w+)['\"]?[^\n]*\n.*?\n\1\s*(\n|$)", re.DOTALL)
+
+# Quoted text: a message, a string or a quoted path.
+QUOTED = re.compile(r"\"[^\"]*\"|'[^']*'")
+
+# Where one command ends and the next starts.
+COMMAND_BREAK = re.compile(r"&&|\|\||[;|\n]")
+
+# Words before a command's program: PowerShell's call operator and bash's VAR=value.
+BEFORE_PROGRAM = re.compile(r"^(&|\w+=\S*)$")
+
+# git options that take the next word as their value.
+GIT_OPTIONS_WITH_VALUE = {"-C", "-c", "--git-dir", "--work-tree"}
+
+
+# One program a command line runs. words: its words with quoted text emptied, so a quoted message says nothing about
+# what runs; text: its original text, quotes included, where a flag may hide (CXXFLAGS="-O2 -DNDEBUG").
+@dataclass
+class Command:
+    program: str
+    words: list
+    text: str
+
+
+# The programs a command line runs, heredoc bodies left out. Quoted text is masked while splitting, so a ; inside a
+# commit message does not start a command.
+def commands_run(command_line):
+    quoted = []
+
+    def mask(match):
+        quoted.append(match.group(0))
+        return f"\x00{len(quoted) - 1}\x00"
+
+    def unmask(text):
+        return re.sub(r"\x00(\d+)\x00", lambda match: quoted[int(match.group(1))], text)
+
+    masked_line = QUOTED.sub(mask, HEREDOC.sub("\n", command_line))
+    commands = []
+    for part in COMMAND_BREAK.split(masked_line):
+        masked_words = part.split()
+        while masked_words and BEFORE_PROGRAM.match(masked_words[0]):
+            masked_words.pop(0)
+        if not masked_words:
+            continue
+        # The program's name from its original word: a quoted path names a program, not a message.
+        words = [re.sub(r"\x00\d+\x00", '""', word) for word in masked_words]
+        commands.append(Command(program=program_name(unmask(masked_words[0])), words=words, text=unmask(part).strip()))
+    return commands
+
+
+# A program's bare name, lower case: build/release/ocelot.exe and "C:\x\Ninja.EXE" become ocelot and ninja.
+def program_name(word):
+    name = word.strip("\"'").replace("\\", "/").rsplit("/", 1)[-1].lower()
+    return name[:-4] if name.endswith(".exe") else name
+
+
+# Why a command line must not run, or None: a build with a flag that breaks the tests.
+def forbidden_flags(command_line):
+    for command in commands_run(command_line):
+        flag = FORBIDDEN_FLAG.search(command.text)
+        builds = command.program in BUILDERS or SETS_FLAGS.search(" ".join(command.words))
+        if flag is not None and builds:
+            return (f"{flag.group(0)} is never used here (CLAUDE.md rule 3): the tests rely on asserts and exact "
+                    f"floating point.")
+    return None
+
+
+# Why text must not be written to a file, or None: a forbidden flag in a build file, outside a comment.
+def forbidden_flags_in_build_file(path, text):
+    name = Path(path).name
+    if not BUILD_FILE.search(name):
+        return None
+    for line in text.splitlines():
+        code = line.split("#", 1)[0] if HASH_COMMENTS.search(name) else line
+        flag = FORBIDDEN_FLAG.search(code)
+        if flag is not None:
+            return f"{flag.group(0)} in {name} is never allowed (CLAUDE.md rule 3)."
+    return None
+
+
+# Why a command line needs the user's go first, or None for a routine one.
+def slow_run(command_line):
+    for command in commands_run(command_line):
+        if command.program in BUILDERS and any(SLOW_TARGET.fullmatch(word) for word in command.words[1:]):
+            return f"'{command.text}' is a slow suite or saves references: the user asks for these themselves."
+    return None
+
+
+# git's subcommand (commit, merge) and the words after it, or None when the command is not git.
+def git_subcommand(command):
+    if command.program != "git":
+        return None
+    words = command.words[1:]
+    while words and words[0].startswith("-"):
+        words = words[2:] if words[0] in GIT_OPTIONS_WITH_VALUE else words[1:]
+    return (words[0], words[1:]) if words else None
+
+
+# The git subcommands a command line runs, with their words.
+def git_subcommands(command_line):
+    found = [git_subcommand(command) for command in commands_run(command_line)]
+    return [subcommand for subcommand in found if subcommand is not None]
+
+
+# Why git commands break the branch flow (CLAUDE.md rule 14), or None. On main, the only commit is the one finishing
+# a merge (after resolving conflicts); merges keep the branch in the history with --no-ff.
+def main_branch_problem(command_line, branch, merging):
+    if branch != "main":
+        return None
+    for name, words in git_subcommands(command_line):
+        if name == "commit" and not merging:
+            return "Committing straight onto main: make a feature branch, commit there, merge with --no-ff (rule 14)."
+        stops_a_merge = any(word in ("--abort", "--continue", "--quit") for word in words)
+        if name == "merge" and "--no-ff" not in words and not stops_a_merge:
+            return "Merges into main use --no-ff, so the branch stays visible in the history (CLAUDE.md rule 14)."
+    return None
+
+
+# Runs git in the repo and returns its output, or "" when git fails.
+def git(*arguments):
+    # UTF-8 as the docs are, not the Windows code page.
+    result = subprocess.run(["git", "-C", str(REPO_ROOT), *arguments], capture_output=True, encoding="utf-8",
+                            errors="replace")
+    return result.stdout.strip() if result.returncode == 0 else ""
+
+
+# Blocks the call: Claude Code shows stderr to Claude when the exit code is 2.
+def block(reason):
+    print(reason, file=sys.stderr)
+    sys.exit(2)
+
+
+# Asks the user before a PreToolUse call runs, with the reason shown in the permission question.
+def ask(reason):
+    print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "ask",
+                                             "permissionDecisionReason": reason}}))
+
+
+# Tells Claude something before a PreToolUse call runs, and shows it to the user too; never blocks.
+def remind(text):
+    print(json.dumps({"systemMessage": text,
+                      "hookSpecificOutput": {"hookEventName": "PreToolUse", "additionalContext": text}}))
+
+
+# The facts in a doc's text (BACKTICKED, LINK, NUMBER), each once, in the order first met; code blocks count too.
+def doc_facts(text):
+    facts = {}
+    for match in BACKTICKED.finditer(text):
+        facts.setdefault("`" + match.group(1) + "`", None)
+    for match in LINK.finditer(text):
+        # A bare URL ends before its sentence's punctuation.
+        facts.setdefault(match.group(1) or match.group(0).rstrip(".,;:"), None)
+    for match in NUMBER.finditer(BACKTICKED.sub(" ", text)):
+        number, unit = match.group(1), match.group(2) or ""
+        if unit or "." in number or len(number) >= 2:
+            facts.setdefault(number + (" " + unit if unit else ""), None)
+    return list(facts)
+
+
+# What vanished: (path, fact) for each fact a changed doc had (old_docs: path to its last committed text) that no doc
+# has now (new_docs: every doc's text now, by path). A fact moved to another doc, or kept in the same one, is not
+# named. A current doc's fact is kept only by a current doc: the build log naming it does not stand in for its
+# description dropped from an architecture file (moving one there on purpose is named, a cheap false alarm).
+def vanished_facts(old_docs, new_docs):
+    in_current = set()
+    in_records = set()
+    for path, text in new_docs.items():
+        (in_current if docs_check.is_current_doc(path) else in_records).update(doc_facts(text))
+    vanished = []
+    for path, text in old_docs.items():
+        kept = in_current if docs_check.is_current_doc(path) else in_current | in_records
+        vanished.extend((path, fact) for fact in doc_facts(text) if fact not in kept)
+    return vanished
+
+
+# The reminder for what vanished, or None when nothing did.
+def vanished_reminder(vanished):
+    if not vanished:
+        return None
+    named = "; ".join(f"{path}: {fact}" for path, fact in vanished[:MOST_NAMED])
+    more = f" (and {len(vanished) - MOST_NAMED} more)" if len(vanished) > MOST_NAMED else ""
+    return (f"Gone from every doc since HEAD: {named}{more}. Compact, never lose meaning: put back or move to its home "
+            f"what still holds; tell the user what was dropped and why.")
+
+
+# Whether a changed file is code an architecture file should describe: anything in a covered folder, the root build
+# files, and anything a Covers: line claims (.claude/settings.json); never a doc.
+def is_described_code(path, prefixes):
+    if path.endswith(".md"):
+        return False
+    in_code_folder = path.split("/", 1)[0] in docs_check.COVERED_FOLDERS or path in docs_check.ROOT_CODE_FILES
+    return in_code_folder or path.startswith(prefixes)
+
+
+# The doc describing a path: the one with its longest covering prefix, or None.
+def describing_doc(path, covering):
+    prefixes = [prefix for prefix in covering if path.startswith(prefix)]
+    return covering[max(prefixes, key=len)] if prefixes else None
+
+
+# The reminder for changed code whose doc did not change (covering: prefix to doc), or None. A reminder, never a
+# block: most commits (fixes, tuning) change nothing a doc describes.
+def docs_reminder(changed, covering):
+    stale = {}
+    for path in changed:
+        if not is_described_code(path, tuple(covering)):
+            continue
+        doc = describing_doc(path, covering)
+        if doc not in changed:
+            stale.setdefault(doc, []).append(path)
+    if not stale:
+        return None
+    parts = []
+    for doc, paths in stale.items():
+        named = ", ".join(paths[:MOST_NAMED]) + (f" (and {len(paths) - MOST_NAMED} more)" if len(paths) > MOST_NAMED
+                                                 else "")
+        whose = f"{doc} did not" if doc else "no docs/architecture file's Covers: line claims it"
+        parts.append(f"{named} changed; {whose}")
+    return (f"Docs reminder: {'. '.join(parts)}. If behaviour changed, rewrite its section (do not append) and commit "
+            f"that too.")
+
+
+# The paths changed since HEAD, staged or not, and new files: `git add -A && git commit` stages in the same command.
+def changed_paths():
+    tracked = git("diff", "HEAD", "--name-only").splitlines()
+    untracked = git("ls-files", "--others", "--exclude-standard").splitlines()
+    return [line for line in tracked + untracked if line]
+
+
+# Every doc's text now (tracked or new Markdown), by path from the repo's root; unreadable files left out.
+def docs_now():
+    docs = {}
+    for path in git("ls-files", "--cached", "--others", "--exclude-standard", "*.md").splitlines():
+        try:
+            docs[path] = (REPO_ROOT / path).read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            pass
+    return docs
+
+
+# The changed docs' last committed text, by path (none on a first commit).
+def docs_at_head():
+    docs = {}
+    for path in git("diff", "HEAD", "--name-only", "--", "*.md").splitlines():
+        text = git("show", f"HEAD:{path}")
+        if text:
+            docs[path] = text
+    return docs
+
+
+# The reminders before a commit, joined, or None when there are none.
+def commit_reminders():
+    reminders = [vanished_reminder(vanished_facts(docs_at_head(), docs_now())),
+                 docs_reminder(changed_paths(), docs_check.covering_docs(REPO_ROOT))]
+    reminders = [reminder for reminder in reminders if reminder is not None]
+    return " ".join(reminders) if reminders else None
+
+
+# Whether a written file is ours to format: a .h or .cpp inside the project, outside build/ and external/.
+def wants_format(path, root):
+    try:
+        relative = Path(path).resolve().relative_to(Path(root).resolve()).as_posix()
+    except ValueError:
+        return False
+    return bool(FORMATTED_FILE.search(relative)) and not relative.startswith(UNFORMATTED_FOLDERS)
+
+
+# The clang-format program: on PATH, else MSYS2's; None when neither exists.
+def clang_format():
+    found = shutil.which("clang-format")
+    if found is not None:
+        return found
+    return str(MSYS_CLANG_FORMAT) if MSYS_CLANG_FORMAT.is_file() else None
+
+
+# The format check (PostToolUse, Edit and Write): formats a just-written C++ file in place with the repo's
+# .clang-format. A failure is shown to Claude (exit 2 after the tool ran), so an unformatted file is never silent.
+def check_format(event):
+    path = Path(event.get("tool_input", {}).get("file_path", ""))
+    # The project's root, not the event's cwd: that is the shell's folder after a cd.
+    root = Path(os.environ.get("CLAUDE_PROJECT_DIR") or REPO_ROOT)
+    if not path.is_file() or not wants_format(path, root):
+        return
+    program = clang_format()
+    if program is None:
+        block(f"clang-format was not found, so {path.name} is not formatted: install it with MSYS2 (pacman).")
+    result = subprocess.run([program, "-i", f"--style=file:{root / '.clang-format'}", str(path)], capture_output=True,
+                            text=True)
+    if result.returncode != 0:
+        block(f"clang-format failed on {path.name}: {result.stderr.strip()}")
+
+
+# The process ids among (pid, command line) pairs that are Claude's own browser copies.
+def claudes_copies(processes):
+    return [pid for pid, command_line in processes if CLAUDE_COPY_PORT.search(command_line or "")]
+
+
+# (pid, command line) of every running process with this executable name. tasklist first, since it is quick and
+# almost always finds nothing; only then PowerShell, slower, for the command lines.
+def processes_named(name):
+    listed = subprocess.run(["tasklist", "/FI", f"IMAGENAME eq {name}", "/NH", "/FO", "CSV"], capture_output=True,
+                            text=True).stdout
+    if f'"{name.lower()}"' not in listed.lower():
+        return []
+    query = (f"Get-CimInstance Win32_Process -Filter \"name = '{name}'\" | "
+             "ForEach-Object { \"$($_.ProcessId)`t$($_.CommandLine)\" }")
+    output = subprocess.run(["powershell", "-NoProfile", "-Command", query], capture_output=True, text=True).stdout
+    processes = []
+    for line in output.splitlines():
+        pid, _, command_line = line.partition("\t")
+        if pid.strip().isdigit():
+            processes.append((int(pid), command_line))
+    return processes
+
+
+# The copies check (Stop): keeps the turn going while one of Claude's browser copies runs (CLAUDE.md rule 1).
+def check_copies(event):
+    pids = claudes_copies(processes_named(BROWSER_PROGRAM))
+    if pids:
+        block(f"Your browser copies are still running (process {', '.join(map(str, pids))}). Quit each with "
+              f"'ocelot.exe --port 47620 --send quit', Stop-Process any left, check Get-Process ocelot (rule 1).")
+
+
+# The commands check (PreToolUse, Bash and PowerShell): blocks forbidden flags and breaks of the branch flow, asks
+# before slow runs, reminds of the docs before a commit.
+def check_commands(event):
+    command_line = event.get("tool_input", {}).get("command", "")
+    problem = forbidden_flags(command_line)
+    if problem is None and any(name in ("commit", "merge") for name, _ in git_subcommands(command_line)):
+        branch = git("rev-parse", "--abbrev-ref", "HEAD")
+        merging = git("rev-parse", "-q", "--verify", "MERGE_HEAD") != ""
+        problem = main_branch_problem(command_line, branch, merging)
+    if problem is not None:
+        block(problem)
+    question = slow_run(command_line)
+    if question is not None:
+        ask(question)
+    elif any(name == "commit" for name, _ in git_subcommands(command_line)):
+        reminder = commit_reminders()
+        if reminder is not None:
+            remind(reminder)
+
+
+# The build-files check (PreToolUse, Edit and Write): the text an edit would put in a build file.
+def check_build_files(event):
+    tool_input = event.get("tool_input", {})
+    text = tool_input.get("new_string") or tool_input.get("content") or ""
+    problem = forbidden_flags_in_build_file(tool_input.get("file_path", ""), text)
+    if problem is not None:
+        block(problem)
+
+
+CHECKS = {"commands": check_commands, "build-files": check_build_files, "format": check_format,
+          "copies": check_copies}
+
+
+# The hook event Claude Code writes on stdin. utf-8-sig: a PowerShell pipe puts a byte-order mark first.
+def read_event(stream):
+    return json.loads(stream.read().decode("utf-8-sig") or "{}")
+
+
+if __name__ == "__main__":
+    CHECKS[sys.argv[1]](read_event(sys.stdin.buffer))

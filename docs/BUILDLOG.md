@@ -41,3 +41,12 @@ When a roadmap item is ticked off, add its story here in the same branch (at mos
 - Changed plans: the window presents only when something changed (was each frame, as in GameEngine); renderer processes are capped and measured (was one per site, Chrome's model, about 10-13% more memory in 2018); pointer compression is to be weighed against NaN-boxing in phase 6.
 - New steps: a RAM and idle-CPU benchmark (phase 3), hidden-tab timer throttling (phase 7), EcoQoS for background work (phase 10), sleeping and discarded tabs and a game mode with a RAM cap (phase 13).
 - Gaming without detecting games (the user's pick): a minimised or covered window throttles every tab, which covers most gaming for free; then a manual game-mode switch for a visible second-monitor tab, EcoQoS and a RAM cap. Detection only if the switch gets forgotten, as it is guesswork on Windows (borderless games, full-screen video).
+
+### `claude-hooks` (Nov 25, 2026)
+
+- GameEngine's hooks ported to `tools/hooks/claude_hooks.py`: forbidden flags, the branch flow, slow runs asking first, vanished doc facts, the docs reminder, leftover copies, and formatting each edited C++ file. 33 tests, 28 planted bugs caught; the suite now runs them and the docs check's own 48 tests, which it had skipped.
+- Stricter than GameEngine, the user's pick: every commit on `main` is blocked, docs-only ones too, as every change so far went through a branch. `-Ofast` is forbidden too, since it turns `-ffast-math` on.
+- GameEngine's command reading deleted quoted text, so `CXXFLAGS="-O2 -DNDEBUG"` passed; quoted text is now masked while splitting and kept for the flag search, and a quoted program path (`& "build/release/ocelot.exe"`) keeps its name.
+- The docs reminder moved from PowerShell into the same Python script, reusing the docs check's `Covers:` lines and current docs rather than parsing them again. On its first live commit it named `docs-check.md`, rightly: the doc did not say the suite runs its tests.
+- clang-format 23 split `"\xE2\x82" "a"` across lines (the literal is split so the `a` is not read into the hex escape); `BreakAdjacentStringLiterals: false` keeps it whole, and every C++ file already matched otherwise.
+- PowerShell 5.1 wraps a program's stderr in error records, which cluttered the suite's log with `NativeCommandError`; the Python tests now report on stdout.
