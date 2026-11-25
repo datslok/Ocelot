@@ -6,6 +6,8 @@ add_executable(tests
     utf8_test.cpp
     settings_visitor_test.cpp
     settings_file_test.cpp
+    command_registry_test.cpp
+    settings_commands_test.cpp
 )
 target_link_libraries(tests PRIVATE
     base

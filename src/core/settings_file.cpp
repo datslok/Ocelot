@@ -1,8 +1,10 @@
 #include "core/settings_file.h"
 
+#include <algorithm>
 #include <charconv>
 #include <cmath>
 #include <fstream>
+#include <limits>
 #include <map>
 #include <set>
 #include <sstream>
@@ -191,6 +193,9 @@ public:
 
     std::vector<std::string> warnings;
 
+    // Values skipped as not their field's kind or too long; the other warnings only clamped.
+    int refused = 0;
+
     // Keys no field claimed: settings renamed or removed, a newer build's, or typing mistakes. In the entries' order,
     // so the warnings do not depend on how the map sorts.
     void warnOfUnknownKeys(const std::vector<SettingEntry>& entries) {
@@ -255,6 +260,7 @@ protected:
         if (read->size() > limits.maxBytes) {
             warnings.push_back(key + ": longer than its limit of " + std::to_string(limits.maxBytes) + " bytes (kept " +
                                quotedText(value) + ")");
+            ++refused;
             return;
         }
         value = *read;
@@ -291,6 +297,7 @@ private:
 
     void refuse(const std::string& key, const std::string& text, const std::string& wanted, const std::string& kept) {
         warnings.push_back(key + ": \"" + text + "\" is not " + wanted + " (kept " + kept + ")");
+        ++refused;
     }
 
     template <typename Number, typename Text>
@@ -342,6 +349,122 @@ std::vector<std::string> joinedWarnings(const std::string& prefix, const std::ve
     }
     return prefixed;
 }
+
+// An integer limit is missing when it is the int64's own extreme, as a number's is when it is infinite.
+bool hasLimit(std::int64_t limit) {
+    return limit != std::numeric_limits<std::int64_t>::min() && limit != std::numeric_limits<std::int64_t>::max();
+}
+
+bool hasLimit(double limit) {
+    return std::isfinite(limit);
+}
+
+// "0 to 1", "from 0", "up to 5" or nothing, for limits that may be missing.
+template <typename Number, typename Text>
+std::string rangeText(Number min, Number max, Text text) {
+    if (hasLimit(min) && hasLimit(max)) {
+        return " " + text(min) + " to " + text(max);
+    }
+    if (hasLimit(min)) {
+        return " from " + text(min);
+    }
+    return hasLimit(max) ? " up to " + text(max) : std::string();
+}
+
+// A number field's kind: its word, its hard limits, its slider's range when it has its own, and its unit.
+template <typename Limits, typename Text>
+std::string numberTakes(const char* word, const Limits& limits, Text text) {
+    std::string takes = word + rangeText(limits.min, limits.max, text);
+    if (limits.sliderMin || limits.sliderMax) {
+        takes += " (slider " + text(limits.lowestSliderValue()) + " to " + text(limits.highestSliderValue()) + ")";
+    }
+    if (limits.unit[0] != '\0') {
+        takes += std::string(" ") + limits.unit;
+    }
+    return takes;
+}
+
+// Describes each field: its value, its kind, what it takes and when it applies.
+class DescribingVisitor final : public KeyedVisitor {
+public:
+    std::vector<SettingDescription> descriptions;
+
+protected:
+    void onNumber(const std::string& key, double& value, const NumberLimits& limits) override {
+        add(key, numberText(value), SettingKind::Number, numberTakes("number", limits, numberText), limits.applies);
+    }
+
+    void onInteger(const std::string& key, std::int64_t& value, const IntegerLimits& limits) override {
+        add(key, integerText(value), SettingKind::Integer, numberTakes("whole number", limits, integerText),
+            limits.applies);
+    }
+
+    void onBool(const std::string& key, bool& value, FieldApplies applies) override {
+        add(key, boolText(value), SettingKind::Bool, "true or false", applies);
+    }
+
+    void onText(const std::string& key, std::string& value, const TextLimits& limits) override {
+        add(key, quotedText(value), SettingKind::Text, "text up to " + std::to_string(limits.maxBytes) + " bytes",
+            limits.applies);
+    }
+
+    void onChoice(const std::string& key, int& index, const char* const* names, int count,
+                  FieldApplies applies) override {
+        add(key, names[index], SettingKind::Choice, "one of " + namesText(names, count), applies);
+    }
+
+private:
+    void add(const std::string& key, std::string value, SettingKind kind, std::string takes, FieldApplies applies) {
+        descriptions.push_back({.key = key,
+                                .value = std::move(value),
+                                .kind = kind,
+                                .takes = std::move(takes),
+                                .atStartup = applies == FieldApplies::AtStartup});
+    }
+};
+
+// Checks each value against its hard limits, each slider range for being usable, and each text against its cap.
+class LimitCheckingVisitor final : public KeyedVisitor {
+public:
+    std::vector<std::string> problems;
+
+protected:
+    void onNumber(const std::string& key, double& value, const NumberLimits& limits) override {
+        check(key, value >= limits.min && value <= limits.max, numberText(value), limits);
+    }
+
+    void onInteger(const std::string& key, std::int64_t& value, const IntegerLimits& limits) override {
+        check(key, value >= limits.min && value <= limits.max, integerText(value), limits);
+    }
+
+    void onBool(const std::string&, bool&, FieldApplies) override {}
+
+    void onText(const std::string& key, std::string& value, const TextLimits& limits) override {
+        if (value.size() > limits.maxBytes) {
+            problems.push_back(key + ": " + quotedText(value) + " is longer than its limit of " +
+                               std::to_string(limits.maxBytes) + " bytes");
+        }
+    }
+
+    void onChoice(const std::string& key, int& index, const char* const*, int count, FieldApplies) override {
+        if (index < 0 || index >= count) {
+            problems.push_back(key + ": " + std::to_string(index) + " is not one of its choices");
+        }
+    }
+
+private:
+    template <typename Limits>
+    void check(const std::string& key, bool inside, const std::string& valueText, const Limits& limits) {
+        if (!inside) {
+            problems.push_back(key + ": " + valueText + " is outside its limits");
+        }
+        const auto low = limits.lowestSliderValue();
+        const auto high = limits.highestSliderValue();
+        if (!hasLimit(low) || !hasLimit(high) || !(low < high) || low < limits.min || high > limits.max) {
+            problems.push_back(key + ": its slider range must be finite, ordered and within its limits");
+        }
+    }
+};
 
 } // namespace
 
@@ -456,6 +579,65 @@ SettingEntry parseSetOption(std::string_view option) {
     return *entry;
 }
 
+std::vector<SettingDescription> describeSettings(const SettingsWalk& walk) {
+    DescribingVisitor visitor;
+    walk(visitor);
+    return visitor.descriptions;
+}
+
+std::vector<SettingEntry> quoteTextValues(const std::vector<SettingEntry>& entries, const SettingsWalk& walk) {
+    std::set<std::string> textKeys;
+    for (const SettingDescription& field : describeSettings(walk)) {
+        if (field.kind == SettingKind::Text) {
+            textKeys.insert(field.key);
+        }
+    }
+    std::vector<SettingEntry> quoted = entries;
+    for (SettingEntry& entry : quoted) {
+        if (textKeys.contains(entry.key)) {
+            entry.value = quotedText(entry.value);
+        }
+    }
+    return quoted;
+}
+
+/*
+ * The field is looked up first, so an unknown key and a start-up field are told apart from a bad value; then the
+ * value goes through the same visitor the file loads with, so a command and the file read values alike.
+ */
+SettingChange setSetting(const SettingsWalk& walk, const std::string& key, const std::string& value) {
+    const std::vector<SettingDescription> fields = describeSettings(walk);
+    const auto field =
+        std::find_if(fields.begin(), fields.end(), [&](const SettingDescription& each) { return each.key == key; });
+    if (field == fields.end()) {
+        return {.outcome = SettingOutcome::Unknown, .value = {}, .message = key + ": no such setting"};
+    }
+    if (field->atStartup) {
+        return {.outcome = SettingOutcome::AtStartupOnly,
+                .value = field->value,
+                .message = key + " is read only at start-up"};
+    }
+    const std::string text = field->kind == SettingKind::Text ? quotedText(value) : value;
+    ApplyingVisitor visitor({{.key = key, .value = text}}, StartupFields::Keep);
+    walk(visitor);
+    const std::vector<SettingEntry> after = captureSettings(walk);
+    const auto changed =
+        std::find_if(after.begin(), after.end(), [&](const SettingEntry& entry) { return entry.key == key; });
+    const std::string now = changed == after.end() ? std::string() : changed->value;
+    if (visitor.warnings.empty()) {
+        return {.outcome = SettingOutcome::Set, .value = now, .message = {}};
+    }
+    return {.outcome = visitor.refused > 0 ? SettingOutcome::Refused : SettingOutcome::Clamped,
+            .value = now,
+            .message = visitor.warnings.front()};
+}
+
+std::vector<std::string> findLimitProblems(const SettingsWalk& walk) {
+    LimitCheckingVisitor visitor;
+    walk(visitor);
+    return visitor.problems;
+}
+
 SavedSettings::SavedSettings(std::filesystem::path path, SettingsWalk walk)
     : path(std::move(path)), walk(std::move(walk)) {}
 
@@ -470,7 +652,8 @@ std::vector<std::string> SavedSettings::load(const std::vector<SettingEntry>& se
         const std::vector<std::string> prefixed = joinedWarnings(name + ": ", applied);
         warnings.insert(warnings.end(), prefixed.begin(), prefixed.end());
     }
-    const std::vector<std::string> setWarnings = applySettings(setOptions, walk, StartupFields::Apply);
+    const std::vector<std::string> setWarnings =
+        applySettings(quoteTextValues(setOptions, walk), walk, StartupFields::Apply);
     if (!setWarnings.empty()) {
         throw std::invalid_argument("--set " + setWarnings.front());
     }

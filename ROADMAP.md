@@ -50,7 +50,7 @@ Milestone: a window, driven from the command line.
 - [ ] Settings with `visit()`, `settings.cfg`, commands, `--send` over a named pipe: `settings-commands`, [plan](docs/research/SETTINGS_COMMANDS.md)
   - [x] 1. The settings visitor: each field named once, typed, with limits and start-up-only fields
   - [x] 2. `settings.cfg`: changed values only, unknown keys kept, saved atomically; `--set` on top
-  - [ ] 3. The command registry and the settings commands (`help`, `set`, `get`, `list`, `reset`, `save-settings`)
+  - [x] 3. The command registry and the settings commands (`help`, `set`, `get`, `list`, `reset`, `save-settings`)
   - [ ] 4. The pipe in `platform/`: current user only, a thread asleep until a line; `--send`, `--pipe`
   - [ ] 5. The Stop hook and docs look for `--pipe claude` instead of `--port 47620`
 - [ ] The clock interface (real and fake), `--headless`, the `drive-browser` skill (hidden copy, `screenshot`, `quit`)

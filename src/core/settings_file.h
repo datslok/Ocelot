@@ -62,6 +62,51 @@ SettingEntry parseSetOption(std::string_view option);
 // A text value in the file's form: double quotes around it, with \" \\ \n \r \t escaped.
 std::string quotedText(std::string_view text);
 
+enum class SettingKind { Number, Integer, Bool, Choice, Text };
+
+/*
+ * One field described for people and for commands: its key and value as the file saves them, its kind, what it takes
+ * ("number 0.25 to 5", "whole number 1 to 100", "true or false", "one of Light, Dark", "text up to 2048 bytes"), and
+ * whether it is read only at start-up.
+ */
+struct SettingDescription {
+    std::string key;
+    std::string value;
+    SettingKind kind = SettingKind::Number;
+    std::string takes;
+    bool atStartup = false;
+};
+
+// Every field a walk visits, in visiting order (the order captureSettings gives).
+std::vector<SettingDescription> describeSettings(const SettingsWalk& walk);
+
+// Values as people type them (--set home=https://a.org, set home "a b") in the file's form: text fields' values
+// quoted, the rest as they are. Keys no field claims are left as they are.
+std::vector<SettingEntry> quoteTextValues(const std::vector<SettingEntry>& entries, const SettingsWalk& walk);
+
+// What setting one field live did (setSetting).
+enum class SettingOutcome {
+    Set,
+    Clamped,      // past its hard limits: set to the nearest limit
+    Refused,      // not a value of its kind: left as it was
+    Unknown,      // no field has the key (a group's name is not a field)
+    AtStartupOnly // read once at start-up, so changing it now would do nothing: left as it was
+};
+
+struct SettingChange {
+    SettingOutcome outcome = SettingOutcome::Set;
+    std::string value;   // the field's value afterwards, as the file writes it (empty when Unknown)
+    std::string message; // why, unless Set
+};
+
+// Sets one field of a running browser by its full key, the value as people type it, as the file would set it, but
+// saying exactly what happened.
+SettingChange setSetting(const SettingsWalk& walk, const std::string& key, const std::string& value);
+
+// Every field whose value is outside its hard limits, whose slider range is not finite, ordered and inside them, or
+// whose text is past its cap: for the tests of every default.
+std::vector<std::string> findLimitProblems(const SettingsWalk& walk);
+
 /*
  * The settings file of one running browser: the defaults captured before anything is loaded, so saving can tell what
  * changed. Loading layers the file, then --set, over the defaults, as every browser does with its command line.
@@ -70,9 +115,9 @@ class SavedSettings {
 public:
     SavedSettings(std::filesystem::path path, SettingsWalk walk);
 
-    // Captures the defaults, applies the file (start-up fields too) and then the --set entries. Returns the file's
-    // warnings, which are never fatal. Throws std::invalid_argument for a --set entry that is not used exactly as
-    // given (whoever typed it is there), and std::runtime_error when the file exists but cannot be read.
+    // Captures the defaults, applies the file (start-up fields too) and then the --set entries, their text as typed
+    // (quoteTextValues). Returns the file's warnings, which are never fatal. Throws std::invalid_argument for a --set
+    // entry not used exactly as given (whoever typed it is there), std::runtime_error when the file cannot be read.
     std::vector<std::string> load(const std::vector<SettingEntry>& setOptions);
 
     // Writes the changed values, and the unknown lines of the file as it is now, so nothing another copy saved
@@ -81,6 +126,14 @@ public:
 
     const std::vector<SettingEntry>& defaults() const {
         return defaultValues;
+    }
+
+    const SettingsWalk& settings() const {
+        return walk;
+    }
+
+    const std::filesystem::path& file() const {
+        return path;
     }
 
 private:

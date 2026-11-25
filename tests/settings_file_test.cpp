@@ -36,7 +36,7 @@ void visit(Example& example, core::SettingsVisitor& visitor) {
         visitor.field("Scale", example.scale, {.min = 0, .max = 1});
         visitor.field("Tabs", example.tabs, {.min = 1, .max = 100});
     });
-    visitor.field("Cache bytes", example.cacheBytes, {.min = 0});
+    visitor.field("Cache bytes", example.cacheBytes, {.min = 0, .max = std::int64_t{1} << 40});
     visitor.field("Sound", example.sound);
     visitor.choice("Theme", example.theme, themeNames);
     visitor.field("Home", example.home, {.maxBytes = 16});
@@ -338,4 +338,82 @@ TEST(savingWritesTheChangesAndKeepsTheFilesUnknownLines) {
     saved.save();
     const std::string expected = std::string(fileHeader) + "window.tabs = 4\n" "future.a = 1\n" "future.b = \"two\"\n";
     CHECK_EQUAL(core::readTextFile(path).value_or(""), expected);
+}
+
+// --set takes text as typed: --set pipe=claude, no quotes.
+TEST(setOptionsTakeTextAsTyped) {
+    const TempFolder folder("ocelot_settings_plain_set");
+    Example example;
+    core::SavedSettings saved(folder.path / "settings.cfg", walkOf(example));
+    saved.load({core::parseSetOption("pipe=claude"), core::parseSetOption("home=a \"b\"")});
+    CHECK_EQUAL(example.pipe, "claude");
+    CHECK_EQUAL(example.home, "a \"b\"");
+}
+
+TEST(quotingTouchesOnlyTextFields) {
+    Example example;
+    const std::vector<core::SettingEntry> quoted =
+        core::quoteTextValues({{"home", "a b"}, {"window.tabs", "4"}, {"nothing", "x"}}, walkOf(example));
+    CHECK(sameEntries(quoted, {{"home", "\"a b\""}, {"window.tabs", "4"}, {"nothing", "x"}}));
+}
+
+TEST(describeGivesEachFieldsKindAndWhatItTakes) {
+    Example example;
+    const std::vector<core::SettingDescription> fields = core::describeSettings(walkOf(example));
+    REQUIRE_EQUAL(fields.size(), std::size_t{8});
+    CHECK_EQUAL(fields[0].key, "window.zoom");
+    CHECK(fields[0].kind == core::SettingKind::Number);
+    CHECK_EQUAL(fields[0].takes, "number 0.25 to 5");
+    CHECK_EQUAL(fields[2].takes, "whole number 1 to 100");
+    CHECK(fields[3].kind == core::SettingKind::Integer);
+    CHECK_EQUAL(fields[3].takes, "whole number 0 to 1099511627776");
+    CHECK_EQUAL(fields[4].takes, "true or false");
+    CHECK(fields[5].kind == core::SettingKind::Choice);
+    CHECK_EQUAL(fields[5].takes, "one of Light, Dark, System");
+    CHECK(fields[6].kind == core::SettingKind::Text);
+    CHECK_EQUAL(fields[6].takes, "text up to 16 bytes");
+    CHECK(!fields[6].atStartup);
+    CHECK(fields[7].atStartup);
+}
+
+TEST(setSettingSaysExactlyWhatHappened) {
+    Example example;
+    const core::SettingsWalk walk = walkOf(example);
+    CHECK(core::setSetting(walk, "window.tabs", "5").outcome == core::SettingOutcome::Set);
+    CHECK(core::setSetting(walk, "window.tabs", "500").outcome == core::SettingOutcome::Clamped);
+    CHECK(core::setSetting(walk, "window.tabs", "five").outcome == core::SettingOutcome::Refused);
+    CHECK(core::setSetting(walk, "window", "5").outcome == core::SettingOutcome::Unknown);
+    CHECK(core::setSetting(walk, "pipe", "x").outcome == core::SettingOutcome::AtStartupOnly);
+    const core::SettingChange text = core::setSetting(walk, "home", "a b");
+    CHECK(text.outcome == core::SettingOutcome::Set);
+    CHECK_EQUAL(text.value, "\"a b\"");
+    CHECK_EQUAL(example.tabs, 100);
+    CHECK_EQUAL(example.pipe, "ocelot");
+}
+
+TEST(theExampleDefaultsAreWithinTheirLimits) {
+    Example example;
+    const std::vector<std::string> problems = core::findLimitProblems(walkOf(example));
+    CHECK(problems.empty());
+}
+
+TEST(limitProblemsNameEveryBadDefaultAndSlider) {
+    struct Bad {
+        double outside = 7;
+        double noSlider = 1;
+        std::int64_t backwards = 1;
+        std::string tooLong = "12345";
+    } bad;
+    const core::SettingsWalk walk = [&bad](core::SettingsVisitor& visitor) {
+        visitor.field("Outside", bad.outside, {.min = 0, .max = 5});
+        visitor.field("No slider", bad.noSlider, {.min = 0});
+        visitor.field("Backwards", bad.backwards, {.min = 0, .max = 9, .sliderMin = 5, .sliderMax = 2});
+        visitor.field("Too long", bad.tooLong, {.maxBytes = 4});
+    };
+    const std::vector<std::string> problems = core::findLimitProblems(walk);
+    REQUIRE_EQUAL(problems.size(), std::size_t{4});
+    CHECK_EQUAL(problems[0], "outside: 7 is outside its limits");
+    CHECK_EQUAL(problems[1], "noSlider: its slider range must be finite, ordered and within its limits");
+    CHECK_EQUAL(problems[2], "backwards: its slider range must be finite, ordered and within its limits");
+    CHECK_EQUAL(problems[3], "tooLong: \"12345\" is longer than its limit of 4 bytes");
 }
