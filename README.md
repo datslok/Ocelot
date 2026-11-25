@@ -1,6 +1,6 @@
-# Browser
+# Ocelot
 
-A web browser written from scratch in C++23: its own HTML, CSS, layout, painting, networking and JavaScript engine. Fast, with a built-in ad blocker and plugins written in JavaScript.
+Ocelot is a web browser written from scratch in C++23: its own HTML, CSS, layout, painting, networking and JavaScript engine. Fast, with a built-in ad blocker and plugins written in JavaScript.
 
 - [ROADMAP.md](ROADMAP.md): what is built and what comes next
 - [docs/research/BROWSER_PLAN.md](docs/research/BROWSER_PLAN.md): how it is designed and why

@@ -1,0 +1,18 @@
+# The code style (CLAUDE.md, Conventions): the one true brace style, 4 spaces, 120 columns.
+BasedOnStyle: LLVM
+IndentWidth: 4
+ColumnLimit: 120
+
+# 1TBS: every opening brace on the same line, braces on every branch, even one line.
+BreakBeforeBraces: Attach
+InsertBraces: true
+AllowShortIfStatementsOnASingleLine: Never
+AllowShortLoopsOnASingleLine: false
+AllowShortFunctionsOnASingleLine: Empty
+
+# `template <typename T>` on a line of its own, above what it declares.
+BreakTemplateDeclarations: Yes
+
+# As in GameEngine: `public:` at the class's own indent, `Type& name`.
+AccessModifierOffset: -4
+PointerAlignment: Left
