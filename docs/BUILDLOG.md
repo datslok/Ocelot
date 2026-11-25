@@ -93,3 +93,8 @@ When a roadmap item is ticked off, add its story here in the same branch (at mos
 - The colour lagged behind the edge while resizing (the user's eye): only SDL's 10 ms drag ticks repainted, so a grown strip waited unpainted. Now every `EXPOSED`, from `WM_PAINT` too, repaints at once inside the window procedure, and the loop no longer repaints on it; the user saw no lag after. 1 test, 2 plants caught (the ticks alone, a second paint).
 - Idle measured on a hidden copy at 1024 by 768 (release), 30 s after 5 s to settle: 0 ms of CPU, 1 context switch across its kept threads (about 0.03 a second), 9.1 MB private, 23.9 MB working set. Summing the process's switches at two moments first gave -19: two of Windows' own pool threads ended meanwhile, taking their counts; switches are now summed per thread present both times.
 
+### `screenshot` (Nov 25, 2026)
+
+- Screenshots as PNG, as WebDriver, Chrome, Firefox and Ladybird give them; stored (uncompressed) deflate blocks for now, the user's pick, as real compression is phase 4's work. `image/` moved to layer 3, above the `compression/` PNG needs.
+- CRC-32 in `base/`, zlib's stored stream and Adler-32 in `compression/`. 8 tests (184 now), 6 plants caught. My own guess at a long run's Adler-32 was wrong; Python's zlib gave the value, and opened the expected streams.
+
