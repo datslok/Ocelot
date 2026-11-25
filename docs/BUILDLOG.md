@@ -97,4 +97,5 @@ When a roadmap item is ticked off, add its story here in the same branch (at mos
 
 - Screenshots as PNG, as WebDriver, Chrome, Firefox and Ladybird give them; stored (uncompressed) deflate blocks for now, the user's pick, as real compression is phase 4's work. `image/` moved to layer 3, above the `compression/` PNG needs.
 - CRC-32 in `base/`, zlib's stored stream and Adler-32 in `compression/`. 8 tests (184 now), 6 plants caught. My own guess at a long run's Adler-32 was wrong; Python's zlib gave the value, and opened the expected streams.
+- The PNG writer in `image/`: 8-bit RGB, filter 0, one IDAT of stored blocks. Its two-pixel test compares byte for byte with a file made by Python (zlib level 0 writes the same blocks); a 300 by 200 gradient over three blocks passed Python's check of every CRC and pixel. 3 tests (187 now), 5 plants caught.
 

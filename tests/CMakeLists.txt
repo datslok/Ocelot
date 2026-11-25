@@ -8,6 +8,7 @@ add_executable(tests
     damage_test.cpp
     pixel_buffer_test.cpp
     checksum_test.cpp
+    png_writer_test.cpp
     settings_visitor_test.cpp
     clock_test.cpp
     clock_commands_test.cpp
@@ -25,6 +26,7 @@ add_executable(tests
 target_link_libraries(tests PRIVATE
     base
     compression
+    image
     core
     platform
     app
