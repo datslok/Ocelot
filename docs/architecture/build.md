@@ -1,12 +1,12 @@
 # Build
 
-Covers: `CMakeLists.txt`, `CMakePresets.json`, `.clang-format`
+Covers: `CMakeLists.txt`, `CMakePresets.json`, `.clang-format`, `third_party/`, `tools/fetch_sdl.py`, `tools/test_fetch_sdl.py`
 
 How the code becomes `ocelot.exe` and `tests.exe`. Commands: CLAUDE.md, "Build and test". Why CMake and Ninja over a makefile or Meson: `docs/BUILDLOG.md`, Planning.
 
 ## Tools
 
-GCC from MSYS2's UCRT64 environment (`C:\msys64\ucrt64\bin`), CMake and Ninja. CMake reads the `CMakeLists.txt` files once, at configure time, and writes Ninja's build files; Ninja then rebuilds only what changed.
+GCC from MSYS2's UCRT64 environment (`C:\msys64\ucrt64\bin`; `gcc` for others' C code, `g++` for ours), CMake, Ninja, and Python to fetch others' code. CMake reads the `CMakeLists.txt` files once, at configure time, and writes Ninja's build files; Ninja then rebuilds only what changed.
 
 ## Presets
 
@@ -18,6 +18,8 @@ GCC from MSYS2's UCRT64 environment (`C:\msys64\ucrt64\bin`), CMake and Ninja. C
 | `release` | `build/release` | `-O2 -g` | Using, measuring, the routine test suite |
 
 - **Both set their flags themselves:** CMake's own Release flags add `-DNDEBUG`, which would switch off `assert` and break rule 3. `-ffast-math` is never used either.
+- **C flags as well:** the same `-O0 -g` and `-O2 -g` for others' C code (SDL), so `-DNDEBUG` reaches none of it.
+- **SDL's options:** built static (`SDL_STATIC`, no DLL), video and render only; audio, GPU, joystick, haptic, HIDAPI, sensor, camera, power, dialog, tray and Vulkan off, so none of their code or idle wake-ups come along (`docs/research/WINDOW.md`).
 - **`compile_commands.json`** is written into each build folder, so the editor knows every file's flags (its error squiggles).
 
 ## The root `CMakeLists.txt`
@@ -31,9 +33,19 @@ GCC from MSYS2's UCRT64 environment (`C:\msys64\ucrt64\bin`), CMake and Ninja. C
 
 Each folder has its own `CMakeLists.txt` that only lists its target, its files one per line and its dependencies (rule 5): `src/base/`, `src/core/`, `src/platform/` and `src/app/` are the static libraries `base`, `core`, `platform` (which links Windows' `advapi32` for the pipe's security) and `app`; `src/app/` also makes the program `ocelot`, and `tests/` the program `tests`, which links all four.
 
+## `third_party/`: others' code
+
+Others' code is built from a pinned release, not taken from MSYS2, so every machine and Linux later build the same version (`docs/research/WINDOW.md`, "Getting SDL3").
+
+- **Fetched at configure time:** `third_party/CMakeLists.txt` runs `tools/fetch_sdl.py`, which downloads SDL's release into `build/third_party/SDL`, shared by every build folder. The version and SHA-256 (GitHub's for the release asset) live in the script alone; a wrong checksum stops the configure.
+- **Untrusted until checked:** the archive is unpacked only after its checksum passes, with Python's `data` filter, which refuses names leaving the folder, links out of it and device files.
+- **A stamp, written last** (`ocelot-version.txt`), says the unpacking finished: a later configure with the same version does nothing, and one that died half-way starts again. Unpacked straight into place, not renamed there: Windows refuses to rename a folder while its virus scanner reads the new files.
+- **Added before our flags:** the root file adds `third_party/` before `-Wall -Wextra` and the `src` include folder, and as `SYSTEM`, so neither our warnings nor its own reach our build. `EXCLUDE_FROM_ALL` builds only what we link: `platform` links `SDL3::SDL3-static`.
+- **Cost:** a fresh configure about 1 minute (SDL's checks), SDL's build about 13 s once; nothing after.
+
 ## `src/app/`
 
-The top layer (`docs/LAYOUT.md`): `main`, the launch options and the browser's settings tree, described with the commands they drive (`docs/architecture/settings-and-commands.md`). It is a library, `app`, which `tests` links too, and the program `ocelot` around `main.cpp`.
+The top layer (`docs/LAYOUT.md`): `main`, the launch options and the browser's settings tree, described with the commands they drive (`docs/architecture/settings-and-commands.md`). It is a library, `app`, which `tests` links too, and the program `ocelot` around `main.cpp`. The target `run` (`ninja -C build/release run`) builds `ocelot` and starts it from the repo root, where `settings.cfg` lives.
 
 ## Code style
 

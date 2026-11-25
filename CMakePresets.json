@@ -7,8 +7,23 @@
             "generator": "Ninja",
             "binaryDir": "${sourceDir}/build/${presetName}",
             "cacheVariables": {
+                "CMAKE_C_COMPILER": "gcc",
                 "CMAKE_CXX_COMPILER": "g++",
-                "CMAKE_EXPORT_COMPILE_COMMANDS": "ON"
+                "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
+                "SDL_STATIC": "ON",
+                "SDL_SHARED": "OFF",
+                "SDL_TEST_LIBRARY": "OFF",
+                "SDL_AUDIO": "OFF",
+                "SDL_GPU": "OFF",
+                "SDL_JOYSTICK": "OFF",
+                "SDL_HAPTIC": "OFF",
+                "SDL_HIDAPI": "OFF",
+                "SDL_SENSOR": "OFF",
+                "SDL_CAMERA": "OFF",
+                "SDL_POWER": "OFF",
+                "SDL_DIALOG": "OFF",
+                "SDL_TRAY": "OFF",
+                "SDL_VULKAN": "OFF"
             }
         },
         {
@@ -17,6 +32,7 @@
             "displayName": "Debug (no optimisation, for the debugger)",
             "cacheVariables": {
                 "CMAKE_BUILD_TYPE": "Debug",
+                "CMAKE_C_FLAGS_DEBUG": "-O0 -g",
                 "CMAKE_CXX_FLAGS_DEBUG": "-O0 -g"
             }
         },
@@ -26,6 +42,7 @@
             "displayName": "Release (-O2, for using and measuring)",
             "cacheVariables": {
                 "CMAKE_BUILD_TYPE": "Release",
+                "CMAKE_C_FLAGS_RELEASE": "-O2 -g",
                 "CMAKE_CXX_FLAGS_RELEASE": "-O2 -g"
             }
         }

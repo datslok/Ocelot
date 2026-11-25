@@ -1,16 +1,17 @@
 #include "app/browser_settings.h"
 #include "app/launch_options.h"
+#include "app/picture.h"
 #include "core/clock.h"
 #include "core/clock_commands.h"
 #include "core/command_registry.h"
 #include "core/settings_commands.h"
 #include "core/settings_file.h"
 #include "platform/command_pipe.h"
+#include "platform/window.h"
 
-#include <condition_variable>
 #include <cstdio>
 #include <exception>
-#include <mutex>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -26,28 +27,15 @@ void printTo(std::FILE* stream, const std::string& text) {
     std::fflush(stream);
 }
 
-// The main loop sleeps on this until the pipe's thread signals a line, so a browser waiting uses no CPU.
-class Wakeup {
-public:
-    void signal() {
-        {
-            std::lock_guard lock(mutex);
-            signaled = true;
-        }
-        woken.notify_one();
+// Nothing acts on input until pages exist (phase 7); window.printInput shows what arrives.
+void handleInput(const std::vector<platform::InputEvent>& events, const platform::WindowSettings& settings) {
+    if (!settings.printInput) {
+        return;
     }
-
-    void wait() {
-        std::unique_lock lock(mutex);
-        woken.wait(lock, [this] { return signaled; });
-        signaled = false;
+    for (const platform::InputEvent& event : events) {
+        printTo(stdout, platform::describe(event));
     }
-
-private:
-    std::mutex mutex;
-    std::condition_variable woken;
-    bool signaled = false;
-};
+}
 
 // --send: one command to a running browser; its reply printed, errors to standard error.
 int sendAndPrint(const std::string& pipe, const std::vector<std::string>& words) {
@@ -56,19 +44,15 @@ int sendAndPrint(const std::string& pipe, const std::vector<std::string>& words)
     return reply.ok ? 0 : 1;
 }
 
-// A running browser. No window yet (phase 0's last step): it listens on its pipe and runs commands until quit.
-// The clock is the real one, or with --fake-clock one standing still until advanced (docs/architecture/clock.md).
-int runBrowser(const app::BrowserSettings& settings, core::SavedSettings& saved, bool fakeClock) {
-    if (!settings.commands.enabled) {
-        printTo(stdout, "Ocelot has no window yet and commands.enabled is off, so there is nothing to do.");
-        return 0;
-    }
+// A running browser: a window showing its colour scheme's canvas, and the command pipe, until the window closes or
+// quit. The clock is the real one, or with --fake-clock one standing still until advanced (docs/architecture/clock.md).
+int runBrowser(const app::BrowserSettings& settings, core::SavedSettings& saved, const app::LaunchOptions& options) {
     core::RealClock realClock;
     core::FakeClock fake;
-    const core::Clock& clock = fakeClock ? static_cast<const core::Clock&>(fake) : realClock;
+    const core::Clock& clock = options.fakeClock ? static_cast<const core::Clock&>(fake) : realClock;
     core::CommandRegistry registry;
     core::addSettingsCommands(registry, saved);
-    core::addClockCommands(registry, clock, fakeClock ? &fake : nullptr);
+    core::addClockCommands(registry, clock, options.fakeClock ? &fake : nullptr);
     bool quitting = false;
     registry.add("quit", "quit", "Closes the browser once this reply is sent.",
                  [&quitting](const core::CommandArguments& arguments) {
@@ -78,15 +62,37 @@ int runBrowser(const app::BrowserSettings& settings, core::SavedSettings& saved,
                      quitting = true;
                      return core::commandOk("Quitting");
                  });
-    Wakeup wakeup;
-    platform::CommandPipeServer server(settings.commands.name, [&wakeup] { wakeup.signal(); });
-    printTo(stdout, "Ocelot is listening on the pipe \"" + settings.commands.name + "\". ocelot.exe --pipe " +
-                        settings.commands.name + " --send help lists its commands.");
+    // The window first: the pipe's thread wakes it, so the pipe must close before the window does.
+    platform::Window window({.title = "Ocelot",
+                             .width = settings.window.width,
+                             .height = settings.window.height,
+                             .hidden = options.hidden});
+    app::Picture picture(window, settings.appearance);
+    window.setRepaint([&picture] { picture.showWhole(); });
+    picture.showWhole();
+    std::optional<platform::CommandPipeServer> server;
+    if (settings.commands.enabled) {
+        server.emplace(settings.commands.name, [&window] { window.wake(); });
+        printTo(stdout, "Ocelot is listening on the pipe \"" + settings.commands.name + "\". ocelot.exe --pipe " +
+                            settings.commands.name + " --send help lists its commands.");
+    }
     while (!quitting) {
-        wakeup.wait();
-        for (const platform::CommandRequest& request : server.take()) {
-            server.reply(request.id, core::encodeReply(registry.execute(request.line)));
+        for (const platform::WindowEvent event : window.waitForEvents()) {
+            if (event == platform::WindowEvent::closeRequested) {
+                quitting = true;
+            } else if (event == platform::WindowEvent::repaintNeeded) {
+                picture.showWhole();
+            } else if (event == platform::WindowEvent::input) {
+                handleInput(window.takeInput(), settings.window);
+            }
         }
+        if (server) {
+            for (const platform::CommandRequest& request : server->take()) {
+                server->reply(request.id, core::encodeReply(registry.execute(request.line)));
+            }
+        }
+        // A command may have changed what is shown (appearance.colorScheme).
+        picture.showChanges();
     }
     return 0;
 }
@@ -112,7 +118,7 @@ int main(int argc, char** argv) {
         if (options.send) {
             return sendAndPrint(settings.commands.name, *options.send);
         }
-        return runBrowser(settings, saved, options.fakeClock);
+        return runBrowser(settings, saved, options);
     } catch (const std::exception& error) {
         printTo(stderr, error.what());
         return 1;

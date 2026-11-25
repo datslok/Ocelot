@@ -1,0 +1,60 @@
+#include "base/pixel_buffer.h"
+
+#include <algorithm>
+#include <cstddef>
+#include <stdexcept>
+#include <string>
+
+namespace base {
+
+namespace {
+
+std::size_t indexOf(int x, int y, int width) {
+    return static_cast<std::size_t>(y) * static_cast<std::size_t>(width) + static_cast<std::size_t>(x);
+}
+
+} // namespace
+
+PixelBuffer::PixelBuffer(int width, int height) {
+    resize(width, height);
+}
+
+Pixel PixelBuffer::pixel(int x, int y) const {
+    if (x < 0 || y < 0 || x >= bufferWidth || y >= bufferHeight) {
+        throw std::out_of_range("pixel " + std::to_string(x) + ", " + std::to_string(y) + " is outside the buffer");
+    }
+    return pixels[indexOf(x, y, bufferWidth)];
+}
+
+std::span<const Pixel> PixelBuffer::row(int y) const {
+    if (y < 0 || y >= bufferHeight) {
+        throw std::out_of_range("row " + std::to_string(y) + " is outside the buffer");
+    }
+    return std::span(pixels).subspan(indexOf(0, y, bufferWidth), static_cast<std::size_t>(bufferWidth));
+}
+
+void PixelBuffer::resize(int width, int height) {
+    if (width < 0 || height < 0 || width > maxPixelBufferSide || height > maxPixelBufferSide) {
+        throw std::invalid_argument("a pixel buffer of " + std::to_string(width) + " by " + std::to_string(height) +
+                                    " is outside 0 to " + std::to_string(maxPixelBufferSide));
+    }
+    bufferWidth = width;
+    bufferHeight = height;
+    pixels.assign(indexOf(0, height, width), Pixel{0});
+    damage.take();
+    damage.add(bounds());
+}
+
+void PixelBuffer::fill(Rect rect, Pixel color) {
+    const Rect inside = intersection(rect, bounds());
+    if (inside.isEmpty()) {
+        return;
+    }
+    for (int y = inside.y; y < inside.bottom(); ++y) {
+        const auto start = pixels.begin() + static_cast<std::ptrdiff_t>(indexOf(inside.x, y, bufferWidth));
+        std::fill(start, start + inside.width, color);
+    }
+    damage.add(inside);
+}
+
+} // namespace base

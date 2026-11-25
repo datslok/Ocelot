@@ -4,6 +4,9 @@ add_executable(tests
     framework_test.cpp
     progress_test.cpp
     utf8_test.cpp
+    rect_test.cpp
+    damage_test.cpp
+    pixel_buffer_test.cpp
     settings_visitor_test.cpp
     clock_test.cpp
     clock_commands_test.cpp
@@ -11,6 +14,10 @@ add_executable(tests
     command_registry_test.cpp
     settings_commands_test.cpp
     command_pipe_test.cpp
+    window_test.cpp
+    input_test.cpp
+    picture_test.cpp
+    appearance_test.cpp
     launch_options_test.cpp
     browser_settings_test.cpp
 )

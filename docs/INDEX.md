@@ -9,7 +9,8 @@ Every doc, one line each.
 | `docs/LAYOUT.md` | `src/` folders and their layers |
 | `docs/BUILDLOG.md` | Why things were built, what was tried and measured |
 | `docs/architecture/testing.md` | The test framework, `tests.exe` and its options, the progress bar, the visible runner |
-| `docs/architecture/base.md` | `src/base/`: UTF-8 decoding and encoding |
+| `docs/architecture/base.md` | `src/base/`: UTF-8 decoding and encoding, rects, damage, the pixel buffer |
+| `docs/architecture/window.md` | The SDL3 window: starting without idle wake-ups, waiting, waking, showing changed pixels, repainting while resized, input, the picture, the main loop |
 | `docs/architecture/build.md` | CMake, the presets, compiler flags, `src/app/`, the code style file |
 | `docs/architecture/settings-and-commands.md` | `src/core/`, the command pipe, `src/app/`: settings, `settings.cfg`, commands, the pipe, launch options |
 | `docs/architecture/clock.md` | `src/core/clock`: the monotonic and wall clocks, real and fake, and the check that keeps the OS's out |
@@ -22,6 +23,8 @@ Every doc, one line each.
 | `docs/research/LIGHTWEIGHT.md` | How browsers keep RAM and CPU low (processes, background tabs, timers, gaming modes, EcoQoS) and what Ocelot takes |
 | `docs/research/CLOCK_HEADLESS.md` | Clocks tests can fake, headless runs and hidden copies in shipped browsers; what Ocelot takes |
 | `docs/research/SETTINGS_COMMANDS.md` | How browsers store settings and are driven from outside; why a named pipe, not a port |
+| `docs/research/COLOR_SCHEME.md` | Dark and light: the specs' colour schemes, the canvas colours Chromium, Firefox and WebKit use; what Ocelot takes |
+| `docs/research/WINDOW.md` | Waiting with no CPU, presenting CPU pixels, high DPI and input with SDL3, how SDL3 is built; what Ocelot takes |
 | `.claude/skills/compact-docs/SKILL.md` | Shrinking a doc under its budget without losing a fact |
 | `.claude/skills/drive-browser/SKILL.md` | Driving the user's copy or a hidden copy of Claude's own, and closing it in the same step |
 | `.claude/skills/docs-review/SKILL.md` | The docs review at the end of a phase |

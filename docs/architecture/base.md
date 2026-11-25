@@ -2,7 +2,7 @@
 
 Covers: `src/base/`
 
-The lowest layer (`docs/LAYOUT.md`): small pieces every other folder may use, with no dependencies of its own. So far: UTF-8.
+The lowest layer (`docs/LAYOUT.md`): small pieces every other folder may use, with no dependencies of its own. So far: UTF-8, rects, damage and the pixel buffer.
 
 ## UTF-8 (`base/utf8.h`)
 
@@ -26,3 +26,29 @@ Bytes to code points and back, to the WHATWG Encoding spec: https://encoding.spe
 **Output is code points (`std::u32string`):** what fonts (`cmap`), shaping and line breaking need. It lives only until the next step has read it. How the DOM and JS store strings (likely 8-bit or UTF-16, as JS strings are UTF-16) is decided with phase 2's research; that output will come from the same state machine.
 
 Not yet: a fast path for runs of ASCII (measure first), and stripping a byte-order mark (with encoding sniffing, phase 2).
+
+## Rects (`base/rect.h`)
+
+`Rect` is whole pixels: `x`, `y` its top-left corner (y grows downward), `width`, `height`; empty when either is 0 or less. `intersection`, `boundingBox` (an empty rect is left out), `overlapsOrTouches` (sharing part of an edge counts, meeting at a corner does not), `area`. It prints as `{x, y, widthxheight}` through `std::format`, so failed tests show rects.
+
+**Edges saturate:** rects will come from page layout, which is untrusted, so `right()`, `bottom()` and every edge sum are computed in 64 bits and clamped to the `int` range rather than wrapping.
+
+## Damage (`base/damage.h`)
+
+The rects changed since the picture was last shown, so only they are copied to the screen. `add` merges a rect with every kept one it overlaps or touches, into their bounding box, again until none is reached; past `maxRects` (8) all become one box. `take` hands them over and leaves none. Kept in the order added (rule 10).
+
+Why so: Chromium's software path copies one damage rect a frame, Firefox simplifies a region to a few rects (`docs/research/WINDOW.md`, "Damage"). A few rects keep two small far-apart changes (a caret and a clock) from copying the whole window between them, and merging stays cheap: its cost grows with the rects kept, never the window.
+
+## The pixel buffer (`base/pixel_buffer.h`)
+
+The picture the engine draws into: rows top-down with no padding, one `Pixel` (`std::uint32_t`, `0x00RRGGBB`, built with `rgb(r, g, b)`) each. That is SDL's `XRGB8888` and a 32-bit Windows bitmap's byte order on a little-endian machine, so the screen takes it unconverted. It is the engine's own, never SDL's, so a hidden window, a headless run and a screenshot read the same pixels.
+
+| Name | Does |
+|---|---|
+| `PixelBuffer(width, height)`, `resize` | Black and wholly damaged; a side below 0 or past `maxPixelBufferSide` (16384) throws `std::invalid_argument` |
+| `fill(rect, color)` | Fills the part inside the buffer and records that part as damage |
+| `pixel(x, y)`, `row(y)` | Reading; outside the buffer throws `std::out_of_range` |
+| `takeDamage()` | The changed rects since the last call |
+
+**Cost:** 4 bytes a pixel, 8.3 MB at 1920 by 1080; a fill touches only its rect.
+
