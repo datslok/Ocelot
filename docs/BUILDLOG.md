@@ -50,3 +50,11 @@ When a roadmap item is ticked off, add its story here in the same branch (at mos
 - The docs reminder moved from PowerShell into the same Python script, reusing the docs check's `Covers:` lines and current docs rather than parsing them again. On its first live commit it named `docs-check.md`, rightly: the doc did not say the suite runs its tests.
 - clang-format 23 split `"\xE2\x82" "a"` across lines (the literal is split so the `a` is not read into the hex escape); `BreakAdjacentStringLiterals: false` keeps it whole, and every C++ file already matched otherwise.
 - PowerShell 5.1 wraps a program's stderr in error records, which cluttered the suite's log with `NativeCommandError`; the Python tests now report on stdout.
+
+### `source-checks` (Nov 25, 2026)
+
+- Hosted CI dropped for now, the user's call: nobody else builds or contributes yet and the suite already runs before each commit, so CI would mostly repeat it. A runner on the user's PC would cost CPU while gaming, and GitHub warns against one on a public repo. GitHub CI for Windows and Linux moved to phase 15; the two checks CI would have added joined the suite.
+- OS, SDL and GPU headers only in `platform/`: one list in the docs check, sharing the layers check's include reader. 5 tests; a plant dropping the `win*` headers caught by 2.
+- `tools/format_check.py` catches C++ files edited by hand; the hook's notion of our files and where clang-format is moved into it. The batch test first missed a plant skipping the last batch, as its unformatted file did not sort last; fixed, then 4 tests caught it.
+- The personal check is git's own hooks, not a Claude hook: a Claude hook sees only Claude's commits, and before `git add` has run. Generic patterns (home folders, emails) sit in the repo; one's own words in `~/.ocelot-private.txt`, outside it. 17 tests, 2 plants caught; a throwaway repo confirmed git refuses a bad file and a bad message.
+- Its first scan of the repo found only its own comments (home-folder and email examples), now placeholders; every file and every commit message in the history was clean. The docs check now skips `~/` spans, which are never repo paths.

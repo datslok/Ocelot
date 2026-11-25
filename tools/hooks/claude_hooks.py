@@ -9,7 +9,6 @@ Exit code 2 blocks the call and shows stderr to Claude; asking the user or remin
 import json
 import os
 import re
-import shutil
 import subprocess
 import sys
 from dataclasses import dataclass
@@ -17,9 +16,11 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
-# The docs check's Covers: lines and its notion of a current doc, one home for each (CLAUDE.md rule 12).
+# The docs check's Covers: lines and its notion of a current doc, and the format check's notion of our C++ files and
+# where clang-format is: one home for each (CLAUDE.md rule 12).
 sys.path.insert(0, str(REPO_ROOT / "tools"))
 import docs_check  # noqa: E402
+from format_check import clang_format, wants_format  # noqa: E402
 
 # A doc's facts a script can see (.claude/rules/docs.md, "Compact, never lose meaning"): backticked names, links, and
 # numbers that say something (a decimal, two digits or more, or a unit), each with its unit. Bare one-digit numbers
@@ -30,13 +31,6 @@ NUMBER = re.compile(r"(?<![\w.])(\d+(?:\.\d+)?)\s?(%|[kKMG]?B\b|ms\b|us\b|min\b|
 
 # The most vanished facts or uncovered paths a reminder names, so a big rewrite stays readable.
 MOST_NAMED = 30
-
-# C++ files the format check formats, outside the folders that hold what we did not write or what is built.
-FORMATTED_FILE = re.compile(r"\.(h|cpp)$")
-UNFORMATTED_FOLDERS = ("build/", "external/")
-
-# Where MSYS2 puts clang-format when it is not on PATH (CLAUDE.md, Build and test).
-MSYS_CLANG_FORMAT = Path("C:/msys64/ucrt64/bin/clang-format.exe")
 
 # Claude's own browser copies always carry this port (drive-browser skill); the user's copies never do.
 BROWSER_PROGRAM = "ocelot.exe"
@@ -316,24 +310,7 @@ def commit_reminders():
     return " ".join(reminders) if reminders else None
 
 
-# Whether a written file is ours to format: a .h or .cpp inside the project, outside build/ and external/.
-def wants_format(path, root):
-    try:
-        relative = Path(path).resolve().relative_to(Path(root).resolve()).as_posix()
-    except ValueError:
-        return False
-    return bool(FORMATTED_FILE.search(relative)) and not relative.startswith(UNFORMATTED_FOLDERS)
-
-
-# The clang-format program: on PATH, else MSYS2's; None when neither exists.
-def clang_format():
-    found = shutil.which("clang-format")
-    if found is not None:
-        return found
-    return str(MSYS_CLANG_FORMAT) if MSYS_CLANG_FORMAT.is_file() else None
-
-
-# The format check (PostToolUse, Edit and Write): formats a just-written C++ file in place with the repo's
+# The format hook (PostToolUse, Edit and Write): formats a just-written C++ file in place with the repo's
 # .clang-format. A failure is shown to Claude (exit 2 after the tool ran), so an unformatted file is never silent.
 def check_format(event):
     path = Path(event.get("tool_input", {}).get("file_path", ""))

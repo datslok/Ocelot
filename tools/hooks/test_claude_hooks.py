@@ -216,16 +216,7 @@ class DocsReminder(unittest.TestCase):
 
 
 class Formatting(unittest.TestCase):
-    ROOT = Path("E:/Code/Browser")
-
-    # Our .h and .cpp files are formatted; docs, scripts, build output, others' code and files elsewhere are not.
-    def test_which_files(self):
-        for path in ["src/base/utf8.cpp", "src/base/utf8.h", "tests/test.h", "src/app/main.cpp"]:
-            self.assertTrue(claude_hooks.wants_format(self.ROOT / path, self.ROOT), path)
-        for path in ["README.md", "tools/hooks/claude_hooks.py", "build/debug/x.cpp", "external/boringssl/a.cpp",
-                     "src/base/utf8.cpp.orig", "CMakeLists.txt"]:
-            self.assertFalse(claude_hooks.wants_format(self.ROOT / path, self.ROOT), path)
-        self.assertFalse(claude_hooks.wants_format(Path("C:/elsewhere/src/a.cpp"), self.ROOT))
+    # Which files are ours to format is tested with the format check (tools/test_format_check.py).
 
     # The hook formats a written file with the project's .clang-format, the project found from CLAUDE_PROJECT_DIR,
     # not from the shell's folder (a cd into src leaves the shell there).
