@@ -6,6 +6,7 @@ compile_commands.json
 
 # Settings saved by the browser's debug UI.
 settings.cfg
+settings.cfg.tmp
 
 # Claude Code's per-machine settings.
 .claude/settings.local.json

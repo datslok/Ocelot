@@ -32,9 +32,10 @@ NUMBER = re.compile(r"(?<![\w.])(\d+(?:\.\d+)?)\s?(%|[kKMG]?B\b|ms\b|us\b|min\b|
 # The most vanished facts or uncovered paths a reminder names, so a big rewrite stays readable.
 MOST_NAMED = 30
 
-# Claude's own browser copies always carry this port (drive-browser skill); the user's copies never do.
+# Claude's own browser copies always listen on the pipe claude, or claude-<something> to run several (drive-browser
+# skill); the user's copies never do (theirs is main by default).
 BROWSER_PROGRAM = "ocelot.exe"
-CLAUDE_COPY_PORT = re.compile(r"--port\s+47620\b")
+CLAUDE_COPY_PIPE = re.compile(r"--pipe\s+claude(-[\w-]*)?(?![\w-])")
 
 # Flags that break the tests (CLAUDE.md rule 3): -DNDEBUG removes the asserts, -ffast-math changes floating-point
 # results, and -Ofast turns -ffast-math on.
@@ -329,7 +330,7 @@ def check_format(event):
 
 # The process ids among (pid, command line) pairs that are Claude's own browser copies.
 def claudes_copies(processes):
-    return [pid for pid, command_line in processes if CLAUDE_COPY_PORT.search(command_line or "")]
+    return [pid for pid, command_line in processes if CLAUDE_COPY_PIPE.search(command_line or "")]
 
 
 # (pid, command line) of every running process with this executable name. tasklist first, since it is quick and
@@ -355,7 +356,8 @@ def check_copies(event):
     pids = claudes_copies(processes_named(BROWSER_PROGRAM))
     if pids:
         block(f"Your browser copies are still running (process {', '.join(map(str, pids))}). Quit each with "
-              f"'ocelot.exe --port 47620 --send quit', Stop-Process any left, check Get-Process ocelot (rule 1).")
+              "'ocelot.exe --pipe claude --send quit' (its own pipe name for each), Stop-Process any left, check "
+              "Get-Process ocelot (rule 1).")
 
 
 # The commands check (PreToolUse, Bash and PowerShell): blocks forbidden flags and breaks of the branch flow, asks

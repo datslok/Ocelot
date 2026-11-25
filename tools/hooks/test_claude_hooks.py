@@ -234,15 +234,16 @@ class Formatting(unittest.TestCase):
 
 
 class LeftoverCopies(unittest.TestCase):
-    # Claude's copies carry --port 47620; the user's never do.
+    # Claude's copies carry --pipe claude, or a pipe named claude-something to run several; the user's never do.
     def test_only_claudes_copies_count(self):
-        processes = [(10, '"build/release/ocelot.exe" --hidden --port 47620'), (11, "build/release/ocelot.exe"),
-                     (12, "build\\ocelot.exe --port 47621"), (13, None)]
-        self.assertEqual(claude_hooks.claudes_copies(processes), [10])
+        processes = [(10, '"build/release/ocelot.exe" --pipe claude'), (11, "build/release/ocelot.exe"),
+                     (12, "build\\ocelot.exe --pipe main"), (13, None), (14, "ocelot.exe --set a=b --pipe  claude-2"),
+                     (15, "ocelot.exe --pipe claudette-x"), (16, "ocelot.exe --pipe myclaude")]
+        self.assertEqual(claude_hooks.claudes_copies(processes), [10, 14])
 
     # The process listing finds a live process by its command line: a stand-in named as the check asks.
     def test_process_listing(self):
-        sleeper = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)", "--port", "47620"])
+        sleeper = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)", "--pipe", "claude"])
         try:
             found = claude_hooks.processes_named(Path(sys.executable).name)
             self.assertIn(sleeper.pid, claude_hooks.claudes_copies(found))

@@ -58,3 +58,14 @@ When a roadmap item is ticked off, add its story here in the same branch (at mos
 - `tools/format_check.py` catches C++ files edited by hand; the hook's notion of our files and where clang-format is moved into it. The batch test first missed a plant skipping the last batch, as its unformatted file did not sort last; fixed, then 4 tests caught it.
 - The personal check is git's own hooks, not a Claude hook: a Claude hook sees only Claude's commits, and before `git add` has run. Generic patterns (home folders, emails) sit in the repo; one's own words in `~/.ocelot-private.txt`, outside it. 17 tests, 2 plants caught; a throwaway repo confirmed git refuses a bad file and a bad message.
 - Its first scan of the repo found only its own comments (home-folder and email examples), now placeholders; every file and every commit message in the history was clean. The docs check now skips `~/` spans, which are never repo paths.
+
+### `settings-commands` (Nov 25, 2026)
+
+- GameEngine's settings visitor, settings file and command registry held up against Chromium, Firefox, Ladybird and Servo (`docs/research/SETTINGS_COMMANDS.md`) and were ported, with two of Chromium's ways added: unknown keys kept on save (Ladybird drops them) and saves through a temp file renamed over the old.
+- Changed from GameEngine: text settings (quoted in the file, typed plain in `set` and `--set`), 64-bit integers, no `float` (it saved as `0.10000000149011612`), keys and case ASCII-only rather than the C locale's.
+- The command socket became a named pipe for the current user: any web page can send requests to a port on 127.0.0.1 (Chrome asks first only since Chrome 142), and GameEngine's line protocol was safe from them only because no command is named `GET`. Messages replaced "reply until close"; a thread asleep on the pipe replaced polling each frame. A waiting copy: no CPU, about 12 MB of RAM.
+- The first end-to-end run found `save-settings` writing `--pipe claude` into `settings.cfg`, so the user's next start would have used Claude's pipe; what the launch options give is now left out of saves, as Chromium keeps its command line layer apart.
+- A race: `quit`'s reply was cancelled by the stop that followed it, 10 runs in 30; a reply once given is now always sent.
+- A planted bug hung the suite for 300 s instead of failing it (a client waiting on a line never answered); each pipe test now declares its replies before its server and waits 10 s at most.
+- 86 tests (36 before, 122 now), 24 planted bugs caught; two tests were too weak and were tightened (a batch, a backslash in a pipe name). clang-format chops long runs of adjacent string literals inside calls, so long expected texts join with `+`.
+- The Stop hook looks for `--pipe claude` (or `claude-<something>`) instead of `--port 47620`.
