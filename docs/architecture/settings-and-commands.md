@@ -97,7 +97,7 @@ A key or group: a group's name must end at a dot (`window` names `window.zoom`, 
 
 ### The running browser
 
-`app/` for now (`main.cpp`, `launch_options`, `browser_settings`), until the window and `browser/` exist.
+`app/` for now (`main.cpp`, `launch_options`, `browser_settings`), until `browser/` exists; the window, the picture and `screenshot` there: `docs/architecture/window.md`.
 
 - **`BrowserSettings`:** every system's settings, one group each (`commands`, `window`, `appearance`); `walkOf` is the tree `settings.cfg`, `--set` and the commands walk. A test checks its defaults with `findLimitProblems` and its keys stay as they are.
 - **Launch options** (`parseLaunchOptions`): `--pipe <name>`, `--set <key=value>` (any number), `--fake-clock` (`docs/architecture/clock.md`), `--hidden` (`docs/architecture/window.md`), `--send <command...>` (every later word is the command), in any order before `--send`; a bad one is `std::invalid_argument` listing them. `launchSettings` gives `--set`'s, then `--pipe` as `commands.pipe`, so `--pipe` wins.

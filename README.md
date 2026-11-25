@@ -6,7 +6,7 @@ Ocelot is a web browser written from scratch in C++23: its own HTML, CSS, layout
 - [docs/research/BROWSER_PLAN.md](docs/research/BROWSER_PLAN.md): how it is designed and why
 - [docs/INDEX.md](docs/INDEX.md): every doc
 
-Status: phase 0, foundations. `ocelot.exe` opens a dark window and takes commands until it is closed or told to quit.
+Status: phase 0 (foundations) done, phase 1 (text) next. `ocelot.exe` opens a dark window and takes commands until it is closed or told to quit; it shows no pages yet.
 
 ## Requirements
 
@@ -22,13 +22,24 @@ git config core.hooksPath tools/githooks
 
 Words of your own to refuse too, such as your username, go one per line in `~/.ocelot-private.txt`, outside the repo ([docs/architecture/personal-check.md](docs/architecture/personal-check.md)).
 
+## Build and run
+
+From the repo root, in a shell with MSYS2's UCRT64 tools on the `PATH`:
+
+```
+cmake --preset release
+ninja -C build/release run
+```
+
+The first command configures once (and fetches SDL3); the second builds and starts Ocelot. `cmake --preset debug` and `ninja -C build/debug` make a build for the debugger, and `powershell -File tools/visible_tests.ps1` runs the tests.
+
 ## Settings and commands
 
-`--send set window.printInput true` prints every key, text, pointer and wheel event the window gets.
+Settings live in `settings.cfg` in the folder Ocelot starts in: one `key = value` line for each setting changed from its default. Delete a line to bring that default back.
 
 Ocelot is dark by default: `appearance.colorScheme` is `dark` or `light`, and `--send set appearance.colorScheme light` switches it at once. Pages will be told the scheme you prefer; one made only for light stays light, as in Chrome and Firefox.
 
-Settings live in `settings.cfg` in the folder Ocelot starts in: one `key = value` line for each setting changed from its default. Delete a line to bring that default back.
+`--send set window.printInput true` prints every key, text, pointer and wheel event the window gets.
 
 A running Ocelot takes commands from the command line, over a pipe only your Windows user can open (no web page can reach it):
 

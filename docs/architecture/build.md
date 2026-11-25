@@ -41,7 +41,7 @@ Others' code is built from a pinned release, not taken from MSYS2, so every mach
 - **Untrusted until checked:** the archive is unpacked only after its checksum passes, with Python's `data` filter, which refuses names leaving the folder, links out of it and device files.
 - **A stamp, written last** (`ocelot-version.txt`), says the unpacking finished: a later configure with the same version does nothing, and one that died half-way starts again. Unpacked straight into place, not renamed there: Windows refuses to rename a folder while its virus scanner reads the new files.
 - **Added before our flags:** the root file adds `third_party/` before `-Wall -Wextra` and the `src` include folder, and as `SYSTEM`, so neither our warnings nor its own reach our build. `EXCLUDE_FROM_ALL` builds only what we link: `platform` links `SDL3::SDL3-static`.
-- **Cost:** a fresh configure about 1 minute (SDL's checks), SDL's build about 13 s once; nothing after.
+- **Cost:** a fresh configure runs SDL's system checks and SDL builds once; nothing after (times: `docs/BUILDLOG.md`, `window`).
 
 ## `src/app/`
 
