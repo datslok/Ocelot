@@ -99,7 +99,7 @@ A key or group: a group's name must end at a dot (`window` names `window.zoom`, 
 
 `app/` for now (`main.cpp`, `launch_options`, `browser_settings`), until the window and `browser/` exist.
 
-- **`BrowserSettings`:** every system's settings, one group each (`commands`, `window`); `walkOf` is the tree `settings.cfg`, `--set` and the commands walk. A test checks its defaults with `findLimitProblems` and its keys stay as they are.
+- **`BrowserSettings`:** every system's settings, one group each (`commands`, `window`, `appearance`); `walkOf` is the tree `settings.cfg`, `--set` and the commands walk. A test checks its defaults with `findLimitProblems` and its keys stay as they are.
 - **Launch options** (`parseLaunchOptions`): `--pipe <name>`, `--set <key=value>` (any number), `--fake-clock` (`docs/architecture/clock.md`), `--hidden` (`docs/architecture/window.md`), `--send <command...>` (every later word is the command), in any order before `--send`; a bad one is `std::invalid_argument` listing them. `launchSettings` gives `--set`'s, then `--pipe` as `commands.pipe`, so `--pipe` wins.
 - **Saving leaves the launch out:** `SavedSettings` remembers what the launch options changed and saves the file's value for it, unless changed again since, as Chromium keeps its command line layer apart: `--pipe claude` never ends up in `settings.cfg`.
 - **`--send`:** loads the settings for the pipe's name, sends `joinCommandWords(words)`, prints the reply (an error to standard error) and exits 0 or 1.

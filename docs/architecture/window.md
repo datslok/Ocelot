@@ -1,6 +1,6 @@
 # Window
 
-Covers: `src/platform/window`, `src/platform/input`, `src/app/picture`
+Covers: `src/platform/window`, `src/platform/input`, `src/app/picture`, `src/app/appearance`
 
 The browser's window, through SDL3 (`platform/window.h`). Why each choice: `docs/research/WINDOW.md`. The rest of the engine never sees SDL: it gets `WindowEvent`s, and the header names SDL's window type only as a forward declaration.
 
@@ -55,17 +55,19 @@ SDL's input becomes our own events, one `InputEvent` (a `std::variant`) each; `d
 
 ## The picture (`app/picture`)
 
-What the window shows: the background alone until pages paint (phase 3). `Picture` owns the pixel buffer.
+What the window shows: the colour scheme's canvas alone until pages paint (phase 3). `Picture` owns the pixel buffer.
 
-- **`showWhole()`** sizes the buffer to the window, paints the background and presents it all: at start, on `repaintNeeded`, and during a drag.
-- **`showChanges()`** paints what changed and presents only its damage; so far that is the background, the live settings `window.background.red`, `.green` and `.blue` (0 to 255, white by default, the canvas colour CSS gives a page without one).
+- **`showWhole()`** sizes the buffer to the window, paints the canvas colour and presents it all: at start, on `repaintNeeded`, and during a drag.
+- **`showChanges()`** paints what changed and presents only its damage; so far that is the colour scheme.
+
+**The colour scheme** (`app/appearance.h`, until the `browser/` layer exists): the live setting `appearance.colorScheme`, `dark` (the default) or `light`, the CSS keywords. `canvasColor` gives the `Canvas` system colour, Chromium's: `#121212` dark, `#FFFFFF` light. Pages will see the scheme in `prefers-color-scheme`, and one declaring no scheme renders light, the spec's way (`docs/research/COLOR_SCHEME.md`).
 
 ## The main loop (`app/main.cpp`)
 
-The window is made first, then the picture (shown whole once), then the command pipe, which wakes the window; the pipe is closed first. Each turn: wait; quit on `closeRequested`, show whole on `repaintNeeded`, print input on `input` if asked; run every command line the pipe took; show what the commands changed. With `commands.enabled` off there is just the window.
+The window is made first, then the picture (shown whole once), then the command pipe, which wakes the window; the pipe is closed first. Each turn: wait; quit on `closeRequested`, show whole on `repaintNeeded`, print input on `input` if asked; run every command line the pipe took; show what the commands changed (a new colour scheme). With `commands.enabled` off there is just the window.
 
 **Cost:** asleep while nothing happens. A hidden copy at 1024 by 768, measured idle (release): 0.03 s of CPU in all after start-up, 9.3 MB private memory, of which the buffer and the window's bitmap are 3.1 MB each. Showing a change copies its rects once into the bitmap and once to the screen. Wakes per second come with substep 7.
 
 ## Tests
 
-`tests/window_test.cpp`, on hidden windows: the size and not being shown, a new window asking to be painted, a wait timing out, a wake from another thread ending a wait, wakes before a wait being one, `requestClose`, the display scale, `present` copying only its rects and clipping to both sides, a resize asking for a repaint. `tests/input_test.cpp`: each event's line, and each kind sent through SDL by `simulate` and read back, control keys without a character, input kept in order and taken once. `tests/picture_test.cpp`: the background shown whole, the buffer following the window's size, a background change repainted once. The live repaint during a drag is checked by eye.
+`tests/window_test.cpp`, on hidden windows: the size and not being shown, a new window asking to be painted, a wait timing out, a wake from another thread ending a wait, wakes before a wait being one, `requestClose`, the display scale, `present` copying only its rects and clipping to both sides, a resize asking for a repaint. `tests/input_test.cpp`: each event's line, and each kind sent through SDL by `simulate` and read back, control keys without a character, input kept in order and taken once. `tests/picture_test.cpp`: the scheme's canvas shown whole, the buffer following the window's size, a scheme change repainted once. `tests/appearance_test.cpp`: each scheme's canvas colour, dark by default. The live repaint during a drag is checked by eye.

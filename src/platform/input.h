@@ -29,7 +29,7 @@ struct KeyEvent {
     std::uint16_t physicalKey = 0;
     // The character the layout puts on the key, unshifted; 0 for keys without one (arrows, F1).
     char32_t character = 0;
-    Modifiers modifiers;
+    Modifiers modifiers{};
     // Held down long enough to repeat.
     bool repeat = false;
 

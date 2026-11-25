@@ -64,7 +64,7 @@ Milestone: a window, driven from the command line.
   - [x] 4. `--hidden`, a window never shown, so the `drive-browser` skill's copies stay out of sight
   - [x] 5. Damaged rects copied to the window surface; resize and live drag repaint; the display scale kept
   - [x] 6. Input as our own events: keys (HID usages), text, mouse, wheel; a setting printing them
-  - [ ] 7. `appearance.colorScheme` (dark by default, the spec's way) replaces `window.background`
+  - [x] 7. `appearance.colorScheme` (dark by default, the spec's way) replaces `window.background`
   - [ ] 8. Idle measured: RAM and wakes per second of an open window, in the build log
 - [ ] `screenshot` from the pixel buffer, never the OS window
 - [ ] The docs check names launch options missing from `README.md` and setting keys it names that do not exist

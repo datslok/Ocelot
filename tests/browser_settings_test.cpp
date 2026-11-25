@@ -23,6 +23,6 @@ TEST(theBrowserSettingsKeysAreKept) {
     }
     const std::string expected = std::string("commands.enabled=true commands.pipe=\"main\" ") +
                                  "window.width=1024 window.height=768 window.printInput=false " +
-                                 "window.background.red=255 window.background.green=255 window.background.blue=255 ";
+                                 "appearance.colorScheme=dark ";
     CHECK_EQUAL(keys, expected);
 }

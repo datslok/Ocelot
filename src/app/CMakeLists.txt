@@ -2,6 +2,7 @@ add_library(app STATIC
     launch_options.cpp
     browser_settings.cpp
     picture.cpp
+    appearance.cpp
 )
 target_link_libraries(app PUBLIC
     core

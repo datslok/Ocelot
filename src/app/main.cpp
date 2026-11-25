@@ -44,8 +44,8 @@ int sendAndPrint(const std::string& pipe, const std::vector<std::string>& words)
     return reply.ok ? 0 : 1;
 }
 
-// A running browser: a window showing its background, and the command pipe, until the window closes or quit.
-// The clock is the real one, or with --fake-clock one standing still until advanced (docs/architecture/clock.md).
+// A running browser: a window showing its colour scheme's canvas, and the command pipe, until the window closes or
+// quit. The clock is the real one, or with --fake-clock one standing still until advanced (docs/architecture/clock.md).
 int runBrowser(const app::BrowserSettings& settings, core::SavedSettings& saved, const app::LaunchOptions& options) {
     core::RealClock realClock;
     core::FakeClock fake;
@@ -67,7 +67,7 @@ int runBrowser(const app::BrowserSettings& settings, core::SavedSettings& saved,
                              .width = settings.window.width,
                              .height = settings.window.height,
                              .hidden = options.hidden});
-    app::Picture picture(window, settings.window.background);
+    app::Picture picture(window, settings.appearance);
     window.setLiveRepaint([&picture] { picture.showWhole(); });
     picture.showWhole();
     std::optional<platform::CommandPipeServer> server;
@@ -91,7 +91,7 @@ int runBrowser(const app::BrowserSettings& settings, core::SavedSettings& saved,
                 server->reply(request.id, core::encodeReply(registry.execute(request.line)));
             }
         }
-        // A command may have changed what is shown (window.background).
+        // A command may have changed what is shown (appearance.colorScheme).
         picture.showChanges();
     }
     return 0;

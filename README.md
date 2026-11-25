@@ -6,7 +6,7 @@ Ocelot is a web browser written from scratch in C++23: its own HTML, CSS, layout
 - [docs/research/BROWSER_PLAN.md](docs/research/BROWSER_PLAN.md): how it is designed and why
 - [docs/INDEX.md](docs/INDEX.md): every doc
 
-Status: phase 0, foundations. `ocelot.exe` opens a window showing its background colour and takes commands until it is closed or told to quit.
+Status: phase 0, foundations. `ocelot.exe` opens a dark window and takes commands until it is closed or told to quit.
 
 ## Requirements
 
@@ -26,7 +26,7 @@ Words of your own to refuse too, such as your username, go one per line in `~/.o
 
 `--send set window.printInput true` prints every key, text, pointer and wheel event the window gets.
 
-The window's background is the settings `window.background.red`, `.green` and `.blue` (0 to 255); `--send set window.background.red 0` repaints it at once.
+Ocelot is dark by default: `appearance.colorScheme` is `dark` or `light`, and `--send set appearance.colorScheme light` switches it at once. Pages will be told the scheme you prefer; one made only for light stays light, as in Chrome and Firefox.
 
 Settings live in `settings.cfg` in the folder Ocelot starts in: one `key = value` line for each setting changed from its default. Delete a line to bring that default back.
 

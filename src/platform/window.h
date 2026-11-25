@@ -33,18 +33,10 @@ namespace platform {
  *   present() is told something changed.
  */
 
-// The colour behind everything, 0 to 255 each: white, the canvas colour CSS gives a page without one.
-struct BackgroundSettings {
-    int red = 255;
-    int green = 255;
-    int blue = 255;
-};
-
-// The window's size when it opens, in pixels, its background, and whether its input is printed.
+// The window's size when it opens, in pixels, and whether its input is printed.
 struct WindowSettings {
     int width = 1024;
     int height = 768;
-    BackgroundSettings background;
     // Each key, text, pointer and wheel event printed as it arrives, to see what input the browser gets.
     bool printInput = false;
 };
