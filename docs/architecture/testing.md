@@ -1,0 +1,56 @@
+# Testing
+
+Covers: `tests/`, `tools/visible_tests.ps1`
+
+Our own small test framework, one program (`tests.exe`) holding every unit test, and a script that runs it in a window the user can watch. Why our own and not plain `assert`: `docs/BUILDLOG.md`, phase 0.
+
+## Writing a test
+
+A test is a function in a `tests/<topic>_test.cpp` file, listed in `tests/CMakeLists.txt`:
+
+```cpp
+TEST(eachLengthDecodesAtItsEdges) {
+    CHECK_EQUAL(decode("\xC2\x80"), std::u32string(U"\u0080"));
+}
+```
+
+- **`TEST(name)`** registers the test before `main` runs; there is no list to keep in step.
+- **`CHECK(condition)`, `CHECK_EQUAL(actual, expected)`** record a failure and let the test go on, so one run shows every broken check.
+- **`REQUIRE`, `REQUIRE_EQUAL`** stop the test on failure, for checks later lines depend on (a size before indexing).
+- **Failure messages** give the file, line, the check as written and both values. Integers of mixed signs compare by value, C strings as text, characters as `U+00E9`, code-point strings as `[U+0061 U+FFFD]` so a run of U+FFFD can be counted.
+- **An exception** thrown out of a test is a failure, not a crash.
+
+Each test is written first and seen to fail, then a planted bug in the code it guards must be caught (CLAUDE.md rule 3).
+
+## Running
+
+| Command | Does |
+|---|---|
+| `build/debug/tests.exe` | Every test; exit code 1 on any failure |
+| `tests.exe utf8 progress` | Only tests whose names contain one of the words; no match is a failure (a typo, not a pass) |
+| `tests.exe --times` | Afterwards, the 30 slowest tests with their share of the run |
+| `powershell -File tools/visible_tests.ps1` | Builds release and runs every test in a window titled "Ocelot tests" (`-Build debug`, `-Arguments "--times utf8"`) |
+
+Tests run sorted by file and line, the same order every run.
+
+## The progress bar
+
+`tests.exe` writes a line per test as it starts, so the window scrolls, the last line being the test running:
+
+```
+[########----------------------]  27%  10/36  ~1 s left  everyCodePointRoundTrips
+```
+
+- **Weighted by time, not count:** each test is expected to take as long as it did last run, from `test_times.txt` beside `tests.exe` (`0.152 everyCodePointRoundTrips`, a line per test). A test not in the file is expected to take the mean of the known ones, or 1 s with none known.
+- **Time left** scales the expected rest by this run's pace so far, so a busy machine shows a later finish.
+- **Saved after each run:** this run's times replace last run's; tests not run this time keep theirs, so a filtered run loses nothing. Bad lines in the file are skipped.
+- **Drawn on the window itself** (`CONOUT$`), not on standard output, so the results can go to a log while the bar shows. With no window (CI) it is not drawn.
+- **Logic and drawing apart:** `tests/progress.cpp` builds the lines as strings (unit tested); `ConsoleProgress` only writes them (checked by eye).
+
+## The visible runner
+
+`tools/visible_tests.ps1` builds `tests.exe`, then starts itself in a new window (`-InWindow`), where `tests.exe` runs with its output going to `%TEMP%\ocelot_tests.log`.
+
+- **On success** the window closes as soon as the run ends.
+- **On failure** the window shows the log and stays open until its close button is clicked or 60 s pass (`$failureSeconds`). No key closes it: the window takes the keyboard when it opens, and typing meant elsewhere closed it at once. Never open forever, as a run an AI started would hang.
+- **The result** is written to `ocelot_tests.log.code` before the wait, since a window closed with its button reports its own exit code. The script prints the log and exits with that code; with no code file, the window was closed mid-run, and the script fails.
