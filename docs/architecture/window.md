@@ -70,7 +70,7 @@ What the window shows: the colour scheme's canvas alone until pages paint (phase
 
 The window is made first, then the picture (shown whole once), then the command pipe, which wakes the window; the pipe is closed first. Each turn: wait; quit on `closeRequested`, show whole on `repaintNeeded`, print input on `input` if asked; run every command line the pipe took; show what the commands changed (a new colour scheme). With `commands.enabled` off there is just the window.
 
-**Cost:** asleep while nothing happens. A hidden copy at 1024 by 768 (release), left alone 30 s after 5 s to settle: 0 ms of CPU, 1 context switch across all its threads (about 0.03 a second; summed per thread from Windows' raw `ContextSwitchesPersec` counters, the count Chromium's `IdleWakeups` reads), 9.1 MB private memory and a 23.9 MB working set; the buffer and the window's bitmap are 3.1 MB each. Showing a change copies its rects once into the bitmap and once to the screen.
+**Cost:** asleep while nothing happens: no CPU and no wakes (measured: `docs/BUILDLOG.md`, `window`). RAM: two window-sized pictures, the buffer and the window's bitmap, 4 bytes a pixel each (3.1 MB each at 1024 by 768). Showing a change copies its rects once into the bitmap and once to the screen.
 
 ## Tests
 
