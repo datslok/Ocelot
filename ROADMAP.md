@@ -1,6 +1,6 @@
 # Roadmap
 
-A web browser written from scratch in C++23: its own HTML, CSS, layout, painting, networking and JavaScript engine. Fast and capable, with a built-in ad blocker and plugins written in JavaScript.
+Ocelot: a web browser written from scratch in C++23: its own HTML, CSS, layout, painting, networking and JavaScript engine. Fast and capable, with a built-in ad blocker and plugins written in JavaScript.
 
 Each phase ends with a **milestone**: something you can run and see. A phase is done when its milestone works and has tests.
 

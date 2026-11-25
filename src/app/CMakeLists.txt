@@ -1,3 +1,3 @@
-add_executable(browser
+add_executable(ocelot
     main.cpp
 )

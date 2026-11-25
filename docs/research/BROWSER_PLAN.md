@@ -113,7 +113,7 @@ They talk to the browser through one object, `browser.*`: `browser.tabs`, `brows
 - This is the shape of Chrome's and Firefox's WebExtensions [read], kept so that porting a real extension later is realistic. The API itself is ours and much smaller to start.
 - Content scripts run in an **isolated world** (Chrome's term): they see the same DOM as the page but their own JS globals, so pages cannot tamper with them, and they cannot be fooled by the page's variables [read].
 - **Permissions** are declared in `plugin.json`, shown on install, and checked by the browser on every API call.
-- Easy to build: `browser.exe --load-plugin <folder>` loads one unpacked, it **reloads on save**, its errors show in a console, and a `plugins/examples/` folder holds working examples to copy.
+- Easy to build: `ocelot.exe --load-plugin <folder>` loads one unpacked, it **reloads on save**, its errors show in a console, and a `plugins/examples/` folder holds working examples to copy.
 - **The browser's own UI is HTML and CSS drawn by our engine** (Firefox does this) once the engine can, so a plugin adds a button or a panel by writing HTML, and the engine is tested by its own UI every day [inf]. Until then the UI is drawn directly (see phase 3).
 - Plugins depend on the JS engine and DOM bindings, so they come after those. The ad blocker does not depend on plugins: it is built in for speed.
 
@@ -170,7 +170,7 @@ Built and used on Windows; nothing may close the door on Linux. macOS is not a t
 | Filter-list tests (URLs that must and must not be blocked) and a requests-per-second benchmark | The ad blocker | Phase 5 |
 | Speedometer 3, JetStream, MotionMark | Speed | Once they run |
 
-Commands to a running browser on a local socket (`browser.exe --send open https://...`, `screenshot`, `dump-layout`, `quit`), as in GameEngine, so tests and an agent can drive it.
+Commands to a running browser on a local socket (`ocelot.exe --send open https://...`, `screenshot`, `dump-layout`, `quit`), as in GameEngine, so tests and an agent can drive it.
 
 What the browser keeps from GameEngine's workflow, and how it changes: `docs/research/FROM_GAMEENGINE.md`.
 

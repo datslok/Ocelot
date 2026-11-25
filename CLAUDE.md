@@ -1,6 +1,6 @@
-# Browser
+# Ocelot
 
-A web browser written from scratch in C++23: its own HTML, CSS, layout, painting, networking and JavaScript engine. Fast and capable, with a built-in ad blocker and plugins written in JavaScript. Same workflow as `E:\Code\GameEngine`.
+Ocelot is a web browser written from scratch in C++23: its own HTML, CSS, layout, painting, networking and JavaScript engine. Fast and capable, with a built-in ad blocker and plugins written in JavaScript. Same workflow as `E:\Code\GameEngine`.
 
 Current phase and work order: `ROADMAP.md`. Research and the plan: `docs/research/BROWSER_PLAN.md`.
 
@@ -11,17 +11,17 @@ From PowerShell, prefix build commands with `$env:PATH = "C:\msys64\ucrt64\bin;C
 | Command | Does |
 |---|---|
 | `cmake --preset debug` / `cmake --preset release` | Once after cloning: configures `build/debug` / `build/release` (`CMakePresets.json`) |
-| `ninja -C build/debug` / `ninja -C build/release` | Debug build / `-O2` build of `browser.exe` |
+| `ninja -C build/debug` / `ninja -C build/release` | Debug build / `-O2` build of `ocelot.exe` |
 | `ninja -C build/debug run` | Build and run |
 | `powershell -File tools/visible_tests.ps1` | The routine suite, release, in a window the user sees |
-| `browser.exe --headless <file or url> --dump dom\|layout\|png <out>` | A page without a window: its DOM, layout tree or picture |
+| `ocelot.exe --headless <file or url> --dump dom\|layout\|png <out>` | A page without a window: its DOM, layout tree or picture |
 | `ninja -C build/release test262` (also `wpt`, `reftest-save`) | Slow suites and saving references: only when the user asks (the hook asks first) |
 
 (Planned: none of this exists until phase 0 is built.)
 
 ## Hard rules
 
-1. **IMPORTANT: close every browser copy you start, in the same step** (`--send quit`, then `Get-Process browser`). Never end a turn with one running; never touch the user's copy. How: `drive-browser` skill.
+1. **IMPORTANT: close every browser copy you start, in the same step** (`--send quit`, then `Get-Process ocelot`). Never end a turn with one running; never touch the user's copy. How: `drive-browser` skill.
 2. **IMPORTANT: research before building anything new:** how shipped browsers (Chromium, Firefox, WebKit, Ladybird, Servo) and the specs do it, with sources and numbers, saved in `docs/research/` when substantial; explain the plan; build after the user's go. New work goes on `ROADMAP.md` before any code.
 3. **Tests first, and each seen to fail:** plant a bug in the code it guards, watch the test catch it, undo the bug. Run the suite only before committing finished work. While iterating, build debug and release. Never `-DNDEBUG` or `-ffast-math`.
 4. **Follow the spec to the letter:** spec algorithms are written in its order, its step numbers and section links in comments. Where we differ from the spec, say why in a comment.
