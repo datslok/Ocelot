@@ -121,7 +121,9 @@ public:
     std::vector<std::string> load(const std::vector<SettingEntry>& setOptions);
 
     // Writes the changed values, and the unknown lines of the file as it is now, so nothing another copy saved
-    // meanwhile is lost. Throws std::runtime_error when it cannot.
+    // meanwhile is lost. What the launch options gave belongs to that launch, as Chromium's command line layer: the
+    // file's value is written for it, unless the setting was changed again since. Throws std::runtime_error when it
+    // cannot.
     void save() const;
 
     const std::vector<SettingEntry>& defaults() const {
@@ -137,9 +139,17 @@ public:
     }
 
 private:
+    // A setting the launch options changed: its value after the file, and after the launch options.
+    struct LaunchChange {
+        std::string key;
+        std::string fileValue;
+        std::string launchValue;
+    };
+
     std::filesystem::path path;
     SettingsWalk walk;
     std::vector<SettingEntry> defaultValues;
+    std::vector<LaunchChange> launchChanges;
 };
 
 // The whole file, or nothing when it does not exist. Throws std::runtime_error when it exists but cannot be read.

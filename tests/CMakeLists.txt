@@ -8,8 +8,13 @@ add_executable(tests
     settings_file_test.cpp
     command_registry_test.cpp
     settings_commands_test.cpp
+    command_pipe_test.cpp
+    launch_options_test.cpp
+    browser_settings_test.cpp
 )
 target_link_libraries(tests PRIVATE
     base
     core
+    platform
+    app
 )

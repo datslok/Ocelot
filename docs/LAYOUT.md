@@ -22,7 +22,7 @@ Folders under `src/`, lowest layer first. A folder includes only from folders in
 | 8 | `bindings/` | Generated WebIDL bindings |
 | 8 | `page/` | A page: loading, the event loop, navigation |
 | 9 | `plugins/` | Plugin loading, isolated worlds, `browser.*` |
-| 9 | `platform/` | Window, SDL input, command socket, processes |
+| 9 | `platform/` | Window, SDL input, the command pipe, processes |
 | 10 | `browser/` | Tabs, UI, history, settings |
 | 11 | `app/` | `main`, launch options |
 

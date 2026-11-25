@@ -1,6 +1,6 @@
 # Build
 
-Covers: `CMakeLists.txt`, `CMakePresets.json`, `.clang-format`, `src/app/`
+Covers: `CMakeLists.txt`, `CMakePresets.json`, `.clang-format`
 
 How the code becomes `ocelot.exe` and `tests.exe`. Commands: CLAUDE.md, "Build and test". Why CMake and Ninja over a makefile or Meson: `docs/BUILDLOG.md`, Planning.
 
@@ -29,11 +29,11 @@ GCC from MSYS2's UCRT64 environment (`C:\msys64\ucrt64\bin`), CMake and Ninja. C
 - **Includes from `src/`:** `#include "base/utf8.h"` from any folder (rule 6).
 - **Programs at the top of the build folder:** `build/release/ocelot.exe`, `build/release/tests.exe`.
 
-Each folder has its own `CMakeLists.txt` that only lists its target, its files one per line and its dependencies (rule 5): `src/base/` and `src/core/` are the static libraries `base` and `core`, `src/app/` the program `ocelot`, `tests/` the program `tests`, which links both.
+Each folder has its own `CMakeLists.txt` that only lists its target, its files one per line and its dependencies (rule 5): `src/base/`, `src/core/`, `src/platform/` and `src/app/` are the static libraries `base`, `core`, `platform` (which links Windows' `advapi32` for the pipe's security) and `app`; `src/app/` also makes the program `ocelot`, and `tests/` the program `tests`, which links all four.
 
 ## `src/app/`
 
-The top layer (`docs/LAYOUT.md`): `main`. For now it prints "Ocelot", proving the build works end to end; the window and launch options arrive with phase 0's last branches.
+The top layer (`docs/LAYOUT.md`): `main`, the launch options and the browser's settings tree, described with the commands they drive (`docs/architecture/settings-and-commands.md`). It is a library, `app`, which `tests` links too, and the program `ocelot` around `main.cpp`.
 
 ## Code style
 

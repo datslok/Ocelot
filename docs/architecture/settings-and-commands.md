@@ -1,6 +1,6 @@
 # Settings and commands
 
-Covers: `src/core/`
+Covers: `src/core/`, `src/platform/command_pipe`, `src/app/`
 
 Every tunable value described once (CLAUDE.md rule 11). Why it is shaped this way, and what shipped browsers do: `docs/research/SETTINGS_COMMANDS.md`.
 
@@ -84,9 +84,34 @@ The browser's text interface (rule 11): scripts, tests and an agent drive a runn
 
 A key or group: a group's name must end at a dot (`window` names `window.zoom`, `win` names nothing); `all` or nothing means every field. Each command walks the settings once or twice: its cost grows with the number of settings, never with pages.
 
+### The pipe
+
+`platform/command_pipe` (the only file with `<windows.h>` so far), behind an interface with no OS types. A named pipe, not GameEngine's TCP port, as any web page can reach a port on 127.0.0.1 and none can open a pipe (research: `docs/research/SETTINGS_COMMANDS.md`).
+
+- **Its name:** `\\.\pipe\ocelot-<name>`; `isPipeName` allows 1 to 64 ASCII letters, digits and dashes, so a name never reaches outside `\\.\pipe\`. The start-up settings `commands.enabled` (on) and `commands.pipe` (`main`), in `CommandPipeSettings`.
+- **Who can open it:** a DACL of the current user alone (`D:P(A;;GA;;;<user's SID>)`; by default a pipe lets Everyone read), `PIPE_REJECT_REMOTE_CLIENTS`, and one instance made with `FILE_FLAG_FIRST_PIPE_INSTANCE`, so a name in use (another Ocelot, or a program squatting it) is a `std::runtime_error`. The client opens it with `SECURITY_IDENTIFICATION`, so a squatter could learn who connected but never act as them.
+- **One command per connection, as messages** (`PIPE_TYPE_MESSAGE`): the client sends the line, the browser one reply, the client closes. A line past `maxCommandLineBytes` (64 KB) is answered with an error by the pipe itself and never handed over. The reply's end is the message's end, so replies have no length limit (a 1 MB one is tested).
+- **`CommandPipeServer(name, wake)`:** a thread waits on the pipe asleep (overlapped I/O and a stop event: no CPU while idle), reads a line, hands it over and calls `wake`; the main loop calls `take()`, runs the lines and calls `reply(id, bytes)`; the thread sends the reply, waits for the client to close (so disconnecting does not drop the reply) and serves the next client. A client that connects and sends nothing, or does not close, is let go after 10 s.
+- **Stopping** (the destructor): a reply already given is still sent, so `quit`'s arrives; a line with no reply yet fails its client, which sees the pipe close instead of hanging.
+- **`sendCommand(name, line)`:** the client; waits for a busy pipe (another client being served), then up to `commandReplySeconds` (300) for the reply. No browser on the name is a `std::runtime_error` naming it.
+
+### The running browser
+
+`app/` for now (`main.cpp`, `launch_options`, `browser_settings`), until the window and `browser/` exist.
+
+- **`BrowserSettings`:** every system's settings, one group each (`commands` so far); `walkOf` is the tree `settings.cfg`, `--set` and the commands walk. A test checks its defaults with `findLimitProblems` and its keys stay as they are.
+- **Launch options** (`parseLaunchOptions`): `--pipe <name>`, `--set <key=value>` (any number), `--send <command...>` (every later word is the command), in any order before `--send`; a bad one is `std::invalid_argument` listing them. `launchSettings` gives `--set`'s, then `--pipe` as `commands.pipe`, so `--pipe` wins.
+- **Saving leaves the launch out:** `SavedSettings` remembers what the launch options changed and saves the file's value for it, unless changed again since, as Chromium keeps its command line layer apart: `--pipe claude` never ends up in `settings.cfg`.
+- **`--send`:** loads the settings for the pipe's name, sends `joinCommandWords(words)`, prints the reply (an error to standard error) and exits 0 or 1.
+- **Otherwise** it runs: the settings commands and `quit`, then the pipe; the main loop sleeps on a condition variable until `wake`, runs each line on the main thread and replies. Measured: no CPU while waiting, about 12 MB of RAM (release). With `commands.enabled` off there is nothing to do yet, so it exits.
+- **Exit codes:** 0 done, 1 a command or the pipe failed, 2 bad options or settings.
+
 ## Tests
 
 - `tests/settings_visitor_test.cpp`: keys, every kind seen and changed in order, groups around their contents, the conversions at their edges (a `uint64_t` past int64 kept, clamps both ways, negatives to 0), slider ranges.
 - `tests/settings_file_test.cpp`: each kind captured and applied, shortest numbers, quoting, clamps and skips with their warnings, unknown keys warned of and kept, start-up fields kept, the file's text, parsing and its warnings, a round trip of every kind, `--set` parsing and refusals, the atomic write, loading's layers and saving's kept lines, `--set` text as typed, `describeSettings`' kinds, `setSetting`'s outcomes, `findLimitProblems`, in temp folders of their own.
 - `tests/command_registry_test.cpp`: splitting and joining, `closestNames`, the wire form, name rules, errors as replies, `help`.
 - `tests/settings_commands_test.cpp`: each command's replies (set, clamped, refused, start-up, unknown), text as typed, groups ending at a dot, `list`'s kinds, `reset` leaving start-up fields, `save-settings`.
+- `tests/command_pipe_test.cpp`: real pipes under `test-` names: a round trip, a 1 MB reply, two clients in turn, a line past the limit and one at it, a name in use, nobody listening, bad names, stopping idle, stopping with a line unanswered, a reply given just before stopping (a race: it failed 10 runs in 30 before its fix). Each test declares its replies before its server and waits 10 s at most, so a broken pipe fails a test rather than hanging the suite.
+- `tests/launch_options_test.cpp`, `tests/browser_settings_test.cpp`: the options and their refusals, `--pipe` winning; the browser's defaults and keys.
+- Not tested by a test: the DACL itself (checked by reading the code), and `FILE_FLAG_FIRST_PIPE_INSTANCE` apart from the one-instance limit, which refuses a second server alone.

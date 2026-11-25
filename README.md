@@ -6,7 +6,7 @@ Ocelot is a web browser written from scratch in C++23: its own HTML, CSS, layout
 - [docs/research/BROWSER_PLAN.md](docs/research/BROWSER_PLAN.md): how it is designed and why
 - [docs/INDEX.md](docs/INDEX.md): every doc
 
-Status: planned; no code yet.
+Status: phase 0, foundations. No window yet: `ocelot.exe` loads its settings and takes commands until told to quit.
 
 ## Requirements
 
@@ -21,3 +21,19 @@ git config core.hooksPath tools/githooks
 ```
 
 Words of your own to refuse too, such as your username, go one per line in `~/.ocelot-private.txt`, outside the repo ([docs/architecture/personal-check.md](docs/architecture/personal-check.md)).
+
+## Settings and commands
+
+Settings live in `settings.cfg` in the folder Ocelot starts in: one `key = value` line for each setting changed from its default. Delete a line to bring that default back.
+
+A running Ocelot takes commands from the command line, over a pipe only your Windows user can open (no web page can reach it):
+
+| Command | Does |
+|---|---|
+| `ocelot.exe` | Starts Ocelot, listening on the pipe `main` |
+| `ocelot.exe --pipe <name>` | Starts it on another pipe, so several can run side by side |
+| `ocelot.exe --set <key=value>` | Starts it with a setting changed for this run only (any number of times) |
+| `ocelot.exe --send help` | Lists the commands of the running Ocelot; add `--pipe <name>` before `--send` for another one |
+| `ocelot.exe --send list` | Every setting, its value and what it takes |
+| `ocelot.exe --send set <key> <value>` | Changes a setting now; `save-settings` keeps it |
+| `ocelot.exe --send quit` | Closes it |

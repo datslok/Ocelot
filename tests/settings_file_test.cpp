@@ -340,6 +340,25 @@ TEST(savingWritesTheChangesAndKeepsTheFilesUnknownLines) {
     CHECK_EQUAL(core::readTextFile(path).value_or(""), expected);
 }
 
+// --set belongs to its launch, as Chromium's command line layer: saving keeps the file's value for it, unless the
+// setting was changed again since.
+TEST(savingLeavesOutWhatTheLaunchOptionsGave) {
+    const TempFolder folder("ocelot_settings_launch_not_saved");
+    const std::filesystem::path path = folder.path / "settings.cfg";
+    writeFile(path, "window.tabs = 7\n");
+    Example example;
+    core::SavedSettings saved(path, walkOf(example));
+    saved.load({{"pipe", "claude"}, {"window.tabs", "9"}, {"sound", "false"}});
+    example.sound = true;
+    saved.save();
+    const std::string expected = std::string(fileHeader) + "window.tabs = 7\n";
+    CHECK_EQUAL(core::readTextFile(path).value_or(""), expected);
+    example.tabs = 12;
+    saved.save();
+    const std::string changed = std::string(fileHeader) + "window.tabs = 12\n";
+    CHECK_EQUAL(core::readTextFile(path).value_or(""), changed);
+}
+
 // --set takes text as typed: --set pipe=claude, no quotes.
 TEST(setOptionsTakeTextAsTyped) {
     const TempFolder folder("ocelot_settings_plain_set");

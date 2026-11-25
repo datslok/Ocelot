@@ -56,7 +56,7 @@ Chromium names each command by an integer (`IDC_NEW_TAB`), keeps whether it is e
 ### What Ocelot takes
 
 - **A named pipe, not a port:** `\\.\pipe\ocelot-<name>`, current user only, remote clients refused, first instance only. On Linux (phase 15), a Unix socket in the user's runtime folder, mode 0700, as Ladybird's WebDriver and Chromium's second launch do.
-- **The pipe's name replaces the port:** `--pipe <name>` (default `ocelot`); Claude's copies use `--pipe claude`, which the Stop hook and the `drive-browser` skill look for instead of `--port 47620`.
+- **The pipe's name replaces the port:** `--pipe <name>` (default `main`, as `ocelot-ocelot` reads badly); Claude's copies use `--pipe claude`, which the Stop hook and the `drive-browser` skill look for instead of `--port 47620`.
 - **GameEngine's protocol kept:** one command per connection, a line in (64 KB at most), the reply until the pipe closes, `OK` or `ERROR` then text.
 - **Waiting costs nothing:** GameEngine polls its socket each frame, but Ocelot sleeps when idle. A thread blocks on the pipe (no CPU while waiting, one small stack), queues each line and wakes the main loop; commands run on the main thread between events, so they stay deterministic.
 - **Later, a second launch** (`ocelot.exe https://...` while one runs) sends `open <url>` over the same pipe, as Chrome's second launch does; it needs tabs (phase 4).

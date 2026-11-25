@@ -111,7 +111,7 @@ CommandReply resetCommand(const SavedSettings& saved, const CommandArguments& ar
 
 void addSettingsCommands(CommandRegistry& registry, SavedSettings& saved) {
     registry.add("set", "set <key> <value>",
-                 "Changes a setting live, by its key in settings.cfg (\"list\" shows them), e.g. set window.zoom 1.5.",
+                 "Changes a setting live, by its key in settings.cfg (\"list\" shows them).",
                  [&saved](const CommandArguments& arguments) { return setCommand(saved, arguments); });
 
     registry.add("get", "get [key or group]", "Shows a setting's value, every value in a group, or all of them.",

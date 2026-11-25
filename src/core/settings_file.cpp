@@ -652,10 +652,21 @@ std::vector<std::string> SavedSettings::load(const std::vector<SettingEntry>& se
         const std::vector<std::string> prefixed = joinedWarnings(name + ": ", applied);
         warnings.insert(warnings.end(), prefixed.begin(), prefixed.end());
     }
+    const std::vector<SettingEntry> afterFile = captureSettings(walk);
     const std::vector<std::string> setWarnings =
         applySettings(quoteTextValues(setOptions, walk), walk, StartupFields::Apply);
     if (!setWarnings.empty()) {
         throw std::invalid_argument("--set " + setWarnings.front());
+    }
+    // Both captures walk the same fields in the same order, so entries pair by index.
+    const std::vector<SettingEntry> afterLaunch = captureSettings(walk);
+    launchChanges.clear();
+    for (std::size_t index = 0; index < afterFile.size() && index < afterLaunch.size(); ++index) {
+        if (afterFile[index].value != afterLaunch[index].value) {
+            launchChanges.push_back({.key = afterFile[index].key,
+                                     .fileValue = afterFile[index].value,
+                                     .launchValue = afterLaunch[index].value});
+        }
     }
     return warnings;
 }
@@ -665,7 +676,15 @@ void SavedSettings::save() const {
     if (const std::optional<std::string> text = readTextFile(path)) {
         kept = unknownEntries(parseSettingsText(*text).entries, walk);
     }
-    writeTextFileAtomically(path, formatSettingsText(captureSettings(walk), defaultValues, kept));
+    std::vector<SettingEntry> current = captureSettings(walk);
+    for (SettingEntry& entry : current) {
+        for (const LaunchChange& change : launchChanges) {
+            if (entry.key == change.key && entry.value == change.launchValue) {
+                entry.value = change.fileValue;
+            }
+        }
+    }
+    writeTextFileAtomically(path, formatSettingsText(current, defaultValues, kept));
 }
 
 std::optional<std::string> readTextFile(const std::filesystem::path& path) {
