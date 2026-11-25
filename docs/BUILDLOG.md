@@ -105,3 +105,9 @@ When a roadmap item is ticked off, add its story here in the same branch (at mos
 - The user asked whether anything keeps the README true; nothing checked its content against the program. The user picked the docs check reading the program's own lists (option A) over a C++ test reading the README: options from `launch_options.cpp`'s printed list, keys from the settings-keys test.
 - 6 tests (62 for the docs check now), 4 of 5 plants caught; a guard skipping the check without the program's files was dead code (nothing to compare reports nothing anyway) and was removed. Planted in the real README, a missing `--hidden` row and a misspelt key were both named with their line.
 
+### `unicode-data` (Nov 25, 2026)
+
+- Researched first (`docs/research/UNICODE.md`): Unicode 18.0 is out while Chromium and SpiderMonkey sit on 17 through ICU; phase 1's line breaking needs four properties; ICU's two-stage trie holds one in 5 to 20 KB. The user's picks: Unicode 18.0, its files downloaded by pinned checksum at configure time (not committed).
+- `tools/fetch.py` now holds what SDL's script had (download, checksum, stamp, `.tar.gz`) and unpacks `.zip`; `fetch_sdl.py` and `fetch_ucd.py` keep only their version, checksum and URL. Unicode publishes no checksum: the pinned one is the first download's, its 5657953 bytes matching the research agent's separate download.
+- 7 tests, 5 of 6 plants caught. A zip name with a backslash looked untested: Python's `ZipInfo` turns `\` into `/` on Windows, both when a test writes a name and when a zip is read, so the code's own backslash handling guarded nothing and was removed. The escape tests now keep stray files in their own temporary folder (one had left `escaped.txt` in the user's Temp).
+

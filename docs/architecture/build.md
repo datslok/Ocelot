@@ -1,6 +1,6 @@
 # Build
 
-Covers: `CMakeLists.txt`, `CMakePresets.json`, `.clang-format`, `third_party/`, `tools/fetch_sdl.py`, `tools/test_fetch_sdl.py`
+Covers: `CMakeLists.txt`, `CMakePresets.json`, `.clang-format`, `third_party/`, `tools/fetch.py`, `tools/fetch_sdl.py`, `tools/fetch_ucd.py`, `tools/test_fetch.py`
 
 How the code becomes `ocelot.exe` and `tests.exe`. Commands: CLAUDE.md, "Build and test". Why CMake and Ninja over a makefile or Meson: `docs/BUILDLOG.md`, Planning.
 
@@ -35,13 +35,18 @@ Each folder has its own `CMakeLists.txt` that only lists its target, its files o
 
 ## `third_party/`: others' code
 
-Others' code is built from a pinned release, not taken from MSYS2, so every machine and Linux later build the same version (`docs/research/WINDOW.md`, "Getting SDL3").
+Others' code and data come from pinned releases, not from MSYS2, so every machine and Linux later build the same versions:
 
-- **Fetched at configure time:** `third_party/CMakeLists.txt` runs `tools/fetch_sdl.py`, which downloads SDL's release into `build/third_party/SDL`, shared by every build folder. The version and SHA-256 (GitHub's for the release asset) live in the script alone; a wrong checksum stops the configure.
-- **Untrusted until checked:** the archive is unpacked only after its checksum passes, with Python's `data` filter, which refuses names leaving the folder, links out of it and device files.
+| Release | Script | Lands in | Checksum from | Why |
+|---|---|---|---|---|
+| SDL 3.4.20 (`.tar.gz`) | `tools/fetch_sdl.py` | `build/third_party/SDL` | GitHub's, for the release asset | `docs/research/WINDOW.md`, "Getting SDL3" |
+| The Unicode Character Database 18.0.0 (`UCD.zip`, data only) | `tools/fetch_ucd.py` | `build/third_party/UCD` | Our first download: Unicode publishes none; its size matched a separate download and its ReadMe says "final data files" | `docs/research/UNICODE.md` |
+
+- **Fetched at configure time:** `third_party/CMakeLists.txt` runs each script, shared by every build folder. A script holds only its version, checksum and URL; `tools/fetch.py` does the rest. A wrong checksum stops the configure.
+- **Untrusted until checked:** an archive is unpacked only after its checksum passes. A `.tar.gz` through Python's `data` filter, which refuses names leaving the folder, links out of it and device files; a `.zip` only if no name is absolute, holds `..` or a drive (`is_safe_member`). Backslashes need no care: Python's `zipfile` turns them into slashes when it reads a zip on Windows.
 - **A stamp, written last** (`ocelot-version.txt`), says the unpacking finished: a later configure with the same version does nothing, and one that died half-way starts again. Unpacked straight into place, not renamed there: Windows refuses to rename a folder while its virus scanner reads the new files.
 - **Added before our flags:** the root file adds `third_party/` before `-Wall -Wextra` and the `src` include folder, and as `SYSTEM`, so neither our warnings nor its own reach our build. `EXCLUDE_FROM_ALL` builds only what we link: `platform` links `SDL3::SDL3-static`.
-- **Cost:** a fresh configure runs SDL's system checks and SDL builds once; nothing after (times: `docs/BUILDLOG.md`, `window`).
+- **Cost:** a fresh configure downloads 21 MB (SDL 15.7 MB, the UCD 5.4 MB), runs SDL's system checks and builds SDL once; nothing after (times: `docs/BUILDLOG.md`, `window`).
 
 ## `src/app/`
 

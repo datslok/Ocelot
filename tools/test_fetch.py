@@ -1,0 +1,119 @@
+"""Tests of tools/fetch.py, which checks and unpacks the pinned releases tools/fetch_sdl.py and fetch_ucd.py download.
+
+Run from the repo root: python -I tools/test_fetch.py (docs/architecture/build.md)
+"""
+
+import hashlib
+import io
+import sys
+import tarfile
+import tempfile
+import unittest
+import zipfile
+from pathlib import Path
+
+TOOLS_FOLDER = Path(__file__).resolve().parent
+sys.path.insert(0, str(TOOLS_FOLDER))
+
+import fetch  # noqa: E402
+import fetch_sdl  # noqa: E402
+import fetch_ucd  # noqa: E402
+
+
+def make_tar(path, members):
+    """A .tar.gz at path holding {name: bytes}."""
+    with tarfile.open(path, "w:gz") as archive:
+        for name, data in members.items():
+            info = tarfile.TarInfo(name)
+            info.size = len(data)
+            archive.addfile(info, io.BytesIO(data))
+
+
+def make_zip(path, members):
+    """A .zip at path holding {name: bytes}, names written as given, unsafe ones included. The name is set after the
+    ZipInfo is made: its constructor turns backslashes into slashes on Windows, which would hide a backslash name."""
+    with zipfile.ZipFile(path, "w") as archive:
+        for name, data in members.items():
+            info = zipfile.ZipInfo("placeholder")
+            info.filename = name
+            archive.writestr(info, data)
+
+
+# Each test works two folders deep in a temporary folder of its own, so a name escaping the target lands where the
+# test can see it, and is deleted with the rest.
+class FetchTest(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.folder = self.root / "build" / "third_party"
+        self.folder.mkdir(parents=True)
+
+
+class Checksum(FetchTest):
+    # The right SHA-256 passes; any other is refused before anything is unpacked.
+    def test_checksum(self):
+        archive = self.folder / "a.tar.gz"
+        archive.write_bytes(b"some bytes")
+        fetch.check_sha256(archive, hashlib.sha256(b"some bytes").hexdigest())
+        with self.assertRaises(fetch.FetchError):
+            fetch.check_sha256(archive, "0" * 64)
+
+    # Each script pins a version, a 64-digit checksum and the URL of that version.
+    def test_each_release_is_pinned(self):
+        for script in (fetch_sdl, fetch_ucd):
+            self.assertEqual(len(script.SHA256), 64, script.__name__)
+            self.assertIn(script.VERSION, script.URL, script.__name__)
+
+
+class UnpackTar(FetchTest):
+    def setUp(self):
+        super().setUp()
+        self.archive = self.folder / "a.tar.gz"
+        self.target = self.folder / "SDL"
+
+    # The archive's one top folder becomes the target, with a stamp naming the version.
+    def test_unpacks_into_target(self):
+        make_tar(self.archive, {"SDL3-9.9.9/CMakeLists.txt": b"x", "SDL3-9.9.9/src/a.c": b"y"})
+        fetch.unpack_tar(self.archive, self.target, "9.9.9")
+        self.assertEqual((self.target / "src/a.c").read_bytes(), b"y")
+        self.assertTrue(fetch.is_current(self.target, "9.9.9"))
+        self.assertFalse(fetch.is_current(self.target, "9.9.10"))
+
+    # A downloaded archive is untrusted: a name reaching outside the target is refused.
+    def test_refuses_escaping_names(self):
+        make_tar(self.archive, {"SDL3-9.9.9/../../escaped.txt": b"x"})
+        with self.assertRaises(fetch.FetchError):
+            fetch.unpack_tar(self.archive, self.target, "9.9.9")
+        self.assertEqual(list(self.root.rglob("escaped.txt")), [])
+
+    # More than one top folder is not an SDL release.
+    def test_refuses_two_top_folders(self):
+        make_tar(self.archive, {"SDL3-9.9.9/a.c": b"x", "other/b.c": b"y"})
+        with self.assertRaises(fetch.FetchError):
+            fetch.unpack_tar(self.archive, self.target, "9.9.9")
+
+
+class UnpackZip(FetchTest):
+    def setUp(self):
+        super().setUp()
+        self.archive = self.folder / "UCD.zip"
+        self.target = self.folder / "UCD"
+
+    # The UCD's zip has no top folder: its files land in the target as they are, with the stamp.
+    def test_unpacks_into_target(self):
+        make_zip(self.archive, {"LineBreak.txt": b"x", "auxiliary/LineBreakTest.txt": b"y"})
+        fetch.unpack_zip(self.archive, self.target, "18.0.0")
+        self.assertEqual((self.target / "auxiliary/LineBreakTest.txt").read_bytes(), b"y")
+        self.assertTrue(fetch.is_current(self.target, "18.0.0"))
+
+    # Up a folder, an absolute path, a drive: each refused before anything is written.
+    def test_refuses_escaping_names(self):
+        for name in ("../escaped.txt", "a/../../escaped.txt", "/escaped.txt", "C:/escaped.txt", "..\\escaped.txt"):
+            make_zip(self.archive, {"LineBreak.txt": b"x", name: b"y"})
+            with self.assertRaises(fetch.FetchError, msg=name):
+                fetch.unpack_zip(self.archive, self.target, "18.0.0")
+            self.assertFalse(self.target.exists(), name)
+        self.assertEqual(list(self.root.rglob("escaped.txt")), [])
+
+
+if __name__ == "__main__":
+    unittest.main()

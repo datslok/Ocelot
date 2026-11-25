@@ -25,11 +25,11 @@ if ($InWindow) {
     $testArguments = @($Arguments -split " " | Where-Object { $_ -ne "" })
     & (Join-Path $folder "tests.exe") @testArguments *> $Log
     $code = $LASTEXITCODE
-    # The docs check, the format check, their tests, the personal check's and SDL fetch's (docs/architecture/docs-check.md,
+    # The docs check, the format check, their tests, the personal check's and the fetch scripts' (docs/architecture/docs-check.md,
     # format-check.md, personal-check.md, build.md) and the hooks' tests (docs/architecture/hooks.md) run too, into the same log:
     # any of them failing fails the run.
     $scripts = @("tools/docs_check.py", "tools/test_docs_check.py", "tools/format_check.py", "tools/test_format_check.py",
-        "tools/test_personal_check.py", "tools/test_fetch_sdl.py", "tools/hooks/test_claude_hooks.py")
+        "tools/test_personal_check.py", "tools/test_fetch.py", "tools/hooks/test_claude_hooks.py")
     foreach ($script in $scripts) {
         & python -I $script *>> $Log
         if ($code -eq 0) {
