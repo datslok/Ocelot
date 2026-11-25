@@ -18,6 +18,15 @@ Budgets and homes: `.claude/rules/docs.md`. The goal is the same facts in fewer 
 5. **Then wording:** prose into bullets and tables, filler cut ("in order to" to "to"), one idea per bullet. Keep every name, number with its unit, link and reason.
 6. **Delete only** what is no longer true (check the code first) or a duplicate whose home is named.
 
+## Root CLAUDE.md: it cannot split
+
+It loads into every session in full, so each byte costs context on every task; narrower homes cost only when relevant.
+
+1. **Before adding, ask whether it belongs there at all:** only a rule for almost every task does. Anything narrower goes to its home from the start.
+2. **Merge rules:** a new rule replaces or merges with the one it overlaps, rather than sitting beside it.
+3. **Move detail out:** keep a one-line rule and a link in CLAUDE.md, the detail in a rule with `paths:` or a skill (as its "Docs" section points to `.claude/rules/docs.md`).
+4. Then the order of cuts above, steps 1, 2, 4, 5 and 6.
+
 ## Check and report
 
 - `python -I tools/docs_check.py` passes (budgets, paths, index, repeated text).
