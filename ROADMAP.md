@@ -49,7 +49,7 @@ Milestone: a window, driven from the command line.
   - [x] 3. Git hooks refuse personal details (home folders, emails, a private list outside the repo): `tools/githooks/`
 - [ ] Settings with `visit()`, `settings.cfg`, commands, `--send` over a named pipe: `settings-commands`, [plan](docs/research/SETTINGS_COMMANDS.md)
   - [x] 1. The settings visitor: each field named once, typed, with limits and start-up-only fields
-  - [ ] 2. `settings.cfg`: changed values only, unknown keys kept, saved atomically; `--set` on top
+  - [x] 2. `settings.cfg`: changed values only, unknown keys kept, saved atomically; `--set` on top
   - [ ] 3. The command registry and the settings commands (`help`, `set`, `get`, `list`, `reset`, `save-settings`)
   - [ ] 4. The pipe in `platform/`: current user only, a thread asleep until a line; `--send`, `--pipe`
   - [ ] 5. The Stop hook and docs look for `--pipe claude` instead of `--port 47620`

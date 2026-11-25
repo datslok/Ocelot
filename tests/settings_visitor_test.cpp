@@ -125,18 +125,6 @@ TEST(aVisitorChangesFieldsOfEveryKind) {
     CHECK_EQUAL(example.home, "https://example.com/");
 }
 
-// A float is seen as a double, which holds every float exactly, so it comes back unchanged.
-TEST(aFloatFieldIsSeenAsANumberAndKeepsItsExactValue) {
-    float value = 0.1F;
-    RecordingVisitor visitor;
-    visitor.field("Value", value, {});
-    CHECK_EQUAL(visitor.seen.size(), std::size_t{1});
-    CHECK(value == 0.1F);
-    visitor.numbersToSet["Value"] = 0.5;
-    visitor.field("Value", value, {});
-    CHECK(value == 0.5F);
-}
-
 // A byte count past the largest int64 is seen as that largest value, and kept as it was unless the visitor changes it.
 TEST(anUnsignedFieldPastTheIntegerRangeIsKeptUnlessChanged) {
     std::uint64_t huge = std::numeric_limits<std::uint64_t>::max() - 5;

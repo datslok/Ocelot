@@ -74,8 +74,9 @@ struct TextLimits {
 
 /*
  * A visitor sees each field in turn and may read or change it. The public functions are what visit() calls; the types
- * that are not double, int64, bool or text (float, int, unsigned counts, enums) are converted here, once, so each
- * visitor handles only the basic kinds.
+ * that are not double, int64, bool or text (int, unsigned counts, enums) are converted here, once, so each visitor
+ * handles only the basic kinds. Numbers are double only: a float would be saved as its double's long text
+ * (0.10000000149011612), so settings hold doubles.
  */
 class SettingsVisitor {
 public:
@@ -83,13 +84,6 @@ public:
 
     void field(const char* label, double& value, const NumberLimits& limits) {
         visitNumber(label, value, limits);
-    }
-
-    // Seen as a double, which holds every float exactly, so looking never changes it.
-    void field(const char* label, float& value, const NumberLimits& limits) {
-        double seen = value;
-        visitNumber(label, seen, limits);
-        value = static_cast<float>(seen);
     }
 
     // Every integer type is seen as an int64. Its value is written back only when the visitor changed it, clamped to
