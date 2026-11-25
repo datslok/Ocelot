@@ -35,7 +35,7 @@ From PowerShell, prefix build commands with `$env:PATH = "C:\msys64\ucrt64\bin;C
 12. **No duplication:** search before writing; merge near-copies into one function; each tuning value in one named place. Exception: speed (keep the fast form, say why in a comment).
 13. **Not by hand:** TLS and cryptography (a portable TLS library, certificates checked against the OS's store), complex-script shaping (HarfBuzz, after our Latin shaping), media codecs, WebP and AVIF. Anything else from a library needs the user's go.
 14. **Branches:** one per feature, descriptive commits. Merge into `main` with `--no-ff`, push, delete the branch locally and on GitHub. Commits are authored by the user only.
-15. **Build for scale and performance, not ease:** pick the design whose cost grows with what is seen or changed (dirty style, dirty layout, damaged pixels, a URL's tokens), not with the page or list size. Each plan says what its cost grows with; stage hard work so each step stays testable.
+15. **Build for scale and performance, not ease:** pick the design whose cost grows with what is seen or changed (dirty style, dirty layout, damaged pixels, a URL's tokens), not with the page or list size. Each plan says what its cost grows with and its RAM and CPU cost, idle and in the background too (`docs/research/LIGHTWEIGHT.md`); stage hard work so each step stays testable.
 16. **IMPORTANT: two failed tries, then stop and consult the user:** say what failed and why it might, and suggest research or another approach. Never a third blind attempt.
 
 ## Conventions

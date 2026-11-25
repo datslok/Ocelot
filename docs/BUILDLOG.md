@@ -34,3 +34,9 @@ When a roadmap item is ticked off, add its story here in the same branch (at mos
 - Changed from GameEngine: `Covers:` lines must claim `tests/` and `tools/` too, not only `src/`; folders in `docs/LAYOUT.md`'s table may be named before they exist (rules name `platform/`); hex numbers (`BF`) are not names; a name is warned of once per span; the check's own tests are not counted as code, as they hold made-up names.
 - The first real run found 26 problems: 21 planned folders, `windows.h` (now `<windows.h>`), 3 code files with no architecture doc (now `build.md` and `docs-check.md`), and the pitch repeated in CLAUDE.md and README (README is its home now).
 - Python's bytecode cache hid a planted bug: a plant of the same size in the same second (12 to 11) looked unchanged, so the old code ran. Plants now delete the cache and run with `-B`.
+
+### `lightweight-research` (Nov 25, 2026)
+
+- The user games with the browser open, so a new principle: light on RAM, no CPU when idle, hidden tabs nearly free (`docs/research/LIGHTWEIGHT.md`). Rule 15 now asks each plan for its RAM and CPU cost, idle and background included.
+- Changed plans: the window presents only when something changed (was each frame, as in GameEngine); renderer processes are capped and measured (was one per site, Chrome's model, about 10-13% more memory in 2018); pointer compression is to be weighed against NaN-boxing in phase 6.
+- New steps: a RAM and idle-CPU benchmark (phase 3), hidden-tab timer throttling (phase 7), EcoQoS for background work (phase 10), sleeping and discarded tabs and a game mode with a RAM cap (phase 13). How to detect a running game is not yet researched.

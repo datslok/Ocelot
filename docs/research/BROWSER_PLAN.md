@@ -190,7 +190,7 @@ Each ends in something you can run and see. The order is chosen so the browser i
 | 7 | JS meets the page: bindings generated from WebIDL, one heap with the DOM, events, the event loop, timers, `fetch` | Interactive sites (menus, forms, simple apps) |
 | 8 | Plugins: `plugin.json`, background and content scripts, isolated worlds, permissions, `browser.*`, reload on save | Example plugins working; Acid3 |
 | 9 | GPU painting and compositing: Vulkan display-list raster, layers, tiles, compositor scrolling | Smooth scrolling at the screen's rate on long pages |
-| 10 | Processes and sandbox: a renderer process per site, IPC, restricted tokens | A crashing page does not take down the browser |
+| 10 | Processes and sandbox: renderer processes, capped and measured for RAM (`docs/research/LIGHTWEIGHT.md`), IPC, restricted tokens | A crashing page does not take down the browser |
 | 11 | Modern CSS: flexbox, grid, custom properties, media queries, transitions and animations, transforms, web fonts (WOFF2), bidi, HarfBuzz | Modern layouts render as in Chrome |
 | 12 | JS speed: baseline JIT, generational and incremental GC | JetStream and Speedometer measured against before |
 | 13 | HTTP/2, the browser UI in HTML, ad blocker v2 (procedural cosmetics, scriptlets, redirects) | uBO-level blocking |
