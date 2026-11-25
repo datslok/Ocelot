@@ -26,6 +26,9 @@ Milestone: a window, driven from the command line.
 - [x] Repo (private), `.gitattributes` (LF), CMake + Ninja presets (debug, release), `.clang-format` (1TBS): `repo-setup`
 - [x] Our own test framework: tests register themselves, `CHECK` and `REQUIRE` print both values: `repo-setup`
 - [ ] The visible test runner (`tools/visible_tests.ps1`, a progress bar): `repo-setup`
+  - [x] 1. The script: tests in a window of their own, the log printed after
+  - [x] 2. The bar's logic: last run's times per test, the share done, the time left
+  - [ ] 3. The bar on the window, scrolling; `--times`; on failure the window stays open (a key or 30 s)
 - [ ] `tools/docs_check.py`: layers, budgets, prose length, roadmap lines, paths, index, `Covers:`, repeated text, `--report`
 - [ ] Claude Code hooks (forbidden flags, commits on `main`, slow runs, leftover copies, vanished doc facts), docs reminder
 - [ ] A hook formatting each edited file with `.clang-format`, a format check in CI

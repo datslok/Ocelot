@@ -71,5 +71,5 @@ Pick the narrowest home. One home per fact; elsewhere, link to it.
 - Dense: no history or dates outside `BUILDLOG.md` and `ROADMAP.md`. When behaviour changes, rewrite its section; do not append.
 - **Budgets** (`tools/docs_check.py` fails past them): this file 8 KB; each folder `CLAUDE.md`, rule and skill 4 KB; `README.md` 20 KB; each architecture or research file 20 KB; a `ROADMAP.md` step 120 characters of prose. Long logs split into 30 KB parts listed by their index.
 - **Compact, never lose meaning:** every fact, number, reason and source survives, moved to its home when over budget. How: `compact-docs` skill. Before each commit the hook names facts gone from every doc; tell the user what was dropped and why.
-- Each step's commit ticks or rewrites its `ROADMAP.md` line. Each feature branch: its `BUILDLOG.md` entry, its architecture section, and `README.md` if users see it.
+- `ROADMAP.md` is the truth for unbuilt work: a step split into substeps lists them under it, indented. Each step's commit ticks or rewrites its line. Each feature branch: its `BUILDLOG.md` entry, its architecture section, and `README.md` if users see it.
 - End of a phase: `docs-review` skill.
