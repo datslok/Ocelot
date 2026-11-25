@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.28)
 
-project(Ocelot LANGUAGES CXX)
+project(Ocelot LANGUAGES C CXX)
 
 # Plain C++23, no GNU extensions, so the code stays portable (CLAUDE.md rule 8).
 set(CMAKE_CXX_STANDARD 23)
@@ -9,6 +9,9 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 # No C++20 modules: without this, CMake scans every file for them, a step per file for nothing.
 set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
+
+# Others' code first, so our warnings and include folders below do not reach it.
+add_subdirectory(third_party)
 
 add_compile_options(-Wall -Wextra)
 

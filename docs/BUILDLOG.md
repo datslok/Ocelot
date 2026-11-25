@@ -78,3 +78,9 @@ When a roadmap item is ticked off, add its story here in the same branch (at mos
 - `clock` and `advance <ms>` (fractions rounded to the microsecond), `--fake-clock` a launch option, never a setting. Driven end to end on hidden copies, fake and real.
 - The `drive-browser` skill runs each copy in a scratchpad folder of its own, so it never reads the user's `settings.cfg`; its example was run word for word.
 - 13 C++ tests (122 before, 135 now) and 3 for the check; 10 planted bugs caught after two tests were made stricter (a name test that never took the shape the guard keeps out, a rounding test whose step cut and rounded alike). A commit chained with `;` went in with the docs check failing; commits chain with `&&` again.
+
+### `window` (Nov 25, 2026)
+
+- Researched first (`docs/research/WINDOW.md`): SDL's wait truly sleeps, but `timeBeginPeriod(1)` by default and a 1 ms poll before any window exists; the window surface (GDI, damaged rects only) over a Direct3D renderer, as Chromium's software path; the user picked a pinned SDL built from source, our own pixel buffer, and `--hidden` in this step.
+- SDL 3.4.20 fetched by `tools/fetch_sdl.py`, checked against GitHub's SHA-256, built static with only video and render: 13 s to build, a minute to configure. Unpacking into a folder then renaming it failed with "Access is denied" (the virus scanner reading the new files); it now unpacks in place with a stamp written last.
+

@@ -5,4 +5,5 @@ target_link_libraries(platform PUBLIC
     core
 PRIVATE
     advapi32
+    SDL3::SDL3-static
 )
