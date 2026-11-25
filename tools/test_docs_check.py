@@ -245,6 +245,48 @@ class Layers(RepoTest):
         self.assertEqual(docs_check.check_layers(root), [])
 
 
+TWELVE = "one two three four five six seven eight nine ten eleven twelve"
+
+
+class Repeats(RepoTest):
+    def test_twelve_words_in_two_docs_are_named_with_both_docs(self):
+        root = self.repo({"README.md": f"Intro. {TWELVE}.\n", "docs/architecture/a.md": f"{TWELVE} and more\n"})
+        self.assertOneProblem(docs_check.check_repeats(root), "README.md", "docs/architecture/a.md", TWELVE)
+
+    def test_eleven_shared_words_pass(self):
+        eleven = TWELVE.rsplit(" ", 1)[0]
+        root = self.repo({"README.md": f"{eleven} x\n", "docs/architecture/a.md": f"{eleven} y\n"})
+        self.assertEqual(docs_check.check_repeats(root), [])
+
+    def test_case_punctuation_and_line_breaks_do_not_hide_a_repeat(self):
+        shouted = TWELVE.upper().replace(" ", ", ", 3).replace("SEVEN ", "SEVEN\n")
+        root = self.repo({"README.md": f"{TWELVE}\n", "docs/architecture/a.md": f"{shouted}\n"})
+        self.assertEqual(len(docs_check.check_repeats(root)), 1)
+
+    def test_a_pair_of_docs_is_named_once(self):
+        thirteen = f"{TWELVE} thirteen fourteen"
+        root = self.repo({"README.md": f"{thirteen}\n", "docs/architecture/a.md": f"{thirteen}\n"})
+        self.assertEqual(len(docs_check.check_repeats(root)), 1)
+
+    def test_each_pair_sharing_a_run_is_named(self):
+        root = self.repo({"README.md": TWELVE, "docs/architecture/a.md": TWELVE, "docs/architecture/b.md": TWELVE})
+        self.assertEqual(len(docs_check.check_repeats(root)), 2)
+
+    def test_a_repeat_within_one_doc_passes(self):
+        root = self.repo({"README.md": f"{TWELVE}\n\n{TWELVE}\n"})
+        self.assertEqual(docs_check.check_repeats(root), [])
+
+    def test_plans_history_research_and_code_blocks_may_repeat(self):
+        root = self.repo({
+            "docs/architecture/a.md": f"{TWELVE}\n```\nsome code {TWELVE}\n```\n",
+            "ROADMAP.md": TWELVE,
+            "docs/BUILDLOG.md": TWELVE,
+            "docs/research/PLAN.md": TWELVE,
+            "README.md": f"```\n{TWELVE}\n```\n",
+        })
+        self.assertEqual(docs_check.check_repeats(root), [])
+
+
 class WholeRun(RepoTest):
     def test_a_clean_repo_has_no_problems(self):
         root = self.repo({"CLAUDE.md": "# Rules\n\nShort.\n", "ROADMAP.md": "- [ ] A step\n"})

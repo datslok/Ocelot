@@ -35,6 +35,9 @@ UNVERSIONED_PREFIXES = ("build/",)
 # Characters no repo path holds: placeholders (<name>), wildcards, commands, Windows paths, links, assignments.
 NOT_IN_PATHS = set(' <>*{}\\:$="')
 
+# Twelve identical words in a row are almost never a coincidence, while shorter runs catch stock phrases.
+REPEATED_RUN_WORDS = 12
+
 # Where every code file needs an architecture file's Covers: line.
 COVERED_FOLDERS = ("src", "tests", "tools")
 
@@ -280,9 +283,42 @@ def check_layers(root):
     return problems
 
 
+# ---- Repeated text ----
+
+
+# A doc's prose as lowercase words: letters and digits, everything else a separator.
+def doc_words(text):
+    words = []
+    for _, line in prose_lines(text):
+        words.extend(re.findall(r"[a-z0-9]+", line.lower()))
+    return words
+
+
+# The same fact written in two places, found by shingling (Broder 1997, how search engines spot copied pages): every
+# run of twelve words is looked up in a dictionary keyed by the run (Python hashes it), so the cost grows with the
+# words read, not with pairs of docs. Reported once per pair of docs, with the first run they share.
+def check_repeats(root):
+    first_doc_of_run = {}
+    pairs_reported = set()
+    problems = []
+    for file in markdown_files(root):
+        path = relative(root, file)
+        if not is_current_doc(path):
+            continue
+        words = doc_words(file.read_text(encoding="utf-8"))
+        for first in range(len(words) - REPEATED_RUN_WORDS + 1):
+            run = tuple(words[first:first + REPEATED_RUN_WORDS])
+            seen = first_doc_of_run.setdefault(run, path)
+            if seen == path or (seen, path) in pairs_reported:
+                continue
+            pairs_reported.add((seen, path))
+            problems.append(f'{seen} and {path} repeat "{" ".join(run)}": keep it in one, link to it from the other')
+    return problems
+
+
 def all_problems(root):
     return (check_budgets(root) + check_rule_lines(root) + check_roadmap_steps(root) + check_paths(root)
-            + check_index(root) + check_coverage(root) + check_layers(root))
+            + check_index(root) + check_coverage(root) + check_layers(root) + check_repeats(root))
 
 
 def main():
