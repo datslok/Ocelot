@@ -298,6 +298,44 @@ class OsHeaders(LayeredTest):
         self.assertEqual(docs_check.check_os_headers(root), [])
 
 
+class OsClock(LayeredTest):
+    def test_the_clocks_own_files_and_platform_may_read_the_os_clock(self):
+        root = self.layered_repo({
+            "src/core/clock.h": "std::chrono::steady_clock::time_point start;\n",
+            "src/core/clock.cpp": "return std::chrono::system_clock::now();\n",
+            "src/platform/command_pipe.cpp": "const ULONGLONG deadline = GetTickCount64();\n",
+        })
+        self.assertEqual(docs_check.check_os_clock(root), [])
+
+    def test_each_way_of_reading_the_os_clock_elsewhere_is_named_with_its_line(self):
+        root = self.layered_repo({"src/text/font.cpp": (
+            "int a = 1;\n"
+            "auto b = std::chrono::steady_clock::now();\n"
+            "auto c = std::chrono::system_clock::now();\n"
+            "auto d = std::chrono::high_resolution_clock::now();\n"
+            "auto e = std::time(nullptr);\n"
+            "auto f = time(NULL);\n"
+            "auto g = GetTickCount64();\n"
+            "QueryPerformanceCounter(&h);\n"
+            "GetSystemTimeAsFileTime(&i);\n"
+            "auto j = clock();\n")})
+        problems = docs_check.check_os_clock(root)
+        self.assertEqual([problem.split(":")[1] for problem in problems], [str(line) for line in range(2, 11)])
+        self.assertIn("core::Clock", problems[0])
+
+    def test_comments_and_names_that_only_contain_clock_words_pass(self):
+        root = self.layered_repo({"src/core/settings.cpp": (
+            "// Read through core::Clock, never steady_clock.\n"
+            "int timeout(int ticks);\n"
+            "int stopClock();\n"
+            "double runtime(int x);\n"
+            "double r = runtime();\n"
+            "int c = timer.clock();\n"
+            "int d = page->time(0);\n"
+            "const Clock& clock = fake;\n")})
+        self.assertEqual(docs_check.check_os_clock(root), [])
+
+
 TWELVE = "one two three four five six seven eight nine ten eleven twelve"
 
 

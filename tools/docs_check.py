@@ -63,6 +63,16 @@ OS_HEADER = re.compile(
     r"|unistd|fcntl|pthread|dlfcn|dirent|poll|termios|sched|semaphore|spawn|syslog|pwd|grp)\.h$"
     r"|(sys|netinet|arpa|net|sdl2|sdl3|vulkan|gl)/|sdl\.h$")
 
+# The files that hold the real clock, the only ones outside platform/ that may read the OS's.
+CLOCK_FILES = ("src/core/clock.h", "src/core/clock.cpp")
+
+# Ways C++ reads the OS's time: the standard library's clocks, C's time() and clock(), Windows' and POSIX's own. A
+# name that only contains such a word (timeout(, runtime(, x.clock()) is not one.
+OS_CLOCK = re.compile(
+    r"\b(steady_clock|system_clock|high_resolution_clock|GetTickCount(64)?|QueryPerformanceCounter|GetSystemTime\w*"
+    r"|timeGetTime|clock_gettime|gettimeofday)\b"
+    r"|(?<![\w.:>])(std::)?(time|clock)\s*\(\s*(nullptr|NULL|0)?\s*\)")
+
 
 def relative(root, file):
     return file.relative_to(root).as_posix()
@@ -338,6 +348,21 @@ def check_os_headers(root):
     return problems
 
 
+# The OS's clock read in src/ outside the clock's own files and platform/ (CLAUDE.md rule 10): the engine reads time
+# only through core::Clock, so a test can hand it a fake one. A line's // comment is not code.
+def check_os_clock(root):
+    problems = []
+    for file, path, folder in src_code_files(root):
+        if folder == OS_FOLDER or path in CLOCK_FILES:
+            continue
+        for number, line in enumerate(file.read_text(encoding="utf-8").split("\n"), start=1):
+            found = OS_CLOCK.search(line.split("//")[0])
+            if found is not None:
+                problems.append(f"{path}:{number}: reads the OS clock (`{found.group(0).strip()}`): the engine reads "
+                                f"time only through core::Clock (rule 10)")
+    return problems
+
+
 # ---- Repeated text ----
 
 
@@ -374,6 +399,7 @@ def check_repeats(root):
 def all_problems(root):
     return (check_budgets(root) + check_rule_lines(root) + check_roadmap_steps(root) + check_paths(root)
             + check_index(root) + check_coverage(root) + check_layers(root) + check_os_headers(root)
+            + check_os_clock(root)
             + check_repeats(root))
 
 
