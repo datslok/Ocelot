@@ -49,7 +49,7 @@ Tests run sorted by file and line, the same order every run.
 
 ## The visible runner
 
-`tools/visible_tests.ps1` builds `tests.exe`, then starts itself in a new window (`-InWindow`), where `tests.exe` runs with its output going to `%TEMP%\ocelot_tests.log`, then the docs check (`docs/architecture/docs-check.md`) into the same log. Either failing fails the run.
+`tools/visible_tests.ps1` builds `tests.exe`, then starts itself in a new window (`-InWindow`), where `tests.exe` runs with its output going to `%TEMP%\ocelot_tests.log`, then into the same log the docs check and its tests (`docs/architecture/docs-check.md`) and the hooks' tests (`docs/architecture/hooks.md`). Any of them failing fails the run.
 
 - **On success** the window closes as soon as the run ends.
 - **On failure** the window shows the log and stays open until its close button is clicked or 60 s pass (`$failureSeconds`). No key closes it: the window takes the keyboard when it opens, and typing meant elsewhere closed it at once. Never open forever, as a run an AI started would hang.

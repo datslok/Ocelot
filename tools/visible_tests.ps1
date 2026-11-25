@@ -25,9 +25,9 @@ if ($InWindow) {
     $testArguments = @($Arguments -split " " | Where-Object { $_ -ne "" })
     & (Join-Path $folder "tests.exe") @testArguments *> $Log
     $code = $LASTEXITCODE
-    # The docs check (docs/architecture/docs-check.md) and the hooks' tests (docs/architecture/hooks.md) run too, into
-    # the same log: any of them failing fails the run.
-    foreach ($script in @("tools/docs_check.py", "tools/hooks/test_claude_hooks.py")) {
+    # The docs check and its tests (docs/architecture/docs-check.md) and the hooks' tests (docs/architecture/hooks.md)
+    # run too, into the same log: any of them failing fails the run.
+    foreach ($script in @("tools/docs_check.py", "tools/test_docs_check.py", "tools/hooks/test_claude_hooks.py")) {
         & python -I $script *>> $Log
         if ($code -eq 0) {
             $code = $LASTEXITCODE

@@ -40,7 +40,7 @@ Milestone: a window, driven from the command line.
 - [ ] Claude Code hooks, so the hard rules a script can check are checked: `claude-hooks`
   - [x] 1. `tools/hooks/claude_hooks.py` and its tests, run by the suite; `.claude/settings.json`
   - [x] 2. Forbidden flags in commands and build files, commits on `main`, merges without `--no-ff`, slow runs ask first
-  - [ ] 3. Before a commit: facts gone from every doc, and changed code whose architecture doc did not change
+  - [x] 3. Before a commit: facts gone from every doc, and changed code whose architecture doc did not change
   - [ ] 4. When a turn ends: Claude's own browser copies still running
   - [ ] 5. Each edited C++ file formatted with `.clang-format`
 - [ ] CI on Windows (build, tests, docs and format checks); a check that OS headers stay in `platform/`

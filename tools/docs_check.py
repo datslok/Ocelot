@@ -218,15 +218,20 @@ def check_index(root):
 # ---- Coverage ----
 
 
-# The prefixes architecture files claim on their "Covers:" line.
-def covered_prefixes(root):
-    prefixes = []
+# The prefixes architecture files claim on their "Covers:" line, each with the doc claiming it.
+def covering_docs(root):
+    docs = {}
     for file in sorted((root / "docs" / "architecture").glob("*.md")):
         for line in file.read_text(encoding="utf-8").split("\n"):
             if line.startswith("Covers:"):
-                prefixes.extend(backticked(line))
+                docs.update((prefix, relative(root, file)) for prefix in backticked(line))
                 break
-    return tuple(prefixes)
+    return docs
+
+
+# The prefixes architecture files claim on their "Covers:" line.
+def covered_prefixes(root):
+    return tuple(covering_docs(root))
 
 
 # Every code file in src/, tests/ and tools/ is claimed by an architecture file's Covers: line, so each has one

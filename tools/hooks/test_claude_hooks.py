@@ -148,6 +148,67 @@ class MainBranch(unittest.TestCase):
         self.assertIsNone(claude_hooks.main_branch_problem("git merge main", "claude-hooks", False))
 
 
+class VanishedFacts(unittest.TestCase):
+    # A doc's facts: backticked names, link targets, numbers with a decimal, two digits or a unit (with it); not bare
+    # one-digit counts, and a number inside backticks only as the name it is part of.
+    def test_facts(self):
+        text = ("Budgets of 8 KB and 120 characters (`LONGEST_ROADMAP_STEP`, `--port 47620`), timers at 1 s, 3 tabs, "
+                "0.5 of a frame, [the plan](docs/research/LIGHTWEIGHT.md), https://example.com/a, 16 ms.")
+        self.assertEqual(claude_hooks.doc_facts(text),
+                         ["`LONGEST_ROADMAP_STEP`", "`--port 47620`", "docs/research/LIGHTWEIGHT.md",
+                          "https://example.com/a", "8 KB", "120", "1 s", "0.5", "16 ms"])
+
+    # A fact moved to another doc, or kept reworded around it, is kept; one gone from every doc is named, by the doc
+    # it was in. A doc deleted whole loses what no other doc holds.
+    def test_vanished(self):
+        old = {"docs/architecture/a.md": "Cut at `stillShare` 0.1, 400 px before, 48 B.",
+               "docs/architecture/gone.md": "Only here: 17 ms."}
+        new = {"docs/architecture/a.md": "Cut at 0.1 (`stillShare`).", "README.md": "It was 400 px."}
+        self.assertEqual(claude_hooks.vanished_facts(old, new),
+                         [("docs/architecture/a.md", "48 B"), ("docs/architecture/gone.md", "17 ms")])
+        self.assertEqual(claude_hooks.vanished_facts(old, {**new, "docs/architecture/c.md": "48 B, 17 ms"}), [])
+
+    # A current doc's fact is kept only by a current doc, while the roadmap's, build log's and research's facts may
+    # move anywhere.
+    def test_records_keep_only_records(self):
+        old = {"docs/architecture/a.md": "Records are 48 B.", "docs/BUILDLOG.md": "Measured 17 ms.",
+               "docs/research/X.md": "Chromium uses 64 KB."}
+        new = {"docs/architecture/a.md": "Records.", "docs/BUILDLOG.md": "Records went to 48 B.",
+               "ROADMAP.md": "17 ms", "docs/architecture/b.md": "64 KB"}
+        self.assertEqual(claude_hooks.vanished_facts(old, new), [("docs/architecture/a.md", "48 B")])
+
+    # The reminder names each vanished fact up to a limit, and none when nothing vanished.
+    def test_reminder(self):
+        self.assertIsNone(claude_hooks.vanished_reminder([]))
+        self.assertIn("docs/a.md: 48 B", claude_hooks.vanished_reminder([("docs/a.md", "48 B")]))
+        many = claude_hooks.vanished_reminder([("docs/a.md", f"{n} ms") for n in range(10, 50)])
+        self.assertIn("(and 10 more)", many)
+        self.assertNotIn("45 ms", many)
+
+
+class DocsReminder(unittest.TestCase):
+    COVERING = {"src/base/": "docs/architecture/base.md", "src/base/utf8/": "docs/architecture/utf8.md",
+                "tools/hooks/": "docs/architecture/hooks.md", ".claude/settings.json": "docs/architecture/hooks.md",
+                "CMakeLists.txt": "docs/architecture/build.md"}
+
+    # Changed code whose architecture file did not change is named with that file; the longest prefix wins.
+    def test_stale_doc_is_named(self):
+        reminder = claude_hooks.docs_reminder(["src/base/utf8/decode.cpp", "CMakeLists.txt"], self.COVERING)
+        self.assertIn("src/base/utf8/decode.cpp changed; docs/architecture/utf8.md did not", reminder)
+        self.assertIn("CMakeLists.txt changed; docs/architecture/build.md did not", reminder)
+
+    # Changed code whose doc changed too, docs themselves and files outside the code pass.
+    def test_described_changes_pass(self):
+        self.assertIsNone(claude_hooks.docs_reminder(
+            [".claude/settings.json", "tools/hooks/claude_hooks.py", "docs/architecture/hooks.md", "ROADMAP.md",
+             ".gitignore", "src/base/CLAUDE.md"], self.COVERING))
+
+    # Code no Covers: line claims is named, so it gets a home.
+    def test_uncovered_code_is_named(self):
+        reminder = claude_hooks.docs_reminder(["src/net/url.cpp"], self.COVERING)
+        self.assertIn("src/net/url.cpp changed; no docs/architecture file's Covers: line claims it", reminder)
+
+
 class EndToEnd(unittest.TestCase):
     # A routine command passes silently: exit 0, nothing on stdout.
     def test_routine_command_passes(self):

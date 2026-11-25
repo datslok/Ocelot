@@ -22,7 +22,7 @@ The event is read as UTF-8 with an optional byte-order mark, which a PowerShell 
 
 | Check | Event | Does |
 |---|---|---|
-| `commands` | PreToolUse, Bash and PowerShell | Blocks forbidden flags in a build and breaks of the branch flow; asks before slow runs |
+| `commands` | PreToolUse, Bash and PowerShell | Blocks forbidden flags in a build and breaks of the branch flow; asks before slow runs; reminds of the docs before a commit |
 | `build-files` | PreToolUse, Edit and Write | Blocks a forbidden flag written into a build file |
 
 **Forbidden flags** (rule 3): `-DNDEBUG` removes the asserts, `-ffast-math` changes floating-point results, `-Ofast` turns `-ffast-math` on. A command is blocked only when it builds (its program is CMake, Ninja, Make or a compiler) or sets a `FLAGS` variable, so searching for or writing about the flags passes. Build files are `CMakeLists.txt`, `CMakePresets.json` and `.cmake` files; a flag in a CMake comment passes.
@@ -30,6 +30,13 @@ The event is read as UTF-8 with an optional byte-order mark, which a PowerShell 
 **The branch flow** (rule 14): on `main`, every commit is blocked except the one finishing a merge (`MERGE_HEAD` exists), docs-only ones too. A merge into `main` needs `--no-ff`; `--abort`, `--continue` and `--quit` pass.
 
 **Slow runs:** building the `test262`, `wpt` or `reftest-save` target, with Ninja or `cmake --build`, asks the user.
+
+## Before a commit
+
+Two reminders, never blocks: a number retuned on purpose vanishes too, and most commits (fixes, tuning) change nothing a doc describes. Changes are measured against `HEAD`, new files included, since `git add -A && git commit` stages in the same command.
+
+- **Vanished facts** (`.claude/rules/docs.md`, "Compact, never lose meaning"): each fact a changed doc had at `HEAD` that no doc has now, by the doc it was in, at most 30. Facts are backticked names, link targets, and numbers that say something: a decimal, two digits or more, or a unit. A current doc's fact (`is_current_doc` in the docs check) is kept only by a current doc, so the build log naming it does not stand in for its description dropped from an architecture file. The roadmap's, build log's and research's facts may move anywhere.
+- **Docs reminder:** changed code whose architecture file did not change, by that file. Code is anything in `src/`, `tests/` or `tools/`, the root build files, and whatever a `Covers:` line claims; never a doc. Its file is the one with the longest covering prefix (`covering_docs` in the docs check); code no line claims is named too, so it gets a home.
 
 ## Reading a command line
 
