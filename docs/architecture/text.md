@@ -2,7 +2,7 @@
 
 Covers: `src/text/`, `src/platform/mapped_file`, `src/platform/system_fonts`, `tools/dump_font.py`, `tools/test_dump_font.py`
 
-Fonts and text: the font parser, its tests' answers. Kerning (GPOS, GDEF, the tables they share): `kerning.md`. Outlines to pixels: `rasterizer.md`. Why our own parser, and how other engines read fonts: `docs/research/FONTS.md`.
+Fonts and text: the font parser, its tests' answers. Kerning (GPOS, GDEF, the lists GPOS and GSUB share): `kerning.md`. Shaping and which lookups run: `shaping.md`. Outlines to pixels: `rasterizer.md`. Why our own parser, and how other engines read fonts: `docs/research/FONTS.md`.
 
 ## Opening a font (`text/font.h`)
 
