@@ -56,3 +56,9 @@ All 166 faces in `C:\Windows\Fonts` and the user's fonts, read with fontTools; f
 
 - **How much of GSUB and GPOS:** kerning alone keeps Segoe UI, Arial and Times right, but CSS asks for `liga`, `calt`, `ccmp`, `mark` and `mkmk`, and 42 faces here make fi and fl. Single, multiple and ligature substitutions (types 1, 2, 4) are small; chained context (type 6) carries `calt` and most of `ccmp`; mark attachment is GPOS types 4 to 6. HarfBuzz arrives for complex scripts (phase 11), and would cover all of it.
 - **Caching:** Firefox's per-word cache grows with distinct words and is simple; Blink's whole-paragraph shaping needs safe-to-break flags to reshape line edges.
+
+## What Ocelot takes (the user's picks)
+
+- **Every feature CSS requires,** in pieces each standing alone: a run with kerning, glyph classes without GDEF, GSUB types 1, 2, 4, then 5 and 6, GPOS mark attachment with HarfBuzz's fallback and composition.
+- **HarfBuzz as the tests' oracle,** `uharfbuzz` fetched by SHA-256 as fontTools, beside hand-built fonts for edge cases; never in the engine.
+- **Firefox's word cache:** words up to 32 characters per font, its budget in the settings.

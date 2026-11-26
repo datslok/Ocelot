@@ -80,8 +80,18 @@ Milestone: a paragraph in a system font, crisp at any size.
   - [x] 5. Hot files at `-O2` in debug; microseconds a glyph measured
     - [x] 5a. `benchmarks/glyph_benchmark`: microseconds a glyph (flatten, fill, blend, cache hit), median of rounds
     - [x] 5b. `-O2` in debug not needed: a debug first paint of 300 glyphs takes about 4 ms
-- [ ] Latin shaping (kerning), line breaking (UAX 14): one derived class a character, measured against four lookups
-  - [ ] Glyph classes from General_Category when a font has no GDEF's, as HarfBuzz, so kerning skips marks
+- [ ] Line breaking (UAX 14) by Unicode's state machine: `line-breaking`, [plan](docs/research/LINE_BREAKING.md)
+  - [ ] 1. The PRI #555 draft files fetched by SHA-256 beside the UCD
+  - [ ] 2. Generated tables: a code point trie of the machine's symbols (their set expressions over the UCD), its transitions
+  - [ ] 3. The breaker: each break, allowed or mandatory, over code points; all of `LineBreakTest.txt` passing
+  - [ ] 4. Speed: one symbol a character measured against four property lookups
+- [ ] Latin shaping, every feature CSS requires: `latin-shaping`, [plan](docs/research/SHAPING.md)
+  - [ ] 1. `uharfbuzz` fetched by SHA-256 as the tests' oracle; a run of text to glyphs, advances and kerning
+  - [ ] 2. Glyph classes from General_Category when a font has no GDEF's, as HarfBuzz, so kerning skips marks
+  - [ ] 3. GSUB single, multiple and ligature substitutions: `ccmp`, `locl`, `rlig`, `liga`, `clig`
+  - [ ] 4. GSUB contextual and chained contextual substitutions: `calt`, the rest of `ccmp`
+  - [ ] 5. GPOS mark attachment (`mark`, `mkmk`), HarfBuzz's fallback placement, composing marks the font has
+  - [ ] 6. A word cache per font, as Firefox's: words up to 32 characters, a budget in the settings
 
 ## Phase 2: HTML
 

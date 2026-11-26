@@ -47,3 +47,8 @@ From [CSS Text 3](https://drafts.csswg.org/css-text-3/).
 - **Rules by hand** as Ladybird's fast path: readable, but about 50 rules with long contexts, and ICU4X's history shows how often such code falls behind.
 - **Unicode's state machine** (PRI #555): one symbol a character (the one read `UNICODE.md` asked for), one table, Unicode's own transitions, CSS variants by remapping; the files are a draft, fetched by checksum like the UCD.
 - **A machine of our own** compiled from the rules by a tool, as ICU: the most work, for what Unicode now publishes.
+
+## What Ocelot takes (the user's picks)
+
+- **Unicode's state machine** from the PRI #555 draft files, fetched by SHA-256 (checked identical to those ICU4X copied); its symbols' set expressions evaluated over the UCD by our generator. Unicode also publishes machines for graphemes, words and sentences there.
+- **Line breaking before shaping;** CSS's `line-break`, `word-break` and spaces with layout in phase 3.
