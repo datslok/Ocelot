@@ -1,6 +1,6 @@
 # Glyph rasterizer
 
-Covers: `src/text/raster_line`, `src/text/flatten`, `src/text/rasterizer`, `src/text/glyph_cache`, `src/text/mask_gamma`, `src/text/draw_glyph`, `src/text/text_settings`, `tests/exact_coverage`
+Covers: `src/text/raster_line`, `src/text/flatten`, `src/text/rasterizer`, `src/text/glyph_cache`, `src/text/mask_gamma`, `src/text/draw_glyph`, `src/text/text_settings`, `tests/exact_coverage`, `benchmarks/`
 
 Glyph outlines to anti-aliased masks: curves to lines, then coverage, kept in a cache, bent for blending, drawn into the picture. Reading the outlines: `text.md`. How other engines rasterize, and why this design: `docs/research/RASTERIZER.md`.
 
@@ -57,6 +57,21 @@ A plain mix of text and background bytes by coverage looks wrong on sRGB screens
 - **Each pixel:** its coverage through the text's table (`MaskGamma::tableFor(color)`), then `(text × coverage + background × (255 − coverage) + 127) / 255` per channel: 0 keeps the background, 255 gives the colour exactly. Skia's blitters approximate the division by 255 with `(coverage + 1) >> 8`; the tables assume the exact mix.
 - **Clipped** to the buffer in 64 bits, as pen positions come from layout; rows go through `changeRow`, so the clipped box is the damage. A mask whose bytes do not match its size throws `std::invalid_argument`.
 - **Cost:** one lookup and three mixes a pixel of the clipped box.
+
+## Speed (`benchmarks/glyph_benchmark.cpp`)
+
+`ninja -C build/release bench-glyphs` times each stage over every glyph of DejaVu Sans and Segoe UI at 12, 16, 24 and 48 px in all four phases, the median of 5 rounds, in microseconds a glyph; a checksum of the work is printed so none is optimised away, and both builds print the same one. A measuring tool, outside the tests, as timings differ every run.
+
+| At 16 px (12 to 48 px) | Release `-O2` | Debug `-O0` |
+|---|---|---|
+| Outline read, once a glyph | 0.64 to 0.70 | 3.9 to 4.3 |
+| Flatten | 0.75 to 0.97 | 3.9 to 5.1 |
+| Fill | 0.83 (0.66 to 2.47) | 6.3 (5.2 to 14.4) |
+| Blend, every draw | 0.53 (0.29 to 3.18) | 4.0 (2.5 to 24.4) |
+| Cache hit | 0.025 | 0.17 |
+
+- **A miss at 16 px** is about 2.2 µs in release, 14 µs in debug; a first paint of 300 distinct glyphs about 0.7 ms and 4 ms. Debug draws fast enough, so no file is built at `-O2` in debug (GameEngine's per-file override is kept for a need measured), and the rasterizer stays debuggable.
+- **Blending** is per draw, not cached: 5000 glyphs on screen at 16 px are about 2.6 ms in release, 20 ms in debug; damage limits a repaint to what changed.
 
 ## Tests (`tests/flatten_test.cpp`, `tests/rasterizer_test.cpp`, `tests/glyph_cache_test.cpp`, `tests/mask_gamma_test.cpp`, `tests/draw_glyph_test.cpp`)
 

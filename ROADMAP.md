@@ -65,7 +65,7 @@ Milestone: a paragraph in a system font, crisp at any size.
   - [x] 6. `platform/`: system fonts listed by DirectWrite, files mapped read-only; Windows' own fonts read in a test
     - [x] 6a. `MappedFile`: a file mapped read-only, its bytes a view; errors for a missing, empty or unreadable file
     - [x] 6b. DirectWrite's system font set as `{path, faceIndex}`, sorted; every face on the machine opened and read
-- [ ] Glyph rasterizer with anti-aliasing (quadratic outlines, coverage), glyph cache: `glyph-rasterizer`, [plan](docs/research/RASTERIZER.md)
+- [x] Glyph rasterizer with anti-aliasing (quadratic outlines, coverage), glyph cache: `glyph-rasterizer`, [plan](docs/research/RASTERIZER.md)
   - [x] 1. Curves to lines in fixed point, each within 1/16 px of its curve (FreeType's rule); the error bounded in tests
   - [x] 2. Lines to an A8 mask: signed areas, a running sum, bands of 64 rows; checked against an exact area oracle
   - [x] 3. The glyph cache: face, size, glyph, 4 phases; a 2 MiB budget, least recently used out, counters
@@ -77,7 +77,9 @@ Milestone: a paragraph in a system font, crisp at any size.
       - [x] 4c2. `image_compare` from GameEngine on pixel buffers: a tolerance, a share, a heatmap
       - [x] 4c3. Text lines in DejaVu Sans, light on dark and dark on light, against `tests/references/`; `reftest-save`
     - [x] 4d. A paragraph in Segoe UI, light on dark and dark on light, saved for comparing with Chrome by eye
-  - [ ] 5. Hot files at `-O2` in debug; microseconds a glyph measured
+  - [x] 5. Hot files at `-O2` in debug; microseconds a glyph measured
+    - [x] 5a. `benchmarks/glyph_benchmark`: microseconds a glyph (flatten, fill, blend, cache hit), median of rounds
+    - [x] 5b. `-O2` in debug not needed: a debug first paint of 300 glyphs takes about 4 ms
 - [ ] Latin shaping (kerning), line breaking (UAX 14): one derived class a character, measured against four lookups
   - [ ] Glyph classes from General_Category when a font has no GDEF's, as HarfBuzz, so kerning skips marks
 
