@@ -39,6 +39,7 @@ add_executable(tests
     framework_test.cpp
     progress_test.cpp
     utf8_test.cpp
+    utf16_test.cpp
     rect_test.cpp
     damage_test.cpp
     pixel_buffer_test.cpp
@@ -83,6 +84,7 @@ add_executable(tests
     kerning_test.cpp
     harfbuzz_shaper.cpp
     harfbuzz_shaper_test.cpp
+    shaper_test.cpp
     flatten_test.cpp
     rasterizer_test.cpp
     exact_coverage.cpp

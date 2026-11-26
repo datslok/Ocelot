@@ -14,6 +14,8 @@ constexpr std::uint64_t format4HeaderSize = 14;
 constexpr std::uint64_t format12HeaderSize = 16;
 constexpr std::uint64_t format12GroupSize = 12;
 constexpr char32_t lastCodePoint = 0x10FFFF;
+// Where symbol fonts keep the codes U+0000 to U+00FF.
+constexpr char32_t symbolArea = 0xF000;
 
 struct Encoding {
     std::uint16_t platformID = 0;
@@ -22,8 +24,8 @@ struct Encoding {
 
 // The cmap section's guidance, in order: "If a font has both 16-bit and 32-bit Unicode subtables, the 32-bit
 // encoding should be used": Windows' full repertoire (3, 10), the Unicode platform's (0, 6) and (0, 4); then the BMP,
-// Windows' (3, 1) and the Unicode platform's (0, 3), then its deprecated encodings. The symbol encoding (3, 0) last,
-// looked up as is: Windows' moving of its codes to U+F020 to U+F0FF waits for a font that needs it.
+// Windows' (3, 1) and the Unicode platform's (0, 3), then its deprecated encodings. The symbol encoding (3, 0) last
+// (glyphFor also looks its codes up in the private use area).
 constexpr Encoding preferredEncodings[] = {
     {3, 10}, {0, 6}, {0, 4}, {3, 1}, {0, 3}, {0, 2}, {0, 1}, {0, 0}, {3, 0},
 };
@@ -187,6 +189,17 @@ std::expected<CharacterMap, FontError> CharacterMap::read(base::ByteView fromOff
 }
 
 std::uint16_t CharacterMap::glyphFor(char32_t codePoint) const {
+    const std::uint16_t glyph = lookUp(codePoint);
+    // Symbol fonts (Symbol, Wingdings) keep their glyphs at U+F000 to U+F0FF, which Windows also reaches from U+0000
+    // to U+00FF (the spec's "Non-Standard (Symbol) Fonts"), as HarfBuzz does (_hb_symbol_pua_map). We differ from
+    // HarfBuzz for fonts whose OS/2 names an Arabic code page: its own maps for those wait for a font that needs them.
+    if (glyph == 0 && platform == 3 && encoding == 0 && codePoint <= 0xFF) {
+        return lookUp(symbolArea + codePoint);
+    }
+    return glyph;
+}
+
+std::uint16_t CharacterMap::lookUp(char32_t codePoint) const {
     return subtableFormat == 4 ? format4Glyph(codePoint) : format12Glyph(codePoint);
 }
 

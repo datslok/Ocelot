@@ -320,19 +320,6 @@ TEST(kerningSpansOfTwoLengthsThrow) {
 
 namespace {
 
-// The font's tables, each a copy of its bytes, as test::fontFile takes them.
-std::vector<test::FontTable> tablesOf(const std::vector<std::uint8_t>& bytes) {
-    const auto font = text::openFont(base::ByteView(bytes));
-    REQUIRE(font.has_value());
-    std::vector<test::FontTable> tables;
-    for (const text::TableRecord& record : font->directory.records) {
-        const auto start = bytes.begin() + static_cast<std::ptrdiff_t>(record.offset);
-        tables.push_back(
-            {.tag = text::tagName(record.tag), .bytes = {start, start + static_cast<std::ptrdiff_t>(record.length)}});
-    }
-    return tables;
-}
-
 // A kern table of one subtable kerning glyphs 1 and 2 by the value.
 test::FontTable kernOneTwoTable(std::int16_t value) {
     return test::kernTable({{.pairs = {{.left = 1, .right = 2, .value = value}}}});
@@ -353,7 +340,7 @@ std::string sourceOf(const text::Kerning& kerning) {
 // splits it.
 TEST(kerningDejaVuSansByKernTable) {
     const std::vector<test::FontTable> tables =
-        test::withoutTable(tablesOf(test::readFontBytes(test::dejaVuSans)), "GPOS");
+        test::withoutTable(test::tablesOf(test::readFontBytes(test::dejaVuSans)), "GPOS");
     const KerningFont font(test::fontFile(tables));
     const test::FontDump dump = test::readFontDump(test::dejaVuSans);
     const auto isMark = [&](std::uint16_t glyph) {

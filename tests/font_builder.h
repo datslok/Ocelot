@@ -259,4 +259,8 @@ std::vector<FontTable> withTable(std::vector<FontTable> tables, FontTable table)
 // The tables without the one of this tag.
 std::vector<FontTable> withoutTable(std::vector<FontTable> tables, std::string_view tag);
 
+// A font file's tables, each a copy of its bytes, as fontFile takes them, so a test can drop or change one of a real
+// font. A font that does not open throws std::invalid_argument.
+std::vector<FontTable> tablesOf(const std::vector<std::uint8_t>& fontBytes);
+
 } // namespace test

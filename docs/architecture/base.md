@@ -27,6 +27,15 @@ Bytes to code points and back, to the WHATWG Encoding spec: https://encoding.spe
 
 Not yet: a fast path for runs of ASCII (measure first), and stripping a byte-order mark (with encoding sniffing, phase 2).
 
+## UTF-16 (`base/utf16.h`)
+
+Reading the code points of UTF-16 text in place, as the line breaker and the shaper take it.
+
+- **`codePointAt(text, position)`** gives the `CodePointRead` there, its code point and its `length` in code units: 2 for a high surrogate before a low one, else 1.
+- **A surrogate alone is read as itself,** so each caller decides what it means: the line breaker classes it (SG), the shaper draws U+FFFD.
+- **`isHighSurrogate`, `isLowSurrogate`, `isSurrogate`:** the ranges D800 to DBFF, DC00 to DFFF, and both.
+- **Tests** (`tests/utf16_test.cpp`): BMP characters, the first and last pairs, each kind of lone surrogate, the ranges' edges.
+
 ## Rects (`base/rect.h`)
 
 `Rect` is whole pixels: `x`, `y` its top-left corner (y grows downward), `width`, `height`; empty when either is 0 or less. `intersection`, `boundingBox` (an empty rect is left out), `overlapsOrTouches` (sharing part of an edge counts, meeting at a corner does not), `area`. It prints as `{x, y, widthxheight}` through `std::format`, so failed tests show rects.

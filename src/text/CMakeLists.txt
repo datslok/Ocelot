@@ -14,6 +14,7 @@ add_library(text STATIC
     pair_lookup.cpp
     kern_table.cpp
     kerning.cpp
+    shaper.cpp
     flatten.cpp
     rasterizer.cpp
     text_settings.cpp

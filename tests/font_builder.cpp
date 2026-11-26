@@ -1,5 +1,9 @@
 #include "font_builder.h"
 
+#include "base/byte_view.h"
+#include "text/font.h"
+#include "text/table_directory.h"
+
 #include <algorithm>
 #include <bit>
 #include <cmath>
@@ -687,6 +691,20 @@ std::vector<FontTable> withTable(std::vector<FontTable> tables, FontTable table)
 
 std::vector<FontTable> withoutTable(std::vector<FontTable> tables, std::string_view tag) {
     std::erase_if(tables, [&](const FontTable& table) { return table.tag == tag; });
+    return tables;
+}
+
+std::vector<FontTable> tablesOf(const std::vector<std::uint8_t>& fontBytes) {
+    const auto font = text::openFont(base::ByteView(fontBytes));
+    if (!font) {
+        throw std::invalid_argument("tablesOf: the font does not open");
+    }
+    std::vector<FontTable> tables;
+    for (const text::TableRecord& record : font->directory.records) {
+        const auto start = fontBytes.begin() + static_cast<std::ptrdiff_t>(record.offset);
+        tables.push_back(
+            {.tag = text::tagName(record.tag), .bytes = {start, start + static_cast<std::ptrdiff_t>(record.length)}});
+    }
     return tables;
 }
 

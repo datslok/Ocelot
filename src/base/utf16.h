@@ -1,0 +1,40 @@
+#pragma once
+
+#include <cstddef>
+#include <span>
+
+namespace base {
+
+constexpr bool isHighSurrogate(char16_t unit) {
+    return unit >= 0xD800 && unit <= 0xDBFF;
+}
+
+constexpr bool isLowSurrogate(char16_t unit) {
+    return unit >= 0xDC00 && unit <= 0xDFFF;
+}
+
+constexpr bool isSurrogate(char32_t codePoint) {
+    return codePoint >= 0xD800 && codePoint <= 0xDFFF;
+}
+
+// A code point read from UTF-16 and how many code units it took.
+struct CodePointRead {
+    char32_t codePoint = 0;
+    std::size_t length = 0;
+
+    bool operator==(const CodePointRead&) const = default;
+};
+
+// The code point starting at position, which must be inside text. A surrogate without its partner is read as itself,
+// one code unit: each caller decides what it means (the line breaker classes it, the shaper replaces it).
+constexpr CodePointRead codePointAt(std::span<const char16_t> text, std::size_t position) {
+    const char16_t unit = text[position];
+    if (isHighSurrogate(unit) && position + 1 < text.size() && isLowSurrogate(text[position + 1])) {
+        const char32_t high = unit - 0xD800;
+        const char32_t low = text[position + 1] - 0xDC00;
+        return {.codePoint = 0x10000 + (high << 10) + low, .length = 2};
+    }
+    return {.codePoint = unit, .length = 1};
+}
+
+} // namespace base

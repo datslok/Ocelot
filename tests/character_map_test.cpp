@@ -198,6 +198,27 @@ TEST(characterMapFormat4Delta) {
     CHECK_EQUAL(map.glyphFor(0xFFFF), 31);
 }
 
+// The symbol encoding's glyphs sit at U+F000 and above: U+0041 finds U+F041's, unless it has its own; nothing past
+// U+00FF does, and a Unicode subtable never looks there.
+// (idDelta wraps modulo 65536: U+F041 plus 0x0FC9 is glyph 10, U+F141 plus 0x0ED3 glyph 20.)
+TEST(characterMapSymbolEncoding) {
+    const std::vector<std::uint8_t> symbols = test::format4Subtable({
+        {.startCode = 0x42, .endCode = 0x42, .idDelta = 50 - 0x42},
+        {.startCode = 0xF041, .endCode = 0xF042, .idDelta = 0x0FC9},
+        {.startCode = 0xF141, .endCode = 0xF141, .idDelta = 0x0ED3},
+        {.startCode = 0xFFFF, .endCode = 0xFFFF, .idDelta = 1},
+    });
+    const MappedFont symbol = mapped({{.platformID = 3, .encodingID = 0, .subtable = symbols}});
+    CHECK_EQUAL(symbol.glyphFor(0x41), 10);
+    CHECK_EQUAL(symbol.glyphFor(0xF041), 10);
+    CHECK_EQUAL(symbol.glyphFor(0x42), 50);
+    CHECK_EQUAL(symbol.glyphFor(0x141), 0);
+    CHECK_EQUAL(symbol.glyphFor(0x43), 0);
+    const MappedFont unicode = mapped({{.platformID = 3, .encodingID = 1, .subtable = symbols}});
+    CHECK_EQUAL(unicode.glyphFor(0x41), 0);
+    CHECK_EQUAL(unicode.glyphFor(0xF041), 10);
+}
+
 // Between segments, before the first, past U+FFFF: no glyph.
 TEST(characterMapFormat4Gaps) {
     const MappedFont map = mapped({{.subtable = test::format4Subtable({

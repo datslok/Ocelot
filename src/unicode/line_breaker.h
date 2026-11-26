@@ -32,9 +32,6 @@ public:
     }
 
 private:
-    // The code point at position and how many code units it takes. A lone surrogate is read as itself.
-    char32_t codePointAt(std::size_t position, std::size_t& length) const;
-
     std::span<const char16_t> text;
     const BreakMachine& machine;
     std::size_t lastBreak = 0;

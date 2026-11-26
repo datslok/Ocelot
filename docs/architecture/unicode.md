@@ -61,7 +61,7 @@ Character data generated from the Unicode Character Database, which `tools/fetch
 
 - **The run:** from the last break in `START`, read a symbol a code point and follow the transitions, remembering the last accepting place and its break type; when a lookahead was recorded and a state accepts it, the break goes there. With no transition, the break goes at the last accepting place, and the next call starts again from it.
 - **Ends:** no break before the first code unit (LB2), the end always a mandatory break (LB3), no break at all in an empty text, as the paper's loop gives. The end's symbol is read once: a machine with a transition from the end on to more ends would otherwise loop.
-- **Surrogates:** a pair is one code point, so no break falls inside it; a lone surrogate is read as itself, class SG, which LB1 resolves to AL.
+- **Surrogates:** read by `base::codePointAt` (`base.md`): a pair is one code point, so no break falls inside it; a lone surrogate is read as itself, class SG, which LB1 resolves to AL.
 - **Stalls:** the paper leaves the break unset when the machine fails before any state accepted; we break after one character, not mandatory, and count it in `stallCount()` (the user's pick). Unicode's machine never stalls on its test.
 - **Cost:** grows with the text broken so far, as layout asks; the characters read past a break are read again by the next call. No allocation, a few words of state, nothing at idle. `LineBreaker(text, machine)` runs another machine, as the tests' stalling one.
 ## Speed
