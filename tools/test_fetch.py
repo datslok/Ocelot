@@ -1,5 +1,5 @@
 """Tests of tools/fetch.py, which checks and unpacks the pinned releases tools/fetch_sdl.py, fetch_ucd.py,
-fetch_fonttools.py and fetch_fonts.py download.
+fetch_fonttools.py, fetch_fonts.py and fetch_break_machines.py download.
 
 Run from the repo root: python -I tools/test_fetch.py (docs/architecture/build.md)
 """
@@ -17,6 +17,7 @@ TOOLS_FOLDER = Path(__file__).resolve().parent
 sys.path.insert(0, str(TOOLS_FOLDER))
 
 import fetch  # noqa: E402
+import fetch_break_machines  # noqa: E402
 import fetch_fonts  # noqa: E402
 import fetch_fonttools  # noqa: E402
 import fetch_sdl  # noqa: E402
@@ -60,19 +61,21 @@ class Checksum(FetchTest):
         with self.assertRaises(fetch.FetchError):
             fetch.check_sha256(archive, "0" * 64)
 
-    # Each script pins a version, a 64-digit checksum and the URL of that version; fetch_fonts.py one of each a font.
+    # Each script pins a version, a 64-digit checksum and the URL of that version; a list of downloads one of each a
+    # download.
     def test_each_release_is_pinned(self):
         for script in (fetch_sdl, fetch_ucd, fetch_fonttools):
             self.assertEqual(len(script.SHA256), 64, script.__name__)
             self.assertIn(script.VERSION, script.URL, script.__name__)
-        for font in fetch_fonts.FONTS:
-            self.assertEqual(len(font.sha256), 64, font.name)
-            self.assertIn(font.version, font.url, font.name)
+        for download in fetch_fonts.FONTS + fetch_break_machines.MACHINES:
+            self.assertEqual(len(download.sha256), 64, download.name)
+            self.assertIn(download.version, download.url, download.name)
 
-    # Each font lands in a folder of its own, since each folder holds one stamp.
-    def test_each_font_has_its_own_folder(self):
-        folders = [font.folder for font in fetch_fonts.FONTS]
-        self.assertEqual(len(folders), len(set(folders)))
+    # Each download of a list lands in a folder of its own, since each folder holds one stamp.
+    def test_each_download_has_its_own_folder(self):
+        for downloads in (fetch_fonts.FONTS, fetch_break_machines.MACHINES):
+            folders = [download.folder for download in downloads]
+            self.assertEqual(len(folders), len(set(folders)))
 
 
 class UnpackTar(FetchTest):

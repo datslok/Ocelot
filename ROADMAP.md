@@ -80,11 +80,11 @@ Milestone: a paragraph in a system font, crisp at any size.
   - [x] 5. Hot files at `-O2` in debug; microseconds a glyph measured
     - [x] 5a. `benchmarks/glyph_benchmark`: microseconds a glyph (flatten, fill, blend, cache hit), median of rounds
     - [x] 5b. `-O2` in debug not needed: a debug first paint of 300 glyphs takes about 4 ms
-- [ ] Line breaking (UAX 14) by Unicode's state machine: `line-breaking`, [plan](docs/research/LINE_BREAKING.md)
-  - [ ] 1. The PRI #555 draft files fetched by SHA-256 beside the UCD
-  - [ ] 2. Generated tables: a code point trie of the machine's symbols (their set expressions over the UCD), its transitions
-  - [ ] 3. The breaker: each break, allowed or mandatory, over code points; all of `LineBreakTest.txt` passing
-  - [ ] 4. Speed: one symbol a character measured against four property lookups
+- [x] Line breaking (UAX 14) by Unicode's state machine: `line-breaking`, [plan](docs/research/LINE_BREAKING.md)
+  - [x] 1. The PRI #555 draft files fetched by SHA-256 beside the UCD
+  - [x] 2. Generated tables: a code point trie of the machine's symbols (their set expressions over the UCD), its transitions
+  - [x] 3. The breaker: each break, allowed or mandatory, over UTF-16, one at a time; all of `LineBreakTest.txt` passing
+  - [x] 4. Speed: one symbol a character measured against four property lookups
 - [ ] Latin shaping, every feature CSS requires: `latin-shaping`, [plan](docs/research/SHAPING.md)
   - [ ] 1. `uharfbuzz` fetched by SHA-256 as the tests' oracle; a run of text to glyphs, advances and kerning
   - [ ] 2. Glyph classes from General_Category when a font has no GDEF's, as HarfBuzz, so kerning skips marks

@@ -68,7 +68,7 @@ def unformatted(root):
     for first in range(0, len(paths), FILES_PER_RUN):
         batch = paths[first:first + FILES_PER_RUN]
         result = subprocess.run([program, "--dry-run", "--Werror", f"--style=file:{root / '.clang-format'}", *batch],
-                                cwd=root, capture_output=True, text=True)
+                                cwd=root, capture_output=True, encoding="utf-8", errors="replace")
         complaints = {match.group(1).replace("\\", "/") for match in COMPLAINT.finditer(result.stderr)}
         # A failure naming no file is clang-format's own (a bad .clang-format): never a pass.
         if result.returncode != 0 and not complaints:

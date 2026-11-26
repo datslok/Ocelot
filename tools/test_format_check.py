@@ -60,6 +60,14 @@ class Check(unittest.TestCase):
         self.assertIn("src/base/a.cpp", problems[0])
         self.assertIn("tests/b.h", problems[1])
 
+    # clang-format quotes the lines it would change, in UTF-8. Read in Windows' codepage, a byte it has no character
+    # for (0x81 in U+0E01's E0 B8 81) stopped the check.
+    def test_unformatted_file_beyond_latin_is_named(self):
+        root = self.repo({"benchmarks/a.cpp": 'const char16_t* thai = u"ก";      int x=1;\n'})
+        problems = format_check.unformatted(root)
+        self.assertEqual(len(problems), 1, problems)
+        self.assertIn("benchmarks/a.cpp", problems[0])
+
     def test_files_not_ours_to_format_are_skipped(self):
         root = self.repo({"build/debug/x.cpp": UNFORMATTED, "external/lib/y.cpp": UNFORMATTED,
                           "tools/z.py": UNFORMATTED})

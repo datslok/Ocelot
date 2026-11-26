@@ -63,6 +63,8 @@ add_executable(tests
     unicode_checks.cpp
     code_point_trie_test.cpp
     unicode_properties_test.cpp
+    line_break_machine_test.cpp
+    line_breaker_test.cpp
     byte_view_test.cpp
     font_builder.cpp
     font_dump.cpp
