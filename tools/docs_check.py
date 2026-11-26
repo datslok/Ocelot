@@ -102,7 +102,8 @@ def budget_of(path):
         return README_KILOBYTES
     if re.fullmatch(r"docs/(architecture|research)/[^/]+\.md", path):
         return REFERENCE_FILE_KILOBYTES
-    if path == "docs/BUILDLOG.md":
+    # The build log's index and each of its parts.
+    if path == "docs/BUILDLOG.md" or re.fullmatch(r"docs/buildlog/[^/]+\.md", path):
         return LOG_PART_KILOBYTES
     return None
 

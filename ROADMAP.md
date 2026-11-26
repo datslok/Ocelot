@@ -42,6 +42,7 @@ Milestone: a paragraph in a system font, crisp at any size.
 
 - [x] UTF-8 decoding and encoding to the Encoding spec (U+FFFD per broken sequence): `repo-setup`
 - [x] Hook: a code commit on a feature branch changes `ROADMAP.md`; rule 2 names steps split midway: `roadmap-check`
+- [x] The build log in parts of at most 30 KB, each checked (`docs/buildlog/`): `glyph-rasterizer`
 - [x] Unicode data generated from the UCD: `unicode-data`, [plan](docs/research/UNICODE.md)
   - [x] 1. `tools/fetch_ucd.py`: Unicode 18.0's `UCD.zip`, SHA-256 checked, unpacked beside SDL
   - [x] 2. `tools/generate_unicode.py`: code point tries (10:6 over the BMP, blocks shared) as C++, at build time
