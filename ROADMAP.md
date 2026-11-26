@@ -86,12 +86,14 @@ Milestone: a paragraph in a system font, crisp at any size.
   - [x] 3. The breaker: each break, allowed or mandatory, over UTF-16, one at a time; all of `LineBreakTest.txt` passing
   - [x] 4. Speed: one symbol a character measured against four property lookups
 - [ ] Latin shaping, every feature CSS requires: `latin-shaping`, [plan](docs/research/SHAPING.md)
-  - [ ] 1. HarfBuzz as the tests' oracle; a run of text to glyphs, advances and kerning
+  - [x] 1. HarfBuzz as the tests' oracle; a run of text to glyphs, advances and kerning
     - [x] 1a. HarfBuzz 15.2.0 fetched by SHA-256, built from its one-file source as a library only the tests link
     - [x] 1b. `text::Shaper`: UTF-16 to glyphs, clusters, advances, kerning; symbol fonts' cmap; HarfBuzz's in every font
     - [x] 1c. The tests' text lines drawn shaped; their reference pictures saved again on the user's go
-    - [ ] 1d. HarfBuzz's fallbacks: spaces a font lacks drawn as its space, sized from the em; default-ignorables hidden
-  - [ ] 2. Glyph classes from General_Category when a font has no GDEF's, marks' advances zeroed, as HarfBuzz
+    - [x] 1d. HarfBuzz's fallbacks: missing spaces as the font's space, sized from the em; U+2011 as U+2010; ignorables hidden
+  - [ ] 2. Marks as HarfBuzz treats them
+    - [ ] 2a. Glyph classes from General_Category when a font has no GDEF's, marks' advances zeroed
+    - [ ] 2b. Grapheme clusters: marks, ZWJ, variation selectors and tags merged into the cluster before
   - [ ] 3. GSUB single, multiple and ligature substitutions: `ccmp`, `locl`, `rlig`, `liga`, `clig`
   - [ ] 4. GSUB contextual and chained contextual substitutions: `calt`, the rest of `ccmp`
   - [ ] 5. GPOS mark attachment (`mark`, `mkmk`), HarfBuzz's fallback placement, composing marks the font has

@@ -9,6 +9,7 @@
 
 #include <cstdint>
 #include <expected>
+#include <initializer_list>
 #include <span>
 #include <vector>
 
@@ -28,9 +29,10 @@ struct ShapedGlyph {
 
 /*
  * Left-to-right runs of one font and script to glyphs (docs/architecture/shaping.md): each character to its glyph by
- * cmap, its advance from hmtx, then the run kerned. No substitutions or mark placement yet (the roadmap's Latin
- * shaping pieces). Read once per font and script; views the font file's bytes, which must outlive it. Not shared
- * between threads: it keeps its working space between runs, so shaping allocates nothing once that has grown.
+ * cmap, or HarfBuzz's fallback for a space or U+2011 the font lacks, its advance from hmtx, then the run kerned and
+ * default-ignorables hidden. No substitutions or mark placement yet (the roadmap's Latin shaping pieces). Read once per
+ * font and script; views the font file's bytes, which must outlive it. Not shared between threads: it keeps its working
+ * space between runs, so shaping allocates nothing once that has grown.
  */
 class Shaper {
 public:
@@ -38,16 +40,26 @@ public:
     static std::expected<Shaper, FontError> read(const Font& font, std::uint32_t scriptTag);
 
     // The run's glyphs into out, cleared first: one a code point, a surrogate alone read as U+FFFD, as HarfBuzz
-    // replaces it. A run past 2^32 code units is the caller's bug and throws std::length_error.
+    // replaces it; a default-ignorable left out only when the font has no space glyph to show it as. A run past 2^32
+    // code units is the caller's bug and throws std::length_error.
     void shape(std::span<const char16_t> run, std::vector<ShapedGlyph>& out);
 
 private:
-    Shaper(CharacterMap map, GlyphData glyphs, Kerning kerning);
+    Shaper(CharacterMap map, GlyphData glyphs, Kerning kerning, std::uint16_t unitsPerEm);
+
+    ShapedGlyph glyphFor(char32_t codePoint, std::uint32_t cluster) const;
+    std::int32_t advanceOf(std::uint16_t glyph) const;
+    std::int32_t fallbackSpaceAdvance(char32_t space) const;
+    std::int32_t firstAdvanceOf(std::initializer_list<char32_t> characters, std::int32_t fallback) const;
+    void hideDefaultIgnorables(std::vector<ShapedGlyph>& out) const;
 
     CharacterMap map;
     GlyphData glyphs;
     Kerning kerning;
-    std::vector<std::uint16_t> glyphIds;
+    std::uint16_t unitsPerEm;
+    // The font's U+0020 glyph, 0 when it has none: what fallback spaces and default-ignorables are drawn as.
+    std::uint16_t spaceGlyph;
+    std::vector<GlyphToKern> glyphsToKern;
     std::vector<ValueRecord> adjustments;
 };
 

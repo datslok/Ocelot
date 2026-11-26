@@ -57,6 +57,12 @@ class Binary(unittest.TestCase):
         self.assertEqual(ranges, [(0, 0x10FFFF, "No"), (0xA9, 0xA9, "Yes"), (0x1F000, 0x1F0FF, "Yes")])
         self.assertEqual(generate_unicode.value_names(ranges), ["No", "Yes"])
 
+    # DerivedCoreProperties.txt also lists an enumerated property, in three fields, with an @missing line of its own.
+    def test_enumerated_lines_left_out(self):
+        text = "# @missing: 0000..10FFFF; InCB; None\n00AD ; Default_Ignorable_Code_Point\n094D ; InCB; Linker\n"
+        ranges = parse_binary(text, "Default_Ignorable_Code_Point")
+        self.assertEqual(ranges, [(0, 0x10FFFF, "No"), (0xAD, 0xAD, "Yes")])
+
     # A misspelt property would give a table of No everywhere.
     def test_property_not_in_the_file(self):
         with self.assertRaises(GenerateError):

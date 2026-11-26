@@ -39,26 +39,26 @@ std::vector<PairLookup> kernLookups(const LayoutTable& gpos, std::uint32_t scrip
 }
 
 // HarfBuzz's forward pass of a pair lookup (apply_forward, PairPosFormat1 and 2's apply) and of a kern subtable
-// (hb_kern_machine_t): a glyph skipped starts no pair; else its pair is the next glyph not skipped. A pair that does
-// not match moves on one glyph; one that matches moves on to its second glyph, or past it when the pair positions
-// the second glyph too. A kern subtable moves on to the second glyph either way, the same, as the glyphs between are
-// skipped.
-void forwardPass(std::span<const std::uint16_t> glyphs, std::span<ValueRecord> adjustments, auto skips,
+// (hb_kern_machine_t): a glyph skipped starts no pair; else its pair is the next glyph neither skipped nor
+// default-ignorable. A pair that does not match moves on one glyph; one that matches moves on to its second glyph, or
+// past it when the pair positions the second glyph too. A kern subtable moves on to the second glyph either way, the
+// same, as the glyphs between are skipped.
+void forwardPass(std::span<const GlyphToKern> glyphs, std::span<ValueRecord> adjustments, auto skips,
                  auto adjustmentOf) {
     std::size_t first = 0;
     while (first < glyphs.size()) {
-        if (skips(glyphs[first])) {
+        if (skips(glyphs[first].glyph)) {
             ++first;
             continue;
         }
         std::size_t second = first + 1;
-        while (second < glyphs.size() && skips(glyphs[second])) {
+        while (second < glyphs.size() && (skips(glyphs[second].glyph) || glyphs[second].defaultIgnorable)) {
             ++second;
         }
         if (second == glyphs.size()) {
             return;
         }
-        const std::optional<PairAdjustment> adjustment = adjustmentOf(glyphs[first], glyphs[second]);
+        const std::optional<PairAdjustment> adjustment = adjustmentOf(glyphs[first].glyph, glyphs[second].glyph);
         if (!adjustment) {
             ++first;
             continue;
@@ -88,7 +88,7 @@ Kerning Kerning::read(const Font& font, std::uint32_t scriptTag) {
 
 // GPOS's lookups in LookupList order, or the kern table's subtables in the file's order, each over the whole run
 // before the next (GPOS #lookup-table), so their values add.
-void Kerning::apply(std::span<const std::uint16_t> glyphs, std::span<ValueRecord> adjustments) const {
+void Kerning::apply(std::span<const GlyphToKern> glyphs, std::span<ValueRecord> adjustments) const {
     if (glyphs.size() != adjustments.size()) {
         throw std::invalid_argument("kerning's glyphs and adjustments of two lengths");
     }

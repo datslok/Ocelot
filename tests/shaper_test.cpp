@@ -36,8 +36,16 @@ const char16_t loneLow[] = {u'A', 0xDE00};
 const char16_t highLast[] = {0xD83D};
 
 // Texts every font is shaped with: letters, the pairs fonts kern most, digits, punctuation, a pair of surrogates and
-// lone ones. Only ASCII besides: HarfBuzz decomposes accented letters a font lacks, which comes with marks.
+// lone ones; every space HarfBuzz falls back for, U+2011, default-ignorables between letters and between a kerned
+// pair, those HarfBuzz draws anyway. No other letters past ASCII: HarfBuzz decomposes accented letters a font lacks,
+// which comes with marks. No default-ignorable HarfBuzz merges into the cluster before (ZWJ, marks, variation
+// selectors, tags): grapheme clusters come with marks.
 const std::vector<std::u16string_view> comparedTexts = {
+    u"a\u2000b\u2001c\u2002d\u2003e\u2004f\u2005g\u2006h\u2007i\u2008j",
+    u"j\u2009k\u200Al\u202Fm\u205Fn\u3000o\u00A0p\u1680q",
+    u"non\u2011breaking \u2010 hyphens",
+    u"A\u200BV A\u00ADV soft\u00ADhyphen \u200E\u200F\u202A\u202E\u2060\u2066\uFEFF x\u200Cy",
+    u"\uFFF0x\U0001D173y\U000E0001z \u115F\u3164\uFFA0\U0001BCA0",
     u"The quick brown fox jumps over the lazy dog.",
     u"AVAWAY To Ta Te Tr Ty Va We Yo LT LV L' F. P, r. y. AVATAR WAVE",
     u"0123456789 (1,234.56) +-=*/ $%&@# 10:45 1/2",
@@ -135,6 +143,77 @@ TEST(shaperReplacesLoneSurrogates) {
     CHECK_EQUAL(high[2].cluster, 2u);
     CHECK_EQUAL(shaped(shaper, loneLow)[1].glyph, replacement);
     CHECK_EQUAL(shaped(shaper, highLast)[0].glyph, replacement);
+}
+
+// Ahem lacks U+2000 but has U+2002, its canonical decomposition; it lacks U+205F, drawn as its space at 4/18 em.
+TEST(shaperFallsBackForSpaces) {
+    const test::OpenedFont ahem(test::ahem);
+    REQUIRE(ahem.glyph(0x2000) == 0 && ahem.glyph(0x205F) == 0);
+    text::Shaper shaper = ahem.latinShaper();
+    const auto glyphs = shaped(shaper, std::u16string_view(u"\u2000\u205F"));
+    REQUIRE(glyphs.size() == 2);
+    CHECK_EQUAL(glyphs[0].glyph, ahem.glyph(0x2002));
+    CHECK_EQUAL(glyphs[1].glyph, ahem.glyph(U' '));
+    CHECK_EQUAL(glyphs[1].xAdvance, 1000 * 4 / 18);
+}
+
+// Default-ignorables HarfBuzz merges into the cluster before, which the compared texts leave out (ZWJ, CGJ, a
+// variation selector), are hidden all the same: the space glyph, no advance.
+TEST(shaperHidesJoinersAndMarks) {
+    const test::OpenedFont dejaVu(test::dejaVuSans);
+    text::Shaper shaper = dejaVu.latinShaper();
+    const auto glyphs = shaped(shaper, std::u16string_view(u"a\u200Db\u034Fc\uFE0F"));
+    REQUIRE(glyphs.size() == 6);
+    for (std::size_t index : {1u, 3u, 5u}) {
+        CHECK_EQUAL(glyphs[index].glyph, dejaVu.glyph(U' '));
+        CHECK_EQUAL(glyphs[index].xAdvance, 0);
+    }
+}
+
+// A font with no space glyph: default-ignorables are left out, the ones leading giving their cluster to the first
+// glyph, and a space it lacks stays .notdef. Glyph 1 is A.
+TEST(shaperWithoutSpaceGlyph) {
+    const std::vector<std::uint8_t> square = test::simpleGlyph({{{0, 0}, {200, 0}, {200, 200}, {0, 200}}});
+    auto tables = test::fontWithGlyphs({{}, square});
+    tables = test::withTable(tables, test::cmapTable({{.subtable = test::format4Subtable({
+                                                           {.startCode = 0x41, .endCode = 0x41, .idDelta = 1 - 0x41},
+                                                           {.startCode = 0xFFFF, .endCode = 0xFFFF, .idDelta = 1},
+                                                       })}}));
+    const test::OpenedFont font(test::fontFile(tables));
+    text::Shaper shaper = font.latinShaper();
+    const std::u16string_view text = u"\u200B\u200BA\u200BA\u2003A";
+    const auto glyphs = shaped(shaper, text);
+    REQUIRE(glyphs.size() == 4);
+    CHECK_EQUAL(glyphs[0].cluster, 0u);
+    CHECK_EQUAL(glyphs[1].cluster, 4u);
+    CHECK_EQUAL(glyphs[2].glyph, 0);
+    CHECK_EQUAL(differenceFromHarfBuzz(shaper, font.bytes, 0, text), "");
+}
+
+// A pair whose first glyph is a default-ignorable's, moving it right: hidden, it keeps no x offset, as HarfBuzz.
+// U+200B is glyph 1, B glyph 2, the space glyph 3.
+TEST(shaperHiddenGlyphKeepsNoOffset) {
+    auto tables = test::fontWithGlyphs({{}, {}, {}, {}});
+    tables =
+        test::withTable(tables, test::cmapTable({{.subtable = test::format4Subtable({
+                                                      {.startCode = 0x20, .endCode = 0x20, .idDelta = 3 - 0x20},
+                                                      {.startCode = 0x42, .endCode = 0x42, .idDelta = 2 - 0x42},
+                                                      {.startCode = 0x200B, .endCode = 0x200B, .idDelta = 1 - 0x200B},
+                                                      {.startCode = 0xFFFF, .endCode = 0xFFFF, .idDelta = 1},
+                                                  })}}));
+    // Value format 0x0001: x placement.
+    const std::vector<std::uint8_t> pairs = test::pairPosFormat1(0x0001, 0, test::coverageFormat1({1}),
+                                                                 {{{.secondGlyph = 2, .first = {.xPlacement = 50}}}});
+    tables = test::withTable(tables,
+                             test::layoutTable({{.tag = "latn", .defaultFeatures = {{0}}}},
+                                               {{.tag = "kern", .lookups = {0}}}, {{.type = 2, .subtables = {pairs}}}));
+    const test::OpenedFont font(test::fontFile(tables));
+    text::Shaper shaper = font.latinShaper();
+    const std::u16string_view text = u"\u200BB";
+    const auto glyphs = shaped(shaper, text);
+    REQUIRE(glyphs.size() == 2);
+    CHECK(glyphs[0] == (text::ShapedGlyph{.glyph = 3, .cluster = 0, .xAdvance = 0}));
+    CHECK_EQUAL(differenceFromHarfBuzz(shaper, font.bytes, 0, text), "");
 }
 
 // DejaVu Sans kerns A against V by GPOS: A's advance shortened.

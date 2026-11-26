@@ -25,4 +25,5 @@ add_library(text STATIC
 target_link_libraries(text PUBLIC
     base
     core
+    unicode
 )

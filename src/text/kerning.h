@@ -11,6 +11,13 @@
 
 namespace text {
 
+// A glyph to kern and whether it stands for a default-ignorable character, which no pair takes as its second glyph:
+// HarfBuzz's matcher skips them (may_skip in hb-ot-layout-gsubgpos.hh), so A, U+200B, V kerns as AV.
+struct GlyphToKern {
+    std::uint16_t glyph = 0;
+    bool defaultIgnorable = false;
+};
+
 // A font's kerning for one script: GPOS's kern feature's pair lookups in the order they run, or else the kern table's
 // subtables; and GDEF's classes that say which glyphs each skips. Read once per font and script; views the font
 // file's bytes, which must outlive it.
@@ -25,7 +32,7 @@ public:
     static Kerning read(const Font& font, std::uint32_t scriptTag);
 
     // Adds each glyph's kerning to its adjustment, the glyphs in logical order; the two spans must be of one length.
-    void apply(std::span<const std::uint16_t> glyphs, std::span<ValueRecord> adjustments) const;
+    void apply(std::span<const GlyphToKern> glyphs, std::span<ValueRecord> adjustments) const;
 
     // How many GPOS pair lookups it runs.
     std::size_t lookupCount() const {

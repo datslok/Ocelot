@@ -1,6 +1,7 @@
 #include "test.h"
 #include "unicode_checks.h"
 
+#include "unicode/default_ignorable_code_point.h"
 #include "unicode/east_asian_width.h"
 #include "unicode/extended_pictographic.h"
 #include "unicode/general_category.h"
@@ -95,4 +96,17 @@ TEST(extendedPictographicKnownCharacters) {
     CHECK(unicode::isExtendedPictographic(0x1FFFD));
     CHECK(!unicode::isExtendedPictographic(U'A'));
     CHECK(!unicode::isExtendedPictographic(U'一'));
+}
+
+// DerivedCoreProperties.txt: the soft hyphen, zero-width space, joiners and marks, variation selectors and the
+// reserved E0000..E0FFF are default-ignorable; the space, letters and a visible format-like character are not. Read
+// from its binary lines only, past the file's enumerated InCB lines.
+TEST(defaultIgnorableKnownCharacters) {
+    for (char32_t ignorable :
+         {0x00ADu, 0x034Fu, 0x115Fu, 0x200Bu, 0x200Du, 0x2065u, 0xFE0Fu, 0xFEFFu, 0xE0000u, 0xE0FFFu}) {
+        CHECK(unicode::isDefaultIgnorableCodePoint(ignorable));
+    }
+    for (char32_t visible : {0x0020u, 0x0041u, 0x00ACu, 0x00AEu, 0x0915u, 0x2010u, 0x1D172u, 0xE1000u}) {
+        CHECK(!unicode::isDefaultIgnorableCodePoint(visible));
+    }
 }

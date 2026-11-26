@@ -32,15 +32,15 @@ TEST(harfBuzzCountsClustersInCodeUnits) {
 // DejaVu Sans kerns A against V: HarfBuzz's advance is hmtx's plus what our own kerning adds.
 TEST(harfBuzzKernsAsOurKerning) {
     const test::OpenedFont dejaVu(test::dejaVuSans);
-    const std::array<std::uint16_t, 2> pair = {dejaVu.glyph(U'A'), dejaVu.glyph(U'V')};
+    const std::array<text::GlyphToKern, 2> pair = {{{.glyph = dejaVu.glyph(U'A')}, {.glyph = dejaVu.glyph(U'V')}}};
     std::array<text::ValueRecord, 2> adjustments{};
     text::Kerning::read(dejaVu.font, text::tagOf("latn")).apply(pair, adjustments);
     CHECK(adjustments[0].xAdvance != 0);
 
     const auto glyphs = test::shapeWithHarfBuzz(dejaVu.bytes, 0, u"AV");
     CHECK_EQUAL(glyphs.size(), 2u);
-    CHECK_EQUAL(glyphs[0].xAdvance, dejaVu.glyphs.metrics(pair[0]).advanceWidth + adjustments[0].xAdvance);
-    CHECK_EQUAL(glyphs[1].xAdvance, dejaVu.glyphs.metrics(pair[1]).advanceWidth + adjustments[1].xAdvance);
+    CHECK_EQUAL(glyphs[0].xAdvance, dejaVu.glyphs.metrics(pair[0].glyph).advanceWidth + adjustments[0].xAdvance);
+    CHECK_EQUAL(glyphs[1].xAdvance, dejaVu.glyphs.metrics(pair[1].glyph).advanceWidth + adjustments[1].xAdvance);
 }
 
 // DejaVu Sans makes fi one glyph by liga, which HarfBuzz's defaults run and kerningOnly turns off.

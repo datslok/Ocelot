@@ -5,7 +5,7 @@ CMake runs it at build time:
     python -I tools/generate_unicode.py <ranges file> <name> <output folder> [--binary <Property_Name>]
 The C++ names come from <name>, in namespace unicode (docs/architecture/unicode.md): line_break gives
 enum class LineBreak, lineBreak(codePoint), lineBreakNames and lineBreakTrie. With --binary the file names several
-properties, as emoji-data.txt does: the lines naming that one are Yes, the rest No, and the function is
+properties, as emoji-data.txt and DerivedCoreProperties.txt do: the lines naming that one are Yes, the rest No, and the function is
 isExtendedPictographic(codePoint), returning bool.
 """
 
@@ -47,15 +47,23 @@ def parse_line(line, where):
     return first, last, fields[1]
 
 
-def read_lines(text, source):
-    """The file's @missing lines and its data lines, each as parsed ranges in file order."""
+def field_count(line):
+    return len(line.split("#", 1)[0].split(";"))
+
+
+def read_lines(text, source, binary_only=False):
+    """The file's @missing lines and its data lines, each as parsed ranges in file order. With binary_only, lines of
+    three fields are left out: files of binary properties also list enumerated ones as "range ; property ; value", as
+    DerivedCoreProperties.txt lists Indic_Conjunct_Break (UAX #44 §4.2.4, https://www.unicode.org/reports/tr44/)."""
     missing = []
     data = []
     for number, line in enumerate(text.splitlines(), start=1):
         where = f"{source}:{number}"
         if line.startswith(MISSING_PREFIX):
-            missing.append(parse_line(line[len(MISSING_PREFIX) :], where))
-        elif line.split("#", 1)[0].strip():
+            content = line[len(MISSING_PREFIX) :]
+            if not (binary_only and field_count(content) == 3):
+                missing.append(parse_line(content, where))
+        elif line.split("#", 1)[0].strip() and not (binary_only and field_count(line) == 3):
             data.append(parse_line(line, where))
     return missing, data
 
@@ -84,9 +92,9 @@ def enumerated_ranges(text, source):
 
 
 def binary_ranges(text, source, property_name):
-    """One binary property of a file listing several, as emoji-data.txt: its lines are Yes, and "All omitted code
-    points have <property>=No", as the file says of each."""
-    _, data = read_lines(text, source)
+    """One binary property of a file listing several, as emoji-data.txt and DerivedCoreProperties.txt: its lines are
+    Yes, and "All omitted code points have <property>=No", as the file says of each."""
+    _, data = read_lines(text, source, binary_only=True)
     picked = [(first, last, "Yes") for first, last, value in data if value == property_name]
     if not picked:
         raise GenerateError(f"{source}: no lines for {property_name}")

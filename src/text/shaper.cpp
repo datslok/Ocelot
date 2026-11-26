@@ -1,8 +1,11 @@
 #include "text/shaper.h"
 
 #include "base/utf16.h"
+#include "unicode/default_ignorable_code_point.h"
 
+#include <cstddef>
 #include <limits>
+#include <optional>
 #include <stdexcept>
 #include <utility>
 
@@ -11,6 +14,70 @@ namespace text {
 namespace {
 
 constexpr char32_t replacementCharacter = 0xFFFD;
+constexpr char32_t space = 0x0020;
+constexpr char32_t hyphen = 0x2010;
+constexpr char32_t nonBreakingHyphen = 0x2011;
+
+// U+2000 EN QUAD and U+2001 EM QUAD decompose canonically to U+2002 EN SPACE and U+2003 EM SPACE (UnicodeData.txt),
+// which HarfBuzz tries before the space fallback (decompose in hb-ot-shape-normalize.cc); 0 for any other character.
+char32_t canonicalSpace(char32_t codePoint) {
+    switch (codePoint) {
+    case 0x2000:
+        return 0x2002;
+    case 0x2001:
+        return 0x2003;
+    default:
+        return 0;
+    }
+}
+
+// The spaces HarfBuzz draws as the font's U+0020 when the font lacks them (hb_unicode_funcs_t::space_fallback_type,
+// "all GC=Zs chars that can use a fallback"): U+1680 OGHAM SPACE MARK is the one Zs left out.
+bool hasSpaceFallback(char32_t codePoint) {
+    switch (codePoint) {
+    case 0x00A0:
+    case 0x202F:
+    case 0x205F:
+    case 0x3000:
+        return true;
+    default:
+        return codePoint >= 0x2000 && codePoint <= 0x200A;
+    }
+}
+
+// The em divided by this for the spaces sized as a fraction of it, else 0.
+std::int32_t emDivisorOf(char32_t space) {
+    switch (space) {
+    case 0x2001: // EM QUAD
+    case 0x2003: // EM SPACE
+    case 0x3000: // IDEOGRAPHIC SPACE
+        return 1;
+    case 0x2000: // EN QUAD
+    case 0x2002: // EN SPACE
+        return 2;
+    case 0x2004: // THREE-PER-EM SPACE
+        return 3;
+    case 0x2005: // FOUR-PER-EM SPACE
+        return 4;
+    case 0x2009: // THIN SPACE
+        return 5;
+    case 0x2006: // SIX-PER-EM SPACE
+        return 6;
+    case 0x200A: // HAIR SPACE
+        return 16;
+    default:
+        return 0;
+    }
+}
+
+// Default_Ignorable_Code_Point but the four Hangul fillers, which "Uniscribe has implemented ... with regular spacing
+// glyphs, and that's the way fonts are made to work", and U+1BCA0..U+1BCA3 (harfbuzz issue 503): HarfBuzz draws those
+// (hb_unicode_funcs_t::is_default_ignorable).
+bool isHiddenWhenShaped(char32_t codePoint) {
+    const bool hangulFiller = codePoint == 0x115F || codePoint == 0x1160 || codePoint == 0x3164 || codePoint == 0xFFA0;
+    const bool shorthandFormat = codePoint >= 0x1BCA0 && codePoint <= 0x1BCA3;
+    return !hangulFiller && !shorthandFormat && unicode::isDefaultIgnorableCodePoint(codePoint);
+}
 
 } // namespace
 
@@ -23,11 +90,12 @@ std::expected<Shaper, FontError> Shaper::read(const Font& font, std::uint32_t sc
     if (!glyphs) {
         return std::unexpected(glyphs.error());
     }
-    return Shaper(std::move(*map), std::move(*glyphs), Kerning::read(font, scriptTag));
+    return Shaper(std::move(*map), std::move(*glyphs), Kerning::read(font, scriptTag), font.head.unitsPerEm);
 }
 
-Shaper::Shaper(CharacterMap map, GlyphData glyphs, Kerning kerning)
-    : map(std::move(map)), glyphs(std::move(glyphs)), kerning(std::move(kerning)) {}
+Shaper::Shaper(CharacterMap map, GlyphData glyphs, Kerning kerning, std::uint16_t unitsPerEm)
+    : map(std::move(map)), glyphs(std::move(glyphs)), kerning(std::move(kerning)), unitsPerEm(unitsPerEm),
+      spaceGlyph(this->map.glyphFor(space)) {}
 
 void Shaper::shape(std::span<const char16_t> run, std::vector<ShapedGlyph>& out) {
     // Clusters are 32 bits, as HarfBuzz's: a run is a piece of one text node, far shorter.
@@ -35,28 +103,105 @@ void Shaper::shape(std::span<const char16_t> run, std::vector<ShapedGlyph>& out)
         throw std::length_error("a run of more than 2^32 code units");
     }
     out.clear();
-    glyphIds.clear();
+    glyphsToKern.clear();
     for (std::size_t position = 0; position < run.size();) {
         const base::CodePointRead read = base::codePointAt(run, position);
         const char32_t codePoint = base::isSurrogate(read.codePoint) ? replacementCharacter : read.codePoint;
-        const std::uint16_t glyph = map.glyphFor(codePoint);
-        glyphIds.push_back(glyph);
-        out.push_back({
-            .glyph = glyph,
-            .cluster = static_cast<std::uint32_t>(position),
-            .xAdvance = glyphs.metrics(glyph).advanceWidth,
-        });
+        out.push_back(glyphFor(codePoint, static_cast<std::uint32_t>(position)));
+        glyphsToKern.push_back({.glyph = out.back().glyph, .defaultIgnorable = isHiddenWhenShaped(codePoint)});
         position += read.length;
     }
 
-    adjustments.assign(glyphIds.size(), ValueRecord{});
-    kerning.apply(glyphIds, adjustments);
+    adjustments.assign(glyphsToKern.size(), ValueRecord{});
+    kerning.apply(glyphsToKern, adjustments);
     // Horizontal text: yAdvance moves the pen down, which nothing horizontal does (HarfBuzz drops it too).
     for (std::size_t index = 0; index < out.size(); ++index) {
         out[index].xAdvance += adjustments[index].xAdvance;
         out[index].xOffset += adjustments[index].xPlacement;
         out[index].yOffset += adjustments[index].yPlacement;
     }
+    hideDefaultIgnorables(out);
+}
+
+// The character's glyph and advance before kerning: cmap's, else HarfBuzz's fallbacks for a character the font lacks
+// in their order (decompose_current_character in hb-ot-shape-normalize.cc): the canonical decomposition of U+2000 and
+// U+2001, a space as the font's U+0020 sized by its kind, U+2011 as U+2010. Else .notdef.
+ShapedGlyph Shaper::glyphFor(char32_t codePoint, std::uint32_t cluster) const {
+    std::uint16_t glyph = map.glyphFor(codePoint);
+    if (glyph == 0 && canonicalSpace(codePoint) != 0) {
+        glyph = map.glyphFor(canonicalSpace(codePoint));
+    }
+    if (glyph == 0 && spaceGlyph != 0 && hasSpaceFallback(codePoint)) {
+        return {.glyph = spaceGlyph, .cluster = cluster, .xAdvance = fallbackSpaceAdvance(codePoint)};
+    }
+    if (glyph == 0 && codePoint == nonBreakingHyphen) {
+        glyph = map.glyphFor(hyphen);
+    }
+    return {.glyph = glyph, .cluster = cluster, .xAdvance = advanceOf(glyph)};
+}
+
+std::int32_t Shaper::advanceOf(std::uint16_t glyph) const {
+    return glyphs.metrics(glyph).advanceWidth;
+}
+
+// HarfBuzz's width for a space drawn as U+0020 (_hb_ot_shape_fallback_spaces in hb-ot-shape-fallback.cc), in font
+// units: a fraction of the em rounded, 4/18 em truncated, a digit's or a full stop's width, or half the space's.
+std::int32_t Shaper::fallbackSpaceAdvance(char32_t fallbackSpace) const {
+    const std::int32_t spaceAdvance = advanceOf(spaceGlyph);
+    if (const std::int32_t divisor = emDivisorOf(fallbackSpace); divisor != 0) {
+        return (unitsPerEm + divisor / 2) / divisor;
+    }
+    switch (fallbackSpace) {
+    case 0x205F: // MEDIUM MATHEMATICAL SPACE
+        return unitsPerEm * 4 / 18;
+    case 0x2007: // FIGURE SPACE
+        return firstAdvanceOf({U'0', U'1', U'2', U'3', U'4', U'5', U'6', U'7', U'8', U'9'}, spaceAdvance);
+    case 0x2008: // PUNCTUATION SPACE
+        return firstAdvanceOf({U'.', U','}, spaceAdvance);
+    case 0x202F: // NARROW NO-BREAK SPACE: "a percentage of the space width makes more sense. Half is as good as any."
+        return spaceAdvance / 2;
+    default: // NO-BREAK SPACE, as U+0020
+        return spaceAdvance;
+    }
+}
+
+// The advance of the first of the characters the font has, else the fallback.
+std::int32_t Shaper::firstAdvanceOf(std::initializer_list<char32_t> characters, std::int32_t fallback) const {
+    for (char32_t character : characters) {
+        if (const std::uint16_t glyph = map.glyphFor(character); glyph != 0) {
+            return advanceOf(glyph);
+        }
+    }
+    return fallback;
+}
+
+// After kerning, as HarfBuzz (hb_ot_zero_width_default_ignorables, then hb_ot_hide_default_ignorables in
+// hb-ot-shape.cc): a default-ignorable keeps no advance or x offset and is drawn as the font's space, or is left out
+// when the font has none. The y offset stays, as HarfBuzz zeroes only the offset along the line. Ones left out before
+// any glyph kept give the first kept glyph their cluster, so the run still starts at cluster 0; later ones just go,
+// their character joining the cluster before (delete_glyphs_inplace in hb-buffer.cc, its clusters in order).
+void Shaper::hideDefaultIgnorables(std::vector<ShapedGlyph>& out) const {
+    std::size_t kept = 0;
+    std::optional<std::uint32_t> leadingCluster;
+    for (std::size_t index = 0; index < out.size(); ++index) {
+        ShapedGlyph glyph = out[index];
+        if (glyphsToKern[index].defaultIgnorable) {
+            if (spaceGlyph == 0) {
+                if (kept == 0 && !leadingCluster) {
+                    leadingCluster = glyph.cluster;
+                }
+                continue;
+            }
+            glyph.glyph = spaceGlyph;
+            glyph.xAdvance = 0;
+            glyph.xOffset = 0;
+        }
+        if (kept == 0 && leadingCluster) {
+            glyph.cluster = *leadingCluster;
+        }
+        out[kept++] = glyph;
+    }
+    out.resize(kept);
 }
 
 } // namespace text
