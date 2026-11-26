@@ -161,6 +161,7 @@ Milestone: smooth scrolling at the screen's rate on long pages.
 
 - [ ] Vulkan rasterizer for the display list, glyphs from the cache
 - [ ] Layers, tiles, damage tracking, compositor scrolling
+- [ ] CPU-only drawing in game mode (no VRAM, no GPU contention), decided by measuring with a game running
 
 ## Phase 10: Processes and sandbox
 
