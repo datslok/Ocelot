@@ -228,6 +228,28 @@ struct PairPosFormat2 {
 
 std::vector<std::uint8_t> pairPosFormat2(const PairPosFormat2& fields);
 
+struct KernPair {
+    std::uint16_t left = 0;
+    std::uint16_t right = 0;
+    std::int16_t value = 0;
+};
+
+// One kern subtable: format 0's pairs as given (not sorted, so a test can break the order), or for another format
+// these bytes after the header; the length as the pairs' size unless given.
+struct KernSubtableFields {
+    std::uint8_t format = 0;
+    // Microsoft's low byte (horizontal 0x01, minimum 0x02, cross-stream 0x04, override 0x08), or Apple's (vertical
+    // 0x80, cross-stream 0x40, variation 0x20).
+    std::uint8_t coverage = 0x01;
+    std::vector<KernPair> pairs = {};
+    std::vector<std::uint8_t> otherFormat = {};
+    std::optional<std::uint32_t> length = std::nullopt;
+};
+
+// A kern table of these subtables one after the other: Microsoft's header (version 0, 16-bit counts and lengths) or
+// Apple's (version 1.0, 32-bit).
+FontTable kernTable(const std::vector<KernSubtableFields>& subtables, bool apple = false);
+
 // The least a font needs to open: head, hhea and maxp, sorted by tag.
 std::vector<FontTable> minimalFont();
 

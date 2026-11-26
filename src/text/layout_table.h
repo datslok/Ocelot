@@ -48,6 +48,10 @@ public:
     // Whether the ScriptList has a record of the tag, whatever its features.
     bool hasScript(std::uint32_t scriptTag) const;
 
+    // Whether the script's default language system lists a feature of the tag, whatever its lookups: what HarfBuzz
+    // asks before using the kern table (docs/research/KERNING.md).
+    bool hasFeature(std::uint32_t scriptTag, std::uint32_t featureTag) const;
+
     std::uint16_t lookupCount() const {
         return lookupTotal;
     }
@@ -62,6 +66,7 @@ private:
 
     // The Script table of the tag's first record; nothing when none has the tag.
     std::optional<base::ByteView> script(std::uint32_t scriptTag) const;
+    std::vector<base::ByteView> features(std::uint32_t scriptTag, std::uint32_t featureTag) const;
 
     base::ByteView scriptList;
     base::ByteView featureList;

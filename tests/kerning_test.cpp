@@ -317,3 +317,111 @@ TEST(kerningSpansOfTwoLengthsThrow) {
     }
     CHECK(threw);
 }
+
+namespace {
+
+// The font's tables, each a copy of its bytes, as test::fontFile takes them.
+std::vector<test::FontTable> tablesOf(const std::vector<std::uint8_t>& bytes) {
+    const auto font = text::openFont(base::ByteView(bytes));
+    REQUIRE(font.has_value());
+    std::vector<test::FontTable> tables;
+    for (const text::TableRecord& record : font->directory.records) {
+        const auto start = bytes.begin() + static_cast<std::ptrdiff_t>(record.offset);
+        tables.push_back(
+            {.tag = text::tagName(record.tag), .bytes = {start, start + static_cast<std::ptrdiff_t>(record.length)}});
+    }
+    return tables;
+}
+
+// A kern table of one subtable kerning glyphs 1 and 2 by the value.
+test::FontTable kernOneTwoTable(std::int16_t value) {
+    return test::kernTable({{.pairs = {{.left = 1, .right = 2, .value = value}}}});
+}
+
+// Where the kerning comes from: "gpos" lookups, the "kern" table's subtables, or "none".
+std::string sourceOf(const text::Kerning& kerning) {
+    if (kerning.lookupCount() != 0) {
+        return "gpos";
+    }
+    return kerning.kernSubtableCount() != 0 ? "kern" : "none";
+}
+
+} // namespace
+
+// DejaVu Sans without its GPOS kerns by its kern table: one run of every pair of glyphs neither of which is a mark
+// (marks are skipped, as HarfBuzz runs kern), kerned as the dump's kern pairs add up, each value split as HarfBuzz
+// splits it.
+TEST(kerningDejaVuSansByKernTable) {
+    const std::vector<test::FontTable> tables =
+        test::withoutTable(tablesOf(test::readFontBytes(test::dejaVuSans)), "GPOS");
+    const KerningFont font(test::fontFile(tables));
+    const test::FontDump dump = test::readFontDump(test::dejaVuSans);
+    const auto isMark = [&](std::uint16_t glyph) {
+        const auto found = dump.glyphClasses().find(glyph);
+        return found != dump.glyphClasses().end() && found->second == 3;
+    };
+    std::map<std::pair<std::uint16_t, std::uint16_t>, std::int32_t> values;
+    std::vector<std::uint16_t> run;
+    for (const test::DumpedKernPair& pair : dump.kernSubtables()[0].pairs) {
+        values[{pair.left, pair.right}] = static_cast<std::int32_t>(pair.value);
+        if (!isMark(pair.left) && !isMark(pair.right)) {
+            run.push_back(pair.left);
+            run.push_back(pair.right);
+        }
+    }
+    CHECK_EQUAL(run.size(), 2u * 2727u);
+    const text::Kerning kerning = font.read("latn");
+    CHECK_EQUAL(sourceOf(kerning), "kern");
+    std::vector<text::ValueRecord> expected(run.size());
+    for (std::size_t index = 0; index + 1 < run.size(); ++index) {
+        const auto found = values.find({run[index], run[index + 1]});
+        if (found != values.end()) {
+            const std::int32_t firstHalf = found->second >> 1;
+            expected[index].xAdvance += firstHalf;
+            expected[index + 1].xAdvance += found->second - firstHalf;
+            expected[index + 1].xPlacement += found->second - firstHalf;
+        }
+    }
+    const auto adjustments = kerned(kerning, run);
+    std::size_t wrong = 0;
+    for (std::size_t index = 0; index < run.size(); ++index) {
+        wrong += adjustments[index] != expected[index];
+    }
+    CHECK_EQUAL(wrong, 0u);
+}
+
+// GPOS when the chosen script has a kern feature, even one whose lookups are all broken; else the kern table: no
+// GPOS, GPOS refused, no script chosen, or the chosen one without a kern feature.
+TEST(kerningFallsBackToKernTable) {
+    const test::FontTable kern = kernOneTwoTable(-40);
+    const auto withKern = [&](test::FontTable gpos) { return KerningFont({gpos, kern}); };
+    CHECK_EQUAL(sourceOf(withKern(latinLookups({kernOneTwo(-10)})).read("latn")), "gpos");
+    CHECK_EQUAL(sourceOf(withKern(latinLookups({kernOneTwo(-10)})).read("cyrl")), "gpos");
+    auto broken = pairsAfterGlyph1({{2, -10}});
+    broken[1] = 3;
+    CHECK_EQUAL(sourceOf(withKern(latinLookups({{.type = 2, .subtables = {broken}}})).read("latn")), "none");
+    CHECK_EQUAL(sourceOf(withKern(latinLookups({})).read("latn")), "none");
+    CHECK_EQUAL(sourceOf(KerningFont({kern}).read("latn")), "kern");
+    auto version2 = latinLookups({kernOneTwo(-10)});
+    version2.bytes[1] = 2;
+    CHECK_EQUAL(sourceOf(withKern(version2).read("latn")), "kern");
+    CHECK_EQUAL(sourceOf(withKern(gposOfScripts({"grek"}, {kernOneTwo(-10)})).read("cyrl")), "kern");
+    const auto markOnly = test::layoutTable({{.tag = "latn", .defaultFeatures = {{0}}}},
+                                            {{.tag = "mark", .lookups = {0}}}, {kernOneTwo(-10)});
+    CHECK_EQUAL(sourceOf(withKern(markOnly).read("latn")), "kern");
+    CHECK(advancesOf(withKern(markOnly).read("latn"), {1, 2}) == (Advances{-20, -20}));
+    CHECK_EQUAL(sourceOf(KerningFont(std::vector<test::FontTable>{}).read("latn")), "none");
+}
+
+// The kern table skips marks, as HarfBuzz runs it with IgnoreMarks, whatever GDEF says otherwise; its subtables add.
+TEST(kerningKernTableSkipsMarksAndAdds) {
+    const test::FontTable gdef = test::gdefTable({.glyphClassDef = test::classDefFormat1(1, {1, 1, 3})});
+    const KerningFont font({gdef, kernOneTwoTable(-50)});
+    const auto adjustments = kerned(font.read("latn"), {1, 3, 2});
+    CHECK(adjustments[0] == (text::ValueRecord{.xAdvance = -25}));
+    CHECK(adjustments[1] == text::ValueRecord{});
+    CHECK(adjustments[2] == (text::ValueRecord{.xPlacement = -25, .xAdvance = -25}));
+    const KerningFont twoSubtables({test::kernTable(
+        {{.pairs = {{.left = 1, .right = 2, .value = -10}}}, {.pairs = {{.left = 1, .right = 2, .value = -21}}}})});
+    CHECK(advancesOf(twoSubtables.read("latn"), {1, 2}) == (Advances{-16, -15}));
+}

@@ -638,6 +638,39 @@ std::vector<std::uint8_t> pairPosFormat2(const PairPosFormat2& fields) {
     return writer.bytes;
 }
 
+// https://learn.microsoft.com/en-us/typography/opentype/spec/kern and Apple's
+// (https://developer.apple.com/fonts/TrueType-Reference-Manual/RM06/Chap6kern.html): each subtable's header, then
+// format 0's nPairs, searchRange, entrySelector, rangeShift (written zero: no reader of ours uses them) and pairs.
+FontTable kernTable(const std::vector<KernSubtableFields>& subtables, bool apple) {
+    ByteWriter writer;
+    if (apple) {
+        writer.u32(0x00010000).u32(static_cast<std::uint32_t>(subtables.size()));
+    } else {
+        writer.u16(0).u16(static_cast<std::uint16_t>(subtables.size()));
+    }
+    for (const KernSubtableFields& subtable : subtables) {
+        ByteWriter body;
+        if (subtable.format == 0) {
+            body.u16(static_cast<std::uint16_t>(subtable.pairs.size())).zeros(6);
+            for (const KernPair& pair : subtable.pairs) {
+                body.u16(pair.left).u16(pair.right).i16(pair.value);
+            }
+        } else {
+            body.bytes = subtable.otherFormat;
+        }
+        const std::size_t headerSize = apple ? 8 : 6;
+        const std::uint32_t length =
+            subtable.length.value_or(static_cast<std::uint32_t>(headerSize + body.bytes.size()));
+        if (apple) {
+            writer.u32(length).u8(subtable.coverage).u8(subtable.format).u16(0);
+        } else {
+            writer.u16(0).u16(static_cast<std::uint16_t>(length)).u8(subtable.format).u8(subtable.coverage);
+        }
+        append(writer.bytes, body.bytes);
+    }
+    return {.tag = "kern", .bytes = writer.bytes};
+}
+
 std::vector<FontTable> minimalFont() {
     return {headTable(), hheaTable(), maxpTable()};
 }

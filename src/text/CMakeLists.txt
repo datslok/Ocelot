@@ -12,6 +12,7 @@ add_library(text STATIC
     glyph_definitions.cpp
     layout_table.cpp
     pair_lookup.cpp
+    kern_table.cpp
     kerning.cpp
 )
 target_link_libraries(text PUBLIC

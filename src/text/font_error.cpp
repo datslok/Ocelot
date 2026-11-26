@@ -48,6 +48,8 @@ std::string_view nameOf(FontError error) {
         return "BadLayoutTable";
     case FontError::BadLookup:
         return "BadLookup";
+    case FontError::BadKern:
+        return "BadKern";
     }
     return "unknown FontError";
 }

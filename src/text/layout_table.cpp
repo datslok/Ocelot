@@ -162,20 +162,31 @@ bool LayoutTable::hasScript(std::uint32_t scriptTag) const {
     return script(scriptTag).has_value();
 }
 
-std::vector<std::uint16_t> LayoutTable::lookupIndices(std::uint32_t scriptTag, std::uint32_t featureTag) const {
-    std::vector<std::uint16_t> indices;
+// The Feature tables of the tag the script's default language system lists, in its order. Every language system and
+// Feature table was checked when the table was read.
+std::vector<base::ByteView> LayoutTable::features(std::uint32_t scriptTag, std::uint32_t featureTag) const {
+    std::vector<base::ByteView> found;
     const auto scriptTable = script(scriptTag);
     const auto langSys = scriptTable ? defaultLangSys(*scriptTable) : std::nullopt;
     if (!langSys) {
-        return indices;
+        return found;
     }
-    // Every language system and Feature table was checked when the table was read.
     for (std::uint32_t entry = 0; entry < langSys->u16(4); ++entry) {
         const std::uint64_t featureAt = 2 + recordSize * langSys->u16(langSysHeaderSize + 2 * entry);
-        if (featureList.u32(featureAt) != featureTag) {
-            continue;
+        if (featureList.u32(featureAt) == featureTag) {
+            found.push_back(*featureList.sliceFrom(featureList.u16(featureAt + 4)));
         }
-        const base::ByteView feature = *featureList.sliceFrom(featureList.u16(featureAt + 4));
+    }
+    return found;
+}
+
+bool LayoutTable::hasFeature(std::uint32_t scriptTag, std::uint32_t featureTag) const {
+    return !features(scriptTag, featureTag).empty();
+}
+
+std::vector<std::uint16_t> LayoutTable::lookupIndices(std::uint32_t scriptTag, std::uint32_t featureTag) const {
+    std::vector<std::uint16_t> indices;
+    for (const base::ByteView& feature : features(scriptTag, featureTag)) {
         for (std::uint32_t lookup = 0; lookup < feature.u16(2); ++lookup) {
             indices.push_back(feature.u16(featureHeaderSize + 2 * lookup));
         }

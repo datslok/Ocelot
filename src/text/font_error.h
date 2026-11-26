@@ -47,6 +47,8 @@ enum class FontError {
     BadLayoutTable,
     // One lookup's header or subtable offsets break a rule: that lookup alone is dropped.
     BadLookup,
+    // The kern table's header is cut short or of a version we do not read.
+    BadKern,
 };
 
 // The error's name as written above, for messages and tests.

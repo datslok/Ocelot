@@ -118,6 +118,21 @@ TEST(layoutTableHasScript) {
     CHECK(!gpos.hasScript(text::tagOf("DFLT")));
 }
 
+// A script's default language system has a feature of the tag, even one of no lookups; not another script's, nor one
+// it does not list, nor any for a script without a default language system or not listed.
+TEST(layoutTableHasFeature) {
+    const GposFont font(test::layoutTable(
+        {{.tag = "latn", .defaultFeatures = {{0}}}, {.tag = "cyrl", .defaultFeatures = {{1}}}, {.tag = "grek"}},
+        {{.tag = "kern", .lookups = {}}, {.tag = "mark", .lookups = {0}}}, plainLookups(1)));
+    const text::LayoutTable gpos = font.read();
+    CHECK(gpos.hasFeature(text::tagOf("latn"), kern));
+    CHECK(!gpos.hasFeature(text::tagOf("latn"), text::tagOf("mark")));
+    CHECK(gpos.hasFeature(text::tagOf("cyrl"), text::tagOf("mark")));
+    CHECK(!gpos.hasFeature(text::tagOf("cyrl"), kern));
+    CHECK(!gpos.hasFeature(text::tagOf("grek"), kern));
+    CHECK(!gpos.hasFeature(text::tagOf("arab"), kern));
+}
+
 // The first record of a tag listed twice decides.
 TEST(layoutTableFirstScriptRecordWins) {
     const GposFont font(
