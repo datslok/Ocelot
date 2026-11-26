@@ -49,6 +49,15 @@ void recordFailure(std::string_view file, int line, std::string_view message) {
     currentOutcome->failures.push_back(std::format("{}:{}: {}", file, line, message));
 }
 
+std::string readSourceFile(std::string_view pathFromRoot) {
+    const std::string path = std::format("{}/{}", OCELOT_SOURCE_DIR, pathFromRoot);
+    std::ifstream file(path, std::ios::binary);
+    if (!file) {
+        throw std::runtime_error(std::format("cannot read {}", path));
+    }
+    return {std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()};
+}
+
 Outcome runTest(const Test& test) {
     Outcome outcome;
     Outcome* outer = std::exchange(currentOutcome, &outcome);

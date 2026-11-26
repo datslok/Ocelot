@@ -1,0 +1,98 @@
+#include "test.h"
+#include "unicode_checks.h"
+
+#include "unicode/east_asian_width.h"
+#include "unicode/extended_pictographic.h"
+#include "unicode/general_category.h"
+#include "unicode/line_break.h"
+
+#include <algorithm>
+#include <cstdint>
+#include <span>
+#include <string>
+#include <string_view>
+#include <vector>
+
+// The four phase 1 tables, each checked at every code point against the UCD file it was generated from, read again
+// here (tests/unicode_checks.h); then a few characters whose values the specs name, so a file read wrong the same
+// way twice is caught too.
+
+namespace {
+
+void checkEveryCodePoint(const unicode::CodePointTrie& trie, const std::vector<std::uint8_t>& expected) {
+    const test::Mismatches mismatches = test::compareEveryCodePoint(trie, expected);
+    CHECK_EQUAL(mismatches.count, 0);
+    CHECK_EQUAL(mismatches.first, char32_t{0});
+    CHECK_EQUAL(test::trieLayoutProblem(trie), std::string());
+}
+
+std::vector<std::uint8_t> valuesOf(std::string_view file, std::span<const std::string_view> names) {
+    return test::ucdValues(test::readSourceFile(std::string("build/third_party/UCD/") + std::string(file)), names);
+}
+
+} // namespace
+
+TEST(lineBreakEveryCodePoint) {
+    checkEveryCodePoint(unicode::lineBreakTrie, valuesOf("LineBreak.txt", unicode::lineBreakNames));
+}
+
+TEST(eastAsianWidthEveryCodePoint) {
+    checkEveryCodePoint(unicode::eastAsianWidthTrie, valuesOf("EastAsianWidth.txt", unicode::eastAsianWidthNames));
+}
+
+// DerivedGeneralCategory.txt lists every code point itself, with no @missing line: none may be left unlisted.
+TEST(generalCategoryEveryCodePoint) {
+    const std::vector<std::uint8_t> expected =
+        valuesOf("extracted/DerivedGeneralCategory.txt", unicode::generalCategoryNames);
+    CHECK_EQUAL(std::ranges::count(expected, test::unlisted), 0);
+    checkEveryCodePoint(unicode::generalCategoryTrie, expected);
+}
+
+TEST(extendedPictographicEveryCodePoint) {
+    const std::string text = test::readSourceFile("build/third_party/UCD/emoji/emoji-data.txt");
+    checkEveryCodePoint(unicode::extendedPictographicTrie, test::ucdBinaryValues(text, "Extended_Pictographic"));
+}
+
+// UAX #14 classes (https://www.unicode.org/reports/tr14/#Table1). Unicode 18.0 moved SOFT HYPHEN from BA to HH and
+// EN DASH from HH to BA; unassigned code points in the currency block default to PR, in planes 2 and 3 to ID.
+TEST(lineBreakKnownCharacters) {
+    CHECK_EQUAL(unicode::nameOf(unicode::lineBreak(U'A')), std::string_view("AL"));
+    CHECK_EQUAL(unicode::nameOf(unicode::lineBreak(U'­')), std::string_view("HH"));
+    CHECK_EQUAL(unicode::nameOf(unicode::lineBreak(U'–')), std::string_view("BA"));
+    CHECK_EQUAL(unicode::nameOf(unicode::lineBreak(U'—')), std::string_view("B2"));
+    CHECK_EQUAL(unicode::nameOf(unicode::lineBreak(U'一')), std::string_view("ID"));
+    CHECK_EQUAL(unicode::nameOf(unicode::lineBreak(U'\U0001F466')), std::string_view("EB"));
+    CHECK_EQUAL(unicode::nameOf(unicode::lineBreak(0x20C1)), std::string_view("PR"));
+    CHECK_EQUAL(unicode::nameOf(unicode::lineBreak(0x3FFFD)), std::string_view("ID"));
+    CHECK_EQUAL(unicode::nameOf(unicode::lineBreak(U'\U000E0001')), std::string_view("CM"));
+    CHECK_EQUAL(unicode::nameOf(unicode::lineBreak(0x0378)), std::string_view("XX"));
+    CHECK_EQUAL(unicode::nameOf(unicode::lineBreak(0x10FFFF)), std::string_view("XX"));
+}
+
+// UAX #11 (https://www.unicode.org/reports/tr11/): Latin letters narrow, CJK and emoji wide, SOFT HYPHEN ambiguous.
+TEST(eastAsianWidthKnownCharacters) {
+    CHECK_EQUAL(unicode::nameOf(unicode::eastAsianWidth(U'A')), std::string_view("Na"));
+    CHECK_EQUAL(unicode::nameOf(unicode::eastAsianWidth(U'­')), std::string_view("A"));
+    CHECK_EQUAL(unicode::nameOf(unicode::eastAsianWidth(U'一')), std::string_view("W"));
+    CHECK_EQUAL(unicode::nameOf(unicode::eastAsianWidth(U'\U0001F600')), std::string_view("W"));
+    CHECK_EQUAL(unicode::nameOf(unicode::eastAsianWidth(U'\U000E0001')), std::string_view("N"));
+}
+
+TEST(generalCategoryKnownCharacters) {
+    CHECK_EQUAL(unicode::nameOf(unicode::generalCategory(U'A')), std::string_view("Lu"));
+    CHECK_EQUAL(unicode::nameOf(unicode::generalCategory(U'­')), std::string_view("Cf"));
+    CHECK_EQUAL(unicode::nameOf(unicode::generalCategory(U'‐')), std::string_view("Pd"));
+    CHECK_EQUAL(unicode::nameOf(unicode::generalCategory(U'一')), std::string_view("Lo"));
+    CHECK_EQUAL(unicode::nameOf(unicode::generalCategory(0x0378)), std::string_view("Cn"));
+}
+
+// UTS #51 (https://www.unicode.org/reports/tr51/#Emoji_Properties): Extended_Pictographic covers emoji, © and the
+// reserved U+1FC00..U+1FFFD set aside for future ones, not letters; # is Emoji (a keycap's base) but not pictographic.
+TEST(extendedPictographicKnownCharacters) {
+    CHECK(!unicode::isExtendedPictographic(U'#'));
+    CHECK(unicode::isExtendedPictographic(U'©'));
+    CHECK(unicode::isExtendedPictographic(U'\U0001F600'));
+    CHECK(unicode::isExtendedPictographic(0x1FFFD));
+    CHECK(!unicode::isExtendedPictographic(U'A'));
+    CHECK(!unicode::isExtendedPictographic(U'一'));
+}

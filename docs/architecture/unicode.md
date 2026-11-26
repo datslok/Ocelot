@@ -1,0 +1,52 @@
+# Unicode
+
+Covers: `src/unicode/`, `tools/code_point_trie.py`, `tools/generate_unicode.py`, `tools/test_code_point_trie.py`, `tools/test_generate_unicode.py`
+
+Character data generated from the Unicode Character Database, which `tools/fetch_ucd.py` downloads (`build.md`). Why by hand, and how other engines store it: `docs/research/UNICODE.md`.
+
+## The code point trie
+
+`tools/code_point_trie.py` turns one byte for each of the 1114112 code points into a trie; `src/unicode/code_point_trie.h` reads it, inline, the same way. A lookup is two memory reads in the BMP and three above it.
+
+| Code points | Read |
+|---|---|
+| Below U+0080 | `data[c]`: ASCII's two blocks come first and are never shared |
+| Below U+10000 | `data[index[c >> 6] + (c & 63)]` |
+| Below `highStart` | `chunks[(c - 0x10000) >> 12]` gives a chunk in `index`, whose 64 offsets each point to a block in `data` |
+| From `highStart` on, and any number past U+10FFFF | `highValue` |
+
+- **Shared blocks,** as ICU's builder ([umutablecptrie.cpp](https://github.com/unicode-org/icu/blob/main/icu4c/source/common/umutablecptrie.cpp)): a block already anywhere in `data`, at any offset, is read from there, and a new one starts inside the end of `data` where they match; `index` stores each distinct chunk of 64 offsets once. Long runs of one value cost one block. Against blocks shared only at block boundaries, this makes the four phase 1 tables 13% smaller (81346 to 70814 bytes), the lookup unchanged.
+- **`highStart`** is the lowest multiple of 4096, at least U+10000, from which every code point has the value of U+10FFFF.
+- **Limits:** values are bytes; offsets are 16 bits, so `data` and `index` stay under 65536 entries plus a block, or the build stops with `TrieError`.
+- **Safe for any number:** the builder checks every offset stays in its array, so `get()` needs no checks for code points a page sends; nothing is read past `highStart`.
+- **Above the BMP we differ from UCPTrie,** which uses four stages (6:5:5:4): one stage of 4096-code-point chunks over the same 64-value blocks is simpler, and coarser.
+
+## Generating C++
+
+`tools/generate_unicode.py <ranges file> <name> <output folder>` reads a file in the UCD's format (`0041..005A ; Value # comment`) and writes `<name>.h` and `<name>.cpp`; CMake runs it at build time into `build/<preset>/generated/`, included from there.
+
+- **Defaults:** the `# @missing:` lines (UAX #44 §4.2.10) apply first, in file order, the first covering 0000..10FFFF; data lines override them. A file without them, as `DerivedGeneralCategory.txt`, must list every code point.
+- **One binary property** of a file naming several (`--binary Extended_Pictographic` over `emoji-data.txt`): the lines naming it are `Yes`, every other code point `No`, as the file says of each property.
+- **Names,** in namespace `unicode`: `line_break` gives `enum class LineBreak`, its enumerators spelt as the file spells its values (`LineBreak::AL`, rule 4) and numbered in the order first named, `lineBreakNames`, `lineBreakTrie`, the lookup `lineBreak(codePoint)` and `nameOf(LineBreak)`, the value as text. A binary property gives `isExtendedPictographic(codePoint)`, a `bool`.
+- **Kept in step:** the generated `.cpp` asserts the C++ reader's block and chunk shifts are the ones the trie was built for.
+- **Refused:** lines that are not `code points ; value`, code points not in upper-case hex or past U+10FFFF, backwards ranges, values that are not C++ names, a first `@missing` line not over everything, a file without one that leaves a code point out, a binary property the file never names, more than 256 values (`GenerateError`, `TrieError`; the build stops).
+
+## The tables
+
+`src/unicode/CMakeLists.txt` generates them at build time into the `unicode` library (headers in build/<preset>/generated/unicode, included as "unicode/line_break.h"), from the files `tools/fetch_ucd.py` unpacked into `build/third_party/UCD`. A file changed, or the generator, regenerates its table.
+
+| Lookup | From | Values | Bytes |
+|---|---|---|---|
+| `lineBreak(c)` | `LineBreak.txt` | 49 (UAX #14's classes: `AL`, `ID`, `HH`...) | 26883 |
+| `eastAsianWidth(c)` | `EastAsianWidth.txt` | 6 (`N`, `Na`, `A`, `W`, `F`, `H`) | 9137 |
+| `generalCategory(c)` | `DerivedGeneralCategory.txt` | 30 (`Lu`, `Cn`...) | 29879 |
+| `isExtendedPictographic(c)` | `emoji-data.txt` | yes or no | 4915 |
+
+- **General_Category from the derived file,** the user's pick: the same format as the others, every code point listed, made by Unicode from `UnicodeData.txt`, whose own layout (15 fields, ranges as First and Last lines) would need a reader of its own, wanted later for case mapping.
+- **Cost:** 70814 bytes of read-only data in the program, paged in only where text touches it; nothing at idle.
+## Tests
+
+- **`tools/test_code_point_trie.py`** reads back every code point, and numbers past U+10FFFF, for one value, ranges across each boundary the lookup changes at, and random runs. It checks that blocks and chunks are shared, that a block overlaps the end of the data and is found at any offset, that ASCII is direct, and that values past a byte or data past 16-bit offsets are refused.
+- **`tools/test_generate_unicode.py`** checks the reading of range files (defaults, files listing every code point, one binary property of several), the C++ names written, and what is refused.
+- **`tests/code_point_trie_test.cpp`** checks the C++ reader on a trie generated from `tests/data/unicode_test_values.txt`: every code point against its own reading of the file, numbers past U+10FFFF, the value names, and that every offset stays inside its array. The file's ranges sit on each side of the lookup's boundaries, and one block repeats another so that data past ASCII is out of code point order.
+- **`tests/unicode_properties_test.cpp`** checks each of the four tables at every code point against its UCD file, read again by `tests/unicode_checks.h` (which also checks every offset stays inside its array), that `DerivedGeneralCategory.txt` leaves no code point out, and characters whose values the specs name, Unicode 18.0's moves of SOFT HYPHEN and EN DASH among them.

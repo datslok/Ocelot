@@ -42,6 +42,10 @@ Outcome runTest(const Test& test);
 
 void recordFailure(std::string_view file, int line, std::string_view message);
 
+// A file of the repo, by its path from the repo root (tests/data/...), wherever tests.exe was started from: the build
+// names the repo folder in OCELOT_SOURCE_DIR. Throws when the file cannot be read, which fails the test.
+std::string readSourceFile(std::string_view pathFromRoot);
+
 template <typename T>
 concept character = std::same_as<T, char> || std::same_as<T, char8_t> || std::same_as<T, char16_t> ||
                     std::same_as<T, char32_t> || std::same_as<T, wchar_t>;
