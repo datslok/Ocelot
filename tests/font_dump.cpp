@@ -33,6 +33,25 @@ std::int64_t parseNumber(std::string_view text) {
     return value;
 }
 
+// A glyph, lookup or class number, which fonts store in 16 bits.
+std::uint16_t parseU16(std::string_view text) {
+    const std::int64_t value = parseNumber(text);
+    if (value < 0 || value > 0xFFFF) {
+        throw std::runtime_error("font dump: \"" + std::string(text) + "\" is not a 16-bit number");
+    }
+    return static_cast<std::uint16_t>(value);
+}
+
+// Four numbers from words[at]: x and y placement, x and y advance.
+DumpedValue parseValue(const std::vector<std::string_view>& words, std::size_t at) {
+    return {
+        .xPlacement = parseNumber(words[at]),
+        .yPlacement = parseNumber(words[at + 1]),
+        .xAdvance = parseNumber(words[at + 2]),
+        .yAdvance = parseNumber(words[at + 3]),
+    };
+}
+
 std::vector<std::string_view> wordsOf(std::string_view line) {
     std::vector<std::string_view> words;
     for (auto word : std::views::split(line, ' ')) {
@@ -82,6 +101,10 @@ FontDump::FontDump(std::string_view text) {
         }
         if (line.starts_with("glyph-")) {
             parseGlyphLine(line, words);
+            continue;
+        }
+        if (line.starts_with("gpos-") || line.starts_with("gdef-") || line.starts_with("kern-")) {
+            parseKerningLine(line, words);
             continue;
         }
         if (words.size() < 3 || words.size() % 2 == 0) {
@@ -166,6 +189,84 @@ void FontDump::parseGlyphLine(std::string_view line, const std::vector<std::stri
 
 const std::vector<DumpedGlyph>& FontDump::glyphs() const {
     return glyphRecords;
+}
+
+// 'gpos-kern-script "latn" lookups 14 15' (the tag quoted, as it may end in a space), "gpos-lookup 14 type 2 flag 0
+// subtables 1", "gpos-pair 14 36 57 first 0 0 -76 0 second 0 0 0 0" (after its lookup's line), "gdef-class 120 3",
+// "kern-table version 0", "kern-subtable 0 coverage 1 format 0" and "kern-pair 0 36 57 -76" (after its subtable's
+// line).
+void FontDump::parseKerningLine(std::string_view line, const std::vector<std::string_view>& words) {
+    const std::string_view kind = words[0];
+    constexpr std::string_view scriptStart = "gpos-kern-script \"";
+    constexpr std::size_t tagAt = scriptStart.size();
+    if (line.starts_with(scriptStart) && line.size() >= tagAt + 6 && line[tagAt + 4] == '"' && line[tagAt + 5] == ' ') {
+        const std::vector<std::string_view> rest = wordsOf(line.substr(tagAt + 6));
+        if (!rest.empty() && rest[0] == "lookups") {
+            std::vector<std::uint16_t>& scriptLookups = scripts[std::string(line.substr(tagAt, 4))];
+            for (std::size_t index = 1; index < rest.size(); ++index) {
+                scriptLookups.push_back(parseU16(rest[index]));
+            }
+            return;
+        }
+    }
+    if (kind == "gpos-lookup" && words.size() == 8 && words[2] == "type" && words[4] == "flag" &&
+        words[6] == "subtables") {
+        lookups[parseU16(words[1])] = {
+            .type = parseU16(words[3]),
+            .flag = parseU16(words[5]),
+            .subtables = parseU16(words[7]),
+            .pairs = {},
+        };
+        return;
+    }
+    if (kind == "gpos-pair" && words.size() == 14 && words[4] == "first" && words[9] == "second" &&
+        lookups.contains(parseU16(words[1]))) {
+        lookups[parseU16(words[1])].pairs.push_back({
+            .left = parseU16(words[2]),
+            .right = parseU16(words[3]),
+            .first = parseValue(words, 5),
+            .second = parseValue(words, 10),
+        });
+        return;
+    }
+    if (kind == "gdef-class" && words.size() == 3) {
+        classes[parseU16(words[1])] = parseU16(words[2]);
+        return;
+    }
+    if (kind == "kern-table" && words.size() == 3 && words[1] == "version") {
+        values[keyOf(kind, words[1])] = parseNumber(words[2]);
+        return;
+    }
+    if (kind == "kern-subtable" && words.size() == 6 && parseNumber(words[1]) == std::ssize(kernTableSubtables) &&
+        words[2] == "coverage" && words[4] == "format") {
+        kernTableSubtables.push_back({.coverage = parseU16(words[3]), .format = parseU16(words[5]), .pairs = {}});
+        return;
+    }
+    if (kind == "kern-pair" && words.size() == 5 && parseNumber(words[1]) + 1 == std::ssize(kernTableSubtables)) {
+        kernTableSubtables.back().pairs.push_back({
+            .left = parseU16(words[2]),
+            .right = parseU16(words[3]),
+            .value = parseNumber(words[4]),
+        });
+        return;
+    }
+    throw std::runtime_error("font dump: cannot read \"" + std::string(line.substr(0, 60)) + "\"");
+}
+
+const std::map<std::string, std::vector<std::uint16_t>, std::less<>>& FontDump::kernScripts() const {
+    return scripts;
+}
+
+const std::map<std::uint16_t, DumpedLookup>& FontDump::kernLookups() const {
+    return lookups;
+}
+
+const std::map<std::uint16_t, std::uint16_t>& FontDump::glyphClasses() const {
+    return classes;
+}
+
+const std::vector<DumpedKernSubtable>& FontDump::kernSubtables() const {
+    return kernTableSubtables;
 }
 
 const std::vector<DumpedSubtable>& FontDump::cmapSubtables() const {

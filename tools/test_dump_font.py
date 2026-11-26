@@ -224,6 +224,125 @@ class Glyphs(unittest.TestCase):
                       self.lines)
 
 
+KERNING_GLYPHS = [".notdef", "A", "B", "C", "D", "acute"]
+
+# Glyph pairs first (format 1), then class pairs (format 2), as feaLib orders one lookup's subtables; a second lookup
+# behind an extension, skipping marks.
+KERNING_FEATURES = """
+languagesystem DFLT dflt;
+languagesystem latn dflt;
+@LEFT = [A B];
+@RIGHT = [C D];
+lookup plain {
+    pos A C -50;
+    pos A D <10 20 30 40>;
+    pos @LEFT @RIGHT -7;
+} plain;
+lookup extended useExtension {
+    lookupflag IgnoreMarks;
+    pos B A -60;
+} extended;
+feature kern {
+    script latn;
+    lookup plain;
+    lookup extended;
+    script DFLT;
+    lookup plain;
+} kern;
+table GDEF {
+    GlyphClassDef [A B C D], , [acute], ;
+} GDEF;
+"""
+
+
+def build_kerning_font(path, features=KERNING_FEATURES, kern_pairs=None):
+    """Six glyphs kerned by the features given, compiled by fontTools' feaLib; kern_pairs, {(left, right): value} by
+    glyph name, adds a kern table of one format 0 subtable."""
+    builder = FontBuilder(1000, isTTF=True)
+    builder.setupGlyphOrder(KERNING_GLYPHS)
+    builder.setupCharacterMap({0x41: "A"})
+    builder.setupGlyf({name: TTGlyphPen(None).glyph() for name in KERNING_GLYPHS})
+    builder.setupHorizontalMetrics({name: (500, 0) for name in KERNING_GLYPHS})
+    builder.setupHorizontalHeader(ascent=800, descent=-200)
+    builder.setupOS2()
+    builder.setupNameTable({"familyName": "Kerning Test", "styleName": "Regular"})
+    builder.setupPost()
+    if features:
+        builder.addOpenTypeFeatures(features)
+    if kern_pairs:
+        from fontTools.ttLib.tables._k_e_r_n import KernTable_format_0
+        kern = newTable("kern")
+        kern.version = 0
+        subtable = KernTable_format_0()
+        subtable.version = 0
+        subtable.format = 0
+        subtable.coverage = 1
+        subtable.kernTable = dict(kern_pairs)
+        kern.kernTables = [subtable]
+        builder.font["kern"] = kern
+    builder.save(str(path))
+
+
+class Kerning(unittest.TestCase):
+    def dump(self, **options):
+        folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        build_kerning_font(folder / "kerning.ttf", **options)
+        return dump_font.dump_lines(folder / "kerning.ttf")
+
+    def pairs(self, lines):
+        return [line for line in lines if line.startswith("gpos-pair ")]
+
+    # Each script's kern lookups, in LookupList order.
+    def test_scripts(self):
+        lines = self.dump()
+        self.assertIn('gpos-kern-script "latn" lookups 0 1', lines)
+        self.assertIn('gpos-kern-script "DFLT" lookups 0', lines)
+
+    # The extension's own type, 2, not 9; the flag as written, IgnoreMarks 8. feaLib gives the glyph pairs a subtable
+    # for each value format (x-advance alone, all four), the class pairs a third.
+    def test_lookups(self):
+        lines = self.dump()
+        self.assertIn("gpos-lookup 0 type 2 flag 0 subtables 3", lines)
+        self.assertIn("gpos-lookup 1 type 2 flag 8 subtables 1", lines)
+
+    # The glyph pair's subtable comes first, so its value wins over the class pair's.
+    def test_first_subtable_wins(self):
+        lines = self.dump()
+        self.assertIn("gpos-pair 0 1 3 first 0 0 -50 0 second 0 0 0 0", lines)
+        self.assertIn("gpos-pair 0 1 4 first 10 20 30 40 second 0 0 0 0", lines)
+
+    # B has no glyph pairs: the class pair kerns it with both glyphs of @RIGHT.
+    def test_class_pairs(self):
+        lines = self.dump()
+        self.assertIn("gpos-pair 0 2 3 first 0 0 -7 0 second 0 0 0 0", lines)
+        self.assertIn("gpos-pair 0 2 4 first 0 0 -7 0 second 0 0 0 0", lines)
+
+    # Class 0, the glyphs no class lists, is kerned by nothing here: pairs of zero are left out.
+    def test_only_pairs_that_move(self):
+        lines = self.dump()
+        self.assertEqual(len([line for line in self.pairs(lines) if line.startswith("gpos-pair 0 ")]), 4)
+
+    def test_extension_pairs(self):
+        lines = self.dump()
+        self.assertEqual([line for line in self.pairs(lines) if line.startswith("gpos-pair 1 ")],
+                         ["gpos-pair 1 2 1 first 0 0 -60 0 second 0 0 0 0"])
+
+    # GDEF's classes of the glyphs it lists: 1 base, 3 mark.
+    def test_glyph_classes(self):
+        lines = self.dump()
+        self.assertIn("gdef-class 1 1", lines)
+        self.assertIn("gdef-class 5 3", lines)
+        self.assertEqual(sum(line.startswith("gdef-class ") for line in lines), 5)
+
+    def test_kern_table(self):
+        lines = self.dump(features=None, kern_pairs={("A", "C"): -40, ("B", "A"): 15})
+        self.assertIn("kern-table version 0", lines)
+        self.assertIn("kern-subtable 0 coverage 1 format 0", lines)
+        self.assertIn("kern-pair 0 1 3 -40", lines)
+        self.assertIn("kern-pair 0 2 1 15", lines)
+        self.assertFalse(any(line.startswith("gpos-") for line in lines))
+
+
 class Writing(DumpTest):
     # The file holds the lines, LF-ended, so tests on any system read the same bytes.
     def test_writes_lf_lines(self):

@@ -38,6 +38,45 @@ struct DumpedGlyph {
     std::string path;
 };
 
+// A GPOS ValueRecord's numbers, in font units.
+struct DumpedValue {
+    std::int64_t xPlacement = 0;
+    std::int64_t yPlacement = 0;
+    std::int64_t xAdvance = 0;
+    std::int64_t yAdvance = 0;
+
+    bool operator==(const DumpedValue&) const = default;
+};
+
+// A pair a lookup moves: the first glyph's adjustment and the second's.
+struct DumpedPair {
+    std::uint16_t left = 0;
+    std::uint16_t right = 0;
+    DumpedValue first;
+    DumpedValue second;
+};
+
+// A lookup a script's kern feature runs, its type an extension's own; every pair it moves, sorted by left then right.
+struct DumpedLookup {
+    std::uint16_t type = 0;
+    std::uint16_t flag = 0;
+    std::uint16_t subtables = 0;
+    std::vector<DumpedPair> pairs;
+};
+
+struct DumpedKernPair {
+    std::uint16_t left = 0;
+    std::uint16_t right = 0;
+    std::int64_t value = 0;
+};
+
+// A kern table subtable: its coverage flags as the table's header layout keeps them, and a format 0 one's pairs.
+struct DumpedKernSubtable {
+    std::uint16_t coverage = 0;
+    std::uint16_t format = 0;
+    std::vector<DumpedKernPair> pairs;
+};
+
 class FontDump {
 public:
     // Lines "<table> <name> <value> [<name> <value>...]", values decimal or 0x hex; 'table "<tag>" ...' lines for
@@ -54,10 +93,19 @@ public:
     const std::vector<DumpedMapping>& cmapMappings(std::uint16_t platformID, std::uint16_t encodingID) const;
     // Every glyph, by glyph number.
     const std::vector<DumpedGlyph>& glyphs() const;
+    // Each GPOS script's kern lookups, by script tag, in the order they run.
+    const std::map<std::string, std::vector<std::uint16_t>, std::less<>>& kernScripts() const;
+    // The lookups some script's kern feature runs, by lookup index.
+    const std::map<std::uint16_t, DumpedLookup>& kernLookups() const;
+    // GDEF's class of each glyph it lists.
+    const std::map<std::uint16_t, std::uint16_t>& glyphClasses() const;
+    // The kern table's subtables, in the file's order.
+    const std::vector<DumpedKernSubtable>& kernSubtables() const;
 
 private:
     void parseCmapLine(const std::vector<std::string_view>& words);
     void parseGlyphLine(std::string_view line, const std::vector<std::string_view>& words);
+    void parseKerningLine(std::string_view line, const std::vector<std::string_view>& words);
     DumpedGlyph& glyphAt(std::string_view number);
 
     std::map<std::string, std::int64_t, std::less<>> values;
@@ -65,6 +113,10 @@ private:
     std::vector<DumpedSubtable> subtables;
     std::map<std::pair<std::uint16_t, std::uint16_t>, std::vector<DumpedMapping>> mappings;
     std::vector<DumpedGlyph> glyphRecords;
+    std::map<std::string, std::vector<std::uint16_t>, std::less<>> scripts;
+    std::map<std::uint16_t, DumpedLookup> lookups;
+    std::map<std::uint16_t, std::uint16_t> classes;
+    std::vector<DumpedKernSubtable> kernTableSubtables;
 };
 
 // A font test's font and its dump, by name: "Ahem", "DejaVu Sans".

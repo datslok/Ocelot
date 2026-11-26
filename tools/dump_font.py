@@ -8,6 +8,10 @@ as the spec names them; a table's records are 'table "<tag>" checksum 0x... offs
 since tags may end in spaces ("cvt "). The cmap has lines of its own: "cmap-subtable platform 3 encoding 1 format 4"
 a subtable, then "cmap-map 3 1 0041 36" a character it maps, the code in hex, the glyph by number. Each glyph has
 "glyph-metrics 36 advance 1401 lsb 16 contours 2 points 34" and "glyph-path 36 M 0 0 L 10 0 Q 5 5 10 10 Z".
+Kerning: 'gpos-kern-script "latn" lookups 14 15' a script, the tag quoted, "gpos-lookup 14 type 2 flag 0 subtables 1" a lookup, then
+"gpos-pair 14 36 57 first 0 0 -76 0 second 0 0 0 0" each pair it moves (x and y placement, x and y advance of each
+glyph); "gdef-class 120 3" a glyph's GDEF class; "kern-table version 0", "kern-subtable 0 coverage 1 format 0" and
+"kern-pair 0 36 57 -76" for the kern table.
 """
 
 import sys
@@ -150,6 +154,129 @@ def glyph_lines(font):
     return lines
 
 
+VALUE_FIELDS = ("XPlacement", "YPlacement", "XAdvance", "YAdvance")
+NO_ADJUSTMENT = (0, 0, 0, 0)
+
+
+def kern_lookups(gpos, script_record):
+    """The lookups the script's default language system runs for feature kern, every such feature joined, in
+    LookupList order, each once: the order lookups run in."""
+    language = script_record.Script.DefaultLangSys
+    if language is None:
+        return []
+    features = gpos.FeatureList.FeatureRecord
+    indices = set()
+    for feature_index in language.FeatureIndex:
+        if features[feature_index].FeatureTag == "kern":
+            indices.update(features[feature_index].Feature.LookupListIndex)
+    return sorted(indices)
+
+
+def resolved_subtables(lookup):
+    """The lookup's type and subtables, an extension's (type 9) replaced by the subtable it points to."""
+    if lookup.LookupType != 9:
+        return lookup.LookupType, list(lookup.SubTable)
+    subtables = [extension.ExtSubTable for extension in lookup.SubTable]
+    return lookup.SubTable[0].ExtensionLookupType, subtables
+
+
+def adjustment(value):
+    """A ValueRecord's four numbers; a field its format leaves out, or no record at all, is 0. Device tables are not
+    read."""
+    return tuple(getattr(value, field, 0) or 0 for field in VALUE_FIELDS)
+
+
+def pair_adjustments(font, subtables):
+    """Every pair the lookup kerns, {(left, right): (first, second)} by glyph number, as HarfBuzz applies one: the
+    first subtable that matches the pair decides. Format 1 matches a second glyph its PairSet lists; format 2 any
+    second glyph once the first is covered, unlisted glyphs being class 0, unless a class is past the matrix."""
+    glyph_count = len(font.getGlyphOrder())
+    decided = {}
+    # First glyphs a format 2 subtable has decided for every second glyph.
+    decided_whole = set()
+    for subtable in subtables:
+        covered = [font.getGlyphID(name) for name in subtable.Coverage.glyphs]
+        if subtable.Format == 1:
+            for left, pair_set in zip(covered, subtable.PairSet):
+                if left in decided_whole:
+                    continue
+                for record in pair_set.PairValueRecord:
+                    key = (left, font.getGlyphID(record.SecondGlyph))
+                    decided.setdefault(key, (adjustment(record.Value1), adjustment(record.Value2)))
+            continue
+        second_classes = [0] * glyph_count
+        for name, class_value in subtable.ClassDef2.classDefs.items():
+            second_classes[font.getGlyphID(name)] = class_value
+        first_classes = subtable.ClassDef1.classDefs
+        for left in covered:
+            first_class = first_classes.get(font.getGlyphOrder()[left], 0)
+            if left in decided_whole or first_class >= subtable.Class1Count:
+                continue
+            row = subtable.Class1Record[first_class].Class2Record
+            whole = True
+            for right, second_class in enumerate(second_classes):
+                if second_class >= subtable.Class2Count:
+                    whole = False
+                    continue
+                record = row[second_class]
+                decided.setdefault((left, right), (adjustment(record.Value1), adjustment(record.Value2)))
+            if whole:
+                decided_whole.add(left)
+    return decided
+
+
+def gpos_lines(font):
+    """Each script's kern lookups, then each such lookup with every pair it moves; pairs of zero are left out."""
+    if "GPOS" not in font:
+        return []
+    gpos = font["GPOS"].table
+    lines = []
+    used = set()
+    for script_record in gpos.ScriptList.ScriptRecord:
+        lookups = kern_lookups(gpos, script_record)
+        used.update(lookups)
+        # Quoted, as tags may end in spaces ("lao ").
+        lines.append(f'gpos-kern-script "{script_record.ScriptTag}" lookups ' + " ".join(map(str, lookups)))
+    for index in sorted(used):
+        lookup = gpos.LookupList.Lookup[index]
+        lookup_type, subtables = resolved_subtables(lookup)
+        lines.append(f"gpos-lookup {index} type {lookup_type} flag {lookup.LookupFlag} subtables {len(subtables)}")
+        if lookup_type != 2:
+            continue
+        for (left, right), (first, second) in sorted(pair_adjustments(font, subtables).items()):
+            if first != NO_ADJUSTMENT or second != NO_ADJUSTMENT:
+                lines.append(f"gpos-pair {index} {left} {right} first {' '.join(map(str, first))} "
+                             f"second {' '.join(map(str, second))}")
+    return lines
+
+
+def gdef_lines(font):
+    """GDEF's class of each glyph it lists (1 base, 2 ligature, 3 mark, 4 component), the classes lookups skip by."""
+    if "GDEF" not in font or font["GDEF"].table.GlyphClassDef is None:
+        return []
+    classes = font["GDEF"].table.GlyphClassDef.classDefs
+    return [f"gdef-class {glyph} {value}"
+            for glyph, value in sorted((font.getGlyphID(name), value) for name, value in classes.items())]
+
+
+def kern_lines(font):
+    """The kern table's version and each subtable's coverage flags (Microsoft's low byte or Apple's high byte, as
+    fontTools keeps them), then every pair of a format 0 subtable."""
+    if "kern" not in font:
+        return []
+    kern = font["kern"]
+    # fontTools keeps Apple's version as 1.0, a float.
+    lines = [f"kern-table version {int(kern.version)}"]
+    for index, subtable in enumerate(kern.kernTables):
+        lines.append(f"kern-subtable {index} coverage {subtable.coverage} format {subtable.format}")
+        if subtable.format != 0:
+            continue
+        pairs = sorted((font.getGlyphID(left), font.getGlyphID(right), value)
+                       for (left, right), value in subtable.kernTable.items())
+        lines += [f"kern-pair {index} {left} {right} {value}" for left, right, value in pairs]
+    return lines
+
+
 def dump_lines(path):
     from fontTools import version
     from fontTools.ttLib import TTFont
@@ -157,7 +284,8 @@ def dump_lines(path):
     lines = [f"# {Path(path).name}, read by fontTools {version}"]
     # Lazy: a table is read when asked for, so the file stays open until the with ends.
     with TTFont(str(path), lazy=True) as font:
-        for part in (directory_lines, head_lines, hhea_lines, maxp_lines, os2_lines, cmap_lines, glyph_lines):
+        for part in (directory_lines, head_lines, hhea_lines, maxp_lines, os2_lines, cmap_lines, glyph_lines,
+                     gpos_lines, gdef_lines, kern_lines):
             lines += part(font)
     return lines
 
