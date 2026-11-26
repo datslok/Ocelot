@@ -113,6 +113,7 @@ Milestone: browsing Wikipedia and Hacker News without JS; Acid2.
 - [ ] TLS through a portable library, the OS's trust store; HTTP/1.1 client, redirects, connection reuse
 - [ ] Inflate (gzip, deflate) and brotli by hand
 - [ ] Cookies, HTTP cache, navigation, links, history, tabs
+- [ ] Private windows: nothing to disk (history, cookies, cache, storage in memory, dropped on close), research first
 - [ ] PNG, JPEG, GIF decoders
 - [ ] Web fonts; glyphs flagged as overlapping drawn 4 × 4, as FreeType ([plan](docs/research/RASTERIZER.md))
 - [ ] Floats, positioning, tables
