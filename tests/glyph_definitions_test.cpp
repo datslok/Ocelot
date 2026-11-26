@@ -78,7 +78,7 @@ test::GdefFields everyKindOfGlyph() {
 std::string skipped(const text::GlyphDefinitions& definitions, std::uint16_t flag, std::uint16_t set = 0) {
     std::string glyphs;
     for (std::uint16_t glyph = 0; glyph < 8; ++glyph) {
-        if (definitions.skips(glyph, flag, set)) {
+        if (definitions.skips(glyph, definitions.propertiesOf(glyph), flag, set)) {
             glyphs += std::to_string(glyph);
         }
     }

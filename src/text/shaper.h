@@ -30,9 +30,9 @@ struct ShapedGlyph {
 /*
  * Left-to-right runs of one font and script to glyphs (docs/architecture/shaping.md): each character to its glyph by
  * cmap, or HarfBuzz's fallback for a space or U+2011 the font lacks, its advance from hmtx, then the run kerned and
- * default-ignorables hidden. No substitutions or mark placement yet (the roadmap's Latin shaping pieces). Read once per
- * font and script; views the font file's bytes, which must outlive it. Not shared between threads: it keeps its working
- * space between runs, so shaping allocates nothing once that has grown.
+ * marks' advances zeroed, default-ignorables hidden. No substitutions or mark placement yet (the roadmap's Latin
+ * shaping pieces). Read once per font and script; views the font file's bytes, which must outlive it. Not shared
+ * between threads: it keeps its working space between runs, so shaping allocates nothing once that has grown.
  */
 class Shaper {
 public:
@@ -51,6 +51,8 @@ private:
     std::int32_t advanceOf(std::uint16_t glyph) const;
     std::int32_t fallbackSpaceAdvance(char32_t space) const;
     std::int32_t firstAdvanceOf(std::initializer_list<char32_t> characters, std::int32_t fallback) const;
+    GlyphProperties propertiesOf(std::uint16_t glyph, char32_t codePoint, bool defaultIgnorable) const;
+    void zeroMarks(std::vector<ShapedGlyph>& out) const;
     void hideDefaultIgnorables(std::vector<ShapedGlyph>& out) const;
     static void giveClusterForward(std::vector<ShapedGlyph>& out, std::size_t leftOut);
 

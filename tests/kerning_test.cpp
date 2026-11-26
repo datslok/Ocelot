@@ -66,12 +66,16 @@ private:
     std::vector<std::uint8_t> bytes;
 };
 
-// The glyphs kerned, the ones listed in ignorable standing for default-ignorables.
+// The glyphs kerned, the ones listed in ignorable standing for default-ignorables, each of GDEF's classes.
 std::vector<text::ValueRecord> kerned(const text::Kerning& kerning, const std::vector<std::uint16_t>& glyphs,
                                       const std::vector<std::uint16_t>& ignorable = {}) {
     std::vector<text::GlyphToKern> toKern;
     for (std::uint16_t glyph : glyphs) {
-        toKern.push_back({.glyph = glyph, .defaultIgnorable = std::ranges::contains(ignorable, glyph)});
+        toKern.push_back({
+            .glyph = glyph,
+            .defaultIgnorable = std::ranges::contains(ignorable, glyph),
+            .properties = kerning.glyphDefinitions().propertiesOf(glyph),
+        });
     }
     std::vector<text::ValueRecord> adjustments(glyphs.size());
     kerning.apply(toKern, adjustments);
@@ -407,7 +411,8 @@ TEST(kerningFallsBackToKernTable) {
     CHECK_EQUAL(sourceOf(KerningFont(std::vector<test::FontTable>{}).read("latn")), "none");
 }
 
-// The kern table skips marks, as HarfBuzz runs it with IgnoreMarks, whatever GDEF says otherwise; its subtables add.
+// The kern table skips marks, as HarfBuzz runs it with IgnoreMarks, whatever GDEF says otherwise, but a mark starts a
+// pair all the same (hb_kern_machine_t checks only the glyphs after the first); its subtables add.
 TEST(kerningKernTableSkipsMarksAndAdds) {
     const test::FontTable gdef = test::gdefTable({.glyphClassDef = test::classDefFormat1(1, {1, 1, 3})});
     const KerningFont font({gdef, kernOneTwoTable(-50)});
@@ -415,6 +420,8 @@ TEST(kerningKernTableSkipsMarksAndAdds) {
     CHECK(adjustments[0] == (text::ValueRecord{.xAdvance = -25}));
     CHECK(adjustments[1] == text::ValueRecord{});
     CHECK(adjustments[2] == (text::ValueRecord{.xPlacement = -25, .xAdvance = -25}));
+    const KerningFont markFirst({gdef, test::kernTable({{.pairs = {{.left = 3, .right = 2, .value = -50}}}})});
+    CHECK(advancesOf(markFirst.read("latn"), {3, 2}) == (Advances{-25, -25}));
     const KerningFont twoSubtables({test::kernTable(
         {{.pairs = {{.left = 1, .right = 2, .value = -10}}}, {.pairs = {{.left = 1, .right = 2, .value = -21}}}})});
     CHECK(advancesOf(twoSubtables.read("latn"), {1, 2}) == (Advances{-16, -15}));

@@ -55,6 +55,13 @@ bool kernsHorizontally(std::uint8_t flags, const Layout& layout) {
     return (flags & microsoftHorizontal) != 0 && (flags & microsoftCrossStream) == 0;
 }
 
+bool isCrossStream(std::uint8_t flags, const Layout& layout) {
+    return (flags & (layout.apple ? appleCrossStream : microsoftCrossStream)) != 0;
+}
+
+// Format 1, a state machine (KerxSubTableFormat1).
+constexpr std::uint8_t stateMachineFormat = 1;
+
 std::uint32_t keyAt(base::ByteView pairs, std::uint64_t index) {
     return pairs.u32(pairSize * index);
 }
@@ -125,7 +132,7 @@ std::optional<PairAdjustment> KernSubtable::adjustment(std::uint16_t left, std::
 }
 
 // The subtables one after another, each found at the last one's start plus its length.
-std::expected<std::vector<KernSubtable>, FontError> readKernTable(const Font& font) {
+std::expected<KernTable, FontError> readKernTable(const Font& font) {
     const auto table = font.directory.find(tagOf("kern"));
     if (!table) {
         return std::unexpected(FontError::MissingTable);
@@ -141,7 +148,7 @@ std::expected<std::vector<KernSubtable>, FontError> readKernTable(const Font& fo
         return std::unexpected(FontError::BadKern);
     }
     const std::uint32_t subtableCount = layout.apple ? header->u32(4) : header->u16(2);
-    std::vector<KernSubtable> subtables;
+    KernTable kern;
     std::uint64_t at = layout.tableHeaderSize;
     // Each pass moves past a whole subtable header, so the loop ends within the table whatever the count says.
     for (std::uint32_t index = 0; index < subtableCount; ++index) {
@@ -154,14 +161,16 @@ std::expected<std::vector<KernSubtable>, FontError> readKernTable(const Font& fo
         if (!last && fields.length < layout.subtableHeaderSize) {
             break;
         }
+        kern.hasStateMachine = kern.hasStateMachine || fields.format == stateMachineFormat;
+        kern.hasCrossStream = kern.hasCrossStream || isCrossStream(fields.flags, layout);
         if (fields.format == 0 && kernsHorizontally(fields.flags, layout)) {
             if (const auto pairs = format0Pairs(*table, at, fields.length, last, layout)) {
-                subtables.push_back(KernSubtable(*pairs, static_cast<std::uint16_t>(pairs->size() / pairSize)));
+                kern.subtables.push_back(KernSubtable(*pairs, static_cast<std::uint16_t>(pairs->size() / pairSize)));
             }
         }
         at += fields.length;
     }
-    return subtables;
+    return kern;
 }
 
 } // namespace text

@@ -1,6 +1,7 @@
 #include "text/glyph_definitions.h"
 
 #include "text/layout_table.h"
+#include "unicode/general_category.h"
 
 #include <utility>
 
@@ -70,8 +71,9 @@ std::expected<std::vector<Coverage>, FontError> markGlyphSetsAt(base::ByteView g
 // that does not hold it, which "supersedes any mark attachment class", else by an attachment class other than the
 // flag's. HarfBuzz checks in the same order (check_glyph_property, match_properties_mark). A set index past the sets
 // holds no glyph, as HarfBuzz reads it, so its marks are all skipped.
-bool GlyphDefinitions::skips(std::uint16_t glyph, std::uint16_t lookupFlag, std::uint16_t markFilteringSet) const {
-    const auto glyphClass = static_cast<GlyphClass>(glyphClasses.classOf(glyph));
+bool GlyphDefinitions::skips(std::uint16_t glyph, GlyphProperties properties, std::uint16_t lookupFlag,
+                             std::uint16_t markFilteringSet) const {
+    const GlyphClass glyphClass = properties.glyphClass;
     if (glyphClass == GlyphClass::Base) {
         return (lookupFlag & lookupFlag::ignoreBaseGlyphs) != 0;
     }
@@ -88,7 +90,20 @@ bool GlyphDefinitions::skips(std::uint16_t glyph, std::uint16_t lookupFlag, std:
         return markFilteringSet >= markGlyphSets.size() || !markGlyphSets[markFilteringSet].indexOf(glyph);
     }
     const std::uint16_t attachmentClass = (lookupFlag & lookupFlag::markAttachmentTypeMask) >> 8;
-    return attachmentClass != 0 && markAttachClasses.classOf(glyph) != attachmentClass;
+    return attachmentClass != 0 && properties.markAttachClass != attachmentClass;
+}
+
+// HarfBuzz reads the attachment class for marks alone; read for every glyph here, as skips reads it only for marks.
+GlyphProperties GlyphDefinitions::propertiesOf(std::uint16_t glyph) const {
+    return {
+        .glyphClass = static_cast<GlyphClass>(glyphClasses.classOf(glyph)),
+        .markAttachClass = markAttachClasses.classOf(glyph),
+    };
+}
+
+GlyphProperties synthesizedProperties(char32_t codePoint, bool defaultIgnorable) {
+    const bool mark = unicode::generalCategory(codePoint) == unicode::GeneralCategory::Mn && !defaultIgnorable;
+    return {.glyphClass = mark ? GlyphClass::Mark : GlyphClass::Base};
 }
 
 std::expected<GlyphDefinitions, FontError> readGlyphDefinitions(const Font& font) {
@@ -125,6 +140,7 @@ std::expected<GlyphDefinitions, FontError> readGlyphDefinitions(const Font& font
         .glyphClasses = *glyphClasses,
         .markAttachClasses = *markAttachClasses,
         .markGlyphSets = std::move(*markGlyphSets),
+        .hasGlyphClasses = table->u16(glyphClassDefAt) != 0,
     };
 }
 

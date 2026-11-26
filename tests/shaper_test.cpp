@@ -2,12 +2,14 @@
 #include "font_builder.h"
 #include "harfbuzz_shaper.h"
 #include "opened_font.h"
+#include "shaper_comparison.h"
 #include "test.h"
 
 #include "base/byte_view.h"
 #include "platform/mapped_file.h"
 #include "platform/system_fonts.h"
 #include "text/font.h"
+#include "text/layout_table.h"
 #include "text/shaper.h"
 #include "text/table_directory.h"
 
@@ -25,11 +27,9 @@
 
 namespace {
 
-std::vector<text::ShapedGlyph> shaped(text::Shaper& shaper, std::span<const char16_t> run) {
-    std::vector<text::ShapedGlyph> glyphs;
-    shaper.shape(run, glyphs);
-    return glyphs;
-}
+using test::differenceFromHarfBuzz;
+using test::Offsets;
+using test::shaped;
 
 const char16_t loneHigh[] = {u'A', 0xD83D, u'B'};
 const char16_t loneLow[] = {u'A', 0xDE00};
@@ -58,11 +58,10 @@ const std::vector<std::u16string_view> comparedTexts = {
     u"",
 };
 
-// Texts of grapheme clusters, compared by clusters alone until marks' advances are zeroed (roadmap piece 2b): marks
-// (Mn, Mc, Me) after letters with no precomposed form, as HarfBuzz composes the ones a font has; ZWJ sequences, an
-// emoji modifier, flags paired from three regional indicators, a tag sequence, a Katakana
-// sound mark; marks at the start, after a default-ignorable and after ZWJ. No variation selector: a font with a
-// format 14 cmap draws its sequence as one glyph (roadmap piece 7).
+// Texts of grapheme clusters, their marks' advances zeroed: marks (Mn, Mc, Me) after letters with no precomposed
+// form, as HarfBuzz composes the ones a font has; ZWJ sequences, an emoji modifier, flags paired from three regional
+// indicators, a tag sequence, a Katakana sound mark; marks at the start, after a default-ignorable and after ZWJ. No
+// variation selector: a font with a format 14 cmap draws its sequence as one glyph (roadmap piece 7).
 const std::vector<std::u16string_view> clusterTexts = {
     u"x\u0301x\u0300\u0301q\u0336x\u20DDx\u0903",
     u"\U0001F468\u200D\U0001F469 \U0001F44D\U0001F3FD x\u200D\u00A9",
@@ -70,44 +69,9 @@ const std::vector<std::u16string_view> clusterTexts = {
     u"\u0301x \u200B\u0301x\u200Dy a\u200D\u0301b",
 };
 
-// Where our clusters first differ from HarfBuzz's, or "" when the glyph counts and every cluster match.
-std::string clusterDifferenceFromHarfBuzz(text::Shaper& shaper, std::span<const std::uint8_t> fontBytes,
-                                          std::uint32_t faceIndex, std::u16string_view run) {
-    const auto ours = shaped(shaper, run);
-    const auto theirs = test::shapeWithHarfBuzz(fontBytes, faceIndex, run);
-    if (ours.size() != theirs.size()) {
-        return std::format("{} glyphs, HarfBuzz {}", ours.size(), theirs.size());
-    }
-    for (std::size_t index = 0; index < ours.size(); ++index) {
-        if (ours[index].cluster != theirs[index].cluster) {
-            return std::format("glyph {}: cluster {}, HarfBuzz {}", index, ours[index].cluster, theirs[index].cluster);
-        }
-    }
-    return "";
-}
-
-// Where our glyphs first differ from HarfBuzz's, or "" when every one matches.
-std::string differenceFromHarfBuzz(text::Shaper& shaper, std::span<const std::uint8_t> fontBytes,
-                                   std::uint32_t faceIndex, std::u16string_view run) {
-    const auto ours = shaped(shaper, run);
-    const auto theirs = test::shapeWithHarfBuzz(fontBytes, faceIndex, run);
-    for (std::size_t index = 0; index < ours.size() && index < theirs.size(); ++index) {
-        const test::HarfBuzzGlyph mine = {
-            .glyph = ours[index].glyph,
-            .cluster = ours[index].cluster,
-            .xAdvance = ours[index].xAdvance,
-            .xOffset = ours[index].xOffset,
-            .yOffset = ours[index].yOffset,
-        };
-        if (mine != theirs[index]) {
-            return std::format("glyph {}: ours {}, HarfBuzz {}", index, test::describe(mine),
-                               test::describe(theirs[index]));
-        }
-    }
-    if (ours.size() != theirs.size()) {
-        return std::format("{} glyphs, HarfBuzz {}", ours.size(), theirs.size());
-    }
-    return "";
+// A font without GPOS has its marks placed by HarfBuzz's fallback, piece 5: its offsets are not compared till then.
+Offsets offsetsComparedIn(const text::Font& font) {
+    return text::readGpos(font).has_value() ? Offsets::Compared : Offsets::Skipped;
 }
 
 // Every compared text in the font: the first difference, or "".
@@ -123,9 +87,10 @@ std::string differenceInFont(std::span<const std::uint8_t> fontBytes, std::uint3
 
 // Every cluster text in the font: the first difference, or "".
 std::string clusterDifferenceInFont(std::span<const std::uint8_t> fontBytes, std::uint32_t faceIndex,
-                                    text::Shaper& shaper) {
+                                    text::Shaper& shaper, Offsets offsets) {
     for (std::size_t index = 0; index < clusterTexts.size(); ++index) {
-        const std::string difference = clusterDifferenceFromHarfBuzz(shaper, fontBytes, faceIndex, clusterTexts[index]);
+        const std::string difference =
+            differenceFromHarfBuzz(shaper, fontBytes, faceIndex, clusterTexts[index], offsets);
         if (!difference.empty()) {
             return std::format("cluster text {}: {}", index, difference);
         }
@@ -133,9 +98,9 @@ std::string clusterDifferenceInFont(std::span<const std::uint8_t> fontBytes, std
     return "";
 }
 
-// Faces known to differ from HarfBuzz, each until the roadmap piece that closes the gap. Ebrima's GDEF makes its
-// grave accent a mark, whose advance HarfBuzz zeroes: piece 2.
-const std::vector<std::string_view> knownDifferent = {"ebrima.ttf", "ebrimabd.ttf"};
+// Faces known to differ from HarfBuzz, each until the roadmap piece that closes the gap. SimSun has GDEF but no GPOS,
+// so HarfBuzz's fallback placement zeroes U+0301's .notdef as an Mn character, GDEF leaving it unlisted: piece 5.
+const std::vector<std::string_view> knownDifferent = {"simsun.ttc"};
 
 } // namespace
 
@@ -234,7 +199,7 @@ TEST(shaperWithoutSpaceGlyph) {
     REQUIRE(mergedGlyphs.size() == 3);
     CHECK_EQUAL(mergedGlyphs[1].cluster, 0u);
     CHECK_EQUAL(mergedGlyphs[2].cluster, 3u);
-    CHECK_EQUAL(clusterDifferenceFromHarfBuzz(shaper, font.bytes, 0, merged), "");
+    CHECK_EQUAL(differenceFromHarfBuzz(shaper, font.bytes, 0, merged, Offsets::Skipped), "");
 }
 
 // A pair whose first glyph is a default-ignorable's, moving it right: hidden, it keeps no x offset, as HarfBuzz.
@@ -331,7 +296,7 @@ TEST(shaperMatchesHarfBuzzInTestFonts) {
         const test::OpenedFont opened(*testFont);
         text::Shaper shaper = opened.latinShaper();
         CHECK_EQUAL(differenceInFont(opened.bytes, 0, shaper), "");
-        CHECK_EQUAL(clusterDifferenceInFont(opened.bytes, 0, shaper), "");
+        CHECK_EQUAL(clusterDifferenceInFont(opened.bytes, 0, shaper, offsetsComparedIn(opened.font)), "");
     }
 }
 
@@ -352,15 +317,14 @@ TEST(shaperMatchesHarfBuzzInSystemFaces) {
         ++compared;
         const std::string name = test::lowercaseFileName(face.path);
         const bool known = std::ranges::find(knownDifferent, name) != knownDifferent.end();
-        const std::string difference = differenceInFont(file->bytes(), face.faceIndex, *shaper);
+        std::string difference = differenceInFont(file->bytes(), face.faceIndex, *shaper);
+        if (difference.empty()) {
+            difference = clusterDifferenceInFont(file->bytes(), face.faceIndex, *shaper, offsetsComparedIn(*font));
+        }
         if (difference.empty() && known) {
             unexpected.push_back(std::format("{} face {} matches now: off the known list", name, face.faceIndex));
         } else if (!difference.empty() && !known) {
             unexpected.push_back(std::format("{} face {}: {}", name, face.faceIndex, difference));
-        }
-        const std::string clusterDifference = clusterDifferenceInFont(file->bytes(), face.faceIndex, *shaper);
-        if (!clusterDifference.empty()) {
-            unexpected.push_back(std::format("{} face {}: {}", name, face.faceIndex, clusterDifference));
         }
     }
     CHECK(compared > 0);

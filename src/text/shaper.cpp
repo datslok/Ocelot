@@ -116,7 +116,12 @@ void Shaper::shape(std::span<const char16_t> run, std::vector<ShapedGlyph>& out)
             cluster = static_cast<std::uint32_t>(position);
         }
         out.push_back(glyphFor(codePoint, cluster));
-        glyphsToKern.push_back({.glyph = out.back().glyph, .defaultIgnorable = isHiddenWhenShaped(codePoint)});
+        const bool hidden = isHiddenWhenShaped(codePoint);
+        glyphsToKern.push_back({
+            .glyph = out.back().glyph,
+            .defaultIgnorable = hidden,
+            .properties = propertiesOf(out.back().glyph, codePoint, hidden),
+        });
         previous = codePoint;
         previousContinues = continues;
         position += read.length;
@@ -130,7 +135,35 @@ void Shaper::shape(std::span<const char16_t> run, std::vector<ShapedGlyph>& out)
         out[index].xOffset += adjustments[index].xPlacement;
         out[index].yOffset += adjustments[index].yPlacement;
     }
+    zeroMarks(out);
     hideDefaultIgnorables(out);
+}
+
+// GDEF's classes when it has them, else the character's, as HarfBuzz (hb_ot_substitute_plan).
+GlyphProperties Shaper::propertiesOf(std::uint16_t glyph, char32_t codePoint, bool defaultIgnorable) const {
+    const GlyphDefinitions& definitions = kerning.glyphDefinitions();
+    if (definitions.hasGlyphClasses) {
+        return definitions.propertiesOf(glyph);
+    }
+    return synthesizedProperties(codePoint, defaultIgnorable);
+}
+
+// After kerning, as the default shaper's HB_OT_SHAPE_ZERO_WIDTH_MARKS_BY_GDEF_LATE (zero_mark_widths_by_gdef in
+// hb-ot-shape.cc): each mark keeps no advance, its offset first moved back by the advance it had when nothing will
+// place it. Its y advance HarfBuzz zeroes too is always 0 here.
+void Shaper::zeroMarks(std::vector<ShapedGlyph>& out) const {
+    if (!kerning.zeroesMarks()) {
+        return;
+    }
+    for (std::size_t index = 0; index < out.size(); ++index) {
+        if (glyphsToKern[index].properties.glyphClass != GlyphClass::Mark) {
+            continue;
+        }
+        if (kerning.shiftsZeroedMarks()) {
+            out[index].xOffset -= out[index].xAdvance;
+        }
+        out[index].xAdvance = 0;
+    }
 }
 
 // The character's glyph and advance before kerning: cmap's, else HarfBuzz's fallbacks for a character the font lacks

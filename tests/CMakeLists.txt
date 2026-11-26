@@ -85,7 +85,9 @@ add_executable(tests
     harfbuzz_shaper.cpp
     harfbuzz_shaper_test.cpp
     grapheme_clusters_test.cpp
+    shaper_comparison.cpp
     shaper_test.cpp
+    mark_zeroing_test.cpp
     flatten_test.cpp
     rasterizer_test.cpp
     exact_coverage.cpp

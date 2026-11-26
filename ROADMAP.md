@@ -91,9 +91,9 @@ Milestone: a paragraph in a system font, crisp at any size.
     - [x] 1b. `text::Shaper`: UTF-16 to glyphs, clusters, advances, kerning; symbol fonts' cmap; HarfBuzz's in every font
     - [x] 1c. The tests' text lines drawn shaped; their reference pictures saved again on the user's go
     - [x] 1d. HarfBuzz's fallbacks: missing spaces as the font's space, sized from the em; U+2011 as U+2010; ignorables hidden
-  - [ ] 2. Marks as HarfBuzz treats them
+  - [x] 2. Marks as HarfBuzz treats them
     - [x] 2a. Grapheme clusters: marks, ZWJ sequences, emoji modifiers, flag pairs, tags merged into the cluster before
-    - [ ] 2b. Glyph classes from General_Category when a font has no GDEF's, marks' advances zeroed
+    - [x] 2b. Glyph classes from General_Category when a font has no GDEF's, marks' advances zeroed
   - [ ] 3. GSUB single, multiple and ligature substitutions: `ccmp`, `locl`, `rlig`, `liga`, `clig`
   - [ ] 4. GSUB contextual and chained contextual substitutions: `calt`, the rest of `ccmp`
   - [ ] 5. GPOS mark attachment (`mark`, `mkmk`), HarfBuzz's fallback placement, composing marks the font has
