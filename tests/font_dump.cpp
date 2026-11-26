@@ -1,6 +1,7 @@
 #include "font_dump.h"
 #include "test.h"
 
+#include <algorithm>
 #include <charconv>
 #include <ranges>
 #include <stdexcept>
@@ -79,6 +80,10 @@ FontDump::FontDump(std::string_view text) {
             parseCmapLine(words);
             continue;
         }
+        if (line.starts_with("glyph-")) {
+            parseGlyphLine(line, words);
+            continue;
+        }
         if (words.size() < 3 || words.size() % 2 == 0) {
             throw std::runtime_error("font dump: cannot read \"" + std::string(line) + "\"");
         }
@@ -127,6 +132,40 @@ void FontDump::parseCmapLine(const std::vector<std::string_view>& words) {
         return;
     }
     throw std::runtime_error("font dump: cannot read a cmap line starting \"" + std::string(words.at(0)) + "\"");
+}
+
+DumpedGlyph& FontDump::glyphAt(std::string_view number) {
+    const auto glyph = static_cast<std::size_t>(parseNumber(number));
+    if (glyph > 0xFFFF) {
+        throw std::runtime_error("font dump: glyph " + std::string(number) + " past 65535");
+    }
+    if (glyph >= glyphRecords.size()) {
+        glyphRecords.resize(glyph + 1);
+    }
+    return glyphRecords[glyph];
+}
+
+// "glyph-metrics 36 advance 1401 lsb 16 contours 2 points 34", "glyph-path 36 M 0 0 ... Z" (no segments: no words).
+void FontDump::parseGlyphLine(std::string_view line, const std::vector<std::string_view>& words) {
+    if (words.size() == 10 && words[0] == "glyph-metrics" && words[2] == "advance" && words[4] == "lsb" &&
+        words[6] == "contours" && words[8] == "points") {
+        DumpedGlyph& glyph = glyphAt(words[1]);
+        glyph.advance = parseNumber(words[3]);
+        glyph.leftSideBearing = parseNumber(words[5]);
+        glyph.contours = parseNumber(words[7]);
+        glyph.points = parseNumber(words[9]);
+        return;
+    }
+    if (words.size() >= 2 && words[0] == "glyph-path") {
+        const std::size_t prefix = words[0].size() + 1 + words[1].size();
+        glyphAt(words[1]).path = std::string(line.substr(std::min(prefix + 1, line.size())));
+        return;
+    }
+    throw std::runtime_error("font dump: cannot read \"" + std::string(line.substr(0, 60)) + "\"");
+}
+
+const std::vector<DumpedGlyph>& FontDump::glyphs() const {
+    return glyphRecords;
 }
 
 const std::vector<DumpedSubtable>& FontDump::cmapSubtables() const {

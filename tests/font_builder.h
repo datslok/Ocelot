@@ -1,7 +1,9 @@
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -93,6 +95,44 @@ struct CmapRecord {
 
 // A cmap of the records in the order given, each subtable after the records.
 FontTable cmapTable(const std::vector<CmapRecord>& records);
+
+struct GlyphPoint {
+    std::int32_t x = 0;
+    std::int32_t y = 0;
+    bool onCurve = true;
+};
+
+// A simple glyph of these contours, coordinates encoded as fonts do: a delta of 0 as "same", under 256 as a byte with
+// its sign in the flag, else 16 bits; equal flags in a row joined by the repeat flag. The box is left zero.
+std::vector<std::uint8_t> simpleGlyph(const std::vector<std::vector<GlyphPoint>>& contours,
+                                      std::uint16_t instructionLength = 0);
+
+// One component of a composite glyph. Arguments are an x, y offset, or with matchPoints the composite's point and the
+// component's point to put on it; bytes when they fit, else 16 bits. At most one of the transforms.
+struct Component {
+    std::uint16_t glyph = 0;
+    std::int32_t argument1 = 0;
+    std::int32_t argument2 = 0;
+    bool matchPoints = false;
+    bool forceWords = false;
+    std::optional<double> scale = std::nullopt;
+    std::optional<std::array<double, 2>> xyScale = std::nullopt;
+    // xscale, scale01, scale10, yscale, as the spec orders them.
+    std::optional<std::array<double, 4>> twoByTwo = std::nullopt;
+    bool scaledComponentOffset = false;
+};
+
+std::vector<std::uint8_t> compositeGlyph(const std::vector<Component>& components);
+
+// loca for these offsets: format 0 halves them into 16 bits, format 1 keeps 32.
+FontTable locaTable(const std::vector<std::uint32_t>& offsets, std::int16_t indexToLocFormat);
+
+// A font of these glyphs: glyf (unpadded, so a glyph cut short stays short; padded to 2 bytes for format 0, whose
+// offsets are halved), loca in the format given, hmtx with glyph i's advance
+// 100 + i and side bearing i (the last metricsCount - 1 glyphs share the last advance when metricsCount is less),
+// maxp and hhea to match.
+std::vector<FontTable> fontWithGlyphs(const std::vector<std::vector<std::uint8_t>>& glyphs,
+                                      std::int16_t indexToLocFormat = 1, std::uint16_t metricsCount = 0);
 
 // The least a font needs to open: head, hhea and maxp, sorted by tag.
 std::vector<FontTable> minimalFont();

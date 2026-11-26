@@ -156,6 +156,74 @@ class CharacterMaps(DumpTest):
         self.assertIn("cmap-map 3 10 0041 1", lines)
 
 
+def build_glyph_font(path):
+    """Glyphs for the path lines: empty, a triangle, a curve through two off-curve points, a contour of off-curve
+    points only, whose implied start lands on half units, and a composite of the triangle and the curve."""
+    builder = FontBuilder(1000, isTTF=True)
+    names = [".notdef", "triangle", "curve", "offCurve", "composite"]
+    builder.setupGlyphOrder(names)
+    builder.setupCharacterMap({0x41: "triangle"})
+    triangle = TTGlyphPen(None)
+    triangle.moveTo((10, 0))
+    triangle.lineTo((510, 0))
+    triangle.lineTo((510, 700))
+    triangle.closePath()
+    curve = TTGlyphPen(None)
+    curve.moveTo((0, 0))
+    curve.qCurveTo((100, 200), (300, 200), (400, 0))
+    curve.closePath()
+    off_curve = TTGlyphPen(None)
+    off_curve.qCurveTo((0, 0), (10, 0), (10, 11), (0, 11), None)
+    off_curve.closePath()
+    # The pen checks each component's name against the glyph set it is given.
+    composite = TTGlyphPen({"triangle": None, "curve": None})
+    composite.addComponent("triangle", (1, 0, 0, 1, 100, 0))
+    composite.addComponent("curve", (1, 0, 0, 1, 0, 50))
+    builder.setupGlyf({".notdef": TTGlyphPen(None).glyph(), "triangle": triangle.glyph(), "curve": curve.glyph(),
+                       "offCurve": off_curve.glyph(), "composite": composite.glyph()})
+    builder.setupHorizontalMetrics({".notdef": (500, 0), "triangle": (600, 10), "curve": (400, 0),
+                                    "offCurve": (10, 0), "composite": (700, 0)})
+    builder.setupHorizontalHeader(ascent=800, descent=-200)
+    builder.setupOS2()
+    builder.setupNameTable({"familyName": "Glyph Test", "styleName": "Regular"})
+    builder.setupPost()
+    builder.save(str(path))
+
+
+class Glyphs(unittest.TestCase):
+    def setUp(self):
+        folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        build_glyph_font(folder / "glyphs.ttf")
+        self.lines = dump_font.dump_lines(folder / "glyphs.ttf")
+
+    # The advance and side bearing from hmtx; contours and points after flattening.
+    def test_metrics(self):
+        self.assertIn("glyph-metrics 0 advance 500 lsb 0 contours 0 points 0", self.lines)
+        self.assertIn("glyph-metrics 1 advance 600 lsb 10 contours 1 points 3", self.lines)
+        self.assertIn("glyph-metrics 4 advance 700 lsb 0 contours 2 points 7", self.lines)
+
+    # A glyph with no contours has a path with no segments.
+    def test_empty_path(self):
+        self.assertIn("glyph-path 0", self.lines)
+
+    # The closing line back to the start is left to Z, as fontTools draws it.
+    def test_lines(self):
+        self.assertIn("glyph-path 1 M 10 0 L 510 0 L 510 700 Z", self.lines)
+
+    # Two off-curve points in a row: the on-curve point midway between them made explicit.
+    def test_implied_point(self):
+        self.assertIn("glyph-path 2 M 0 0 Q 100 200 200 200 Q 300 200 400 0 Z", self.lines)
+
+    # No on-curve point at all: the start is midway between the last and the first, here on a half unit.
+    def test_off_curve_only(self):
+        self.assertIn("glyph-path 3 M 0 5.5 Q 0 0 5 0 Q 10 0 10 5.5 Q 10 11 5 11 Q 0 11 0 5.5 Z", self.lines)
+
+    # The components' points moved by their offsets, one contour after the other.
+    def test_composite(self):
+        self.assertIn("glyph-path 4 M 110 0 L 610 0 L 610 700 Z M 0 50 Q 100 250 200 250 Q 300 250 400 50 Z",
+                      self.lines)
+
+
 class Writing(DumpTest):
     # The file holds the lines, LF-ended, so tests on any system read the same bytes.
     def test_writes_lf_lines(self):

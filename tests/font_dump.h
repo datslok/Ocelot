@@ -28,6 +28,16 @@ struct DumpedMapping {
     std::uint16_t glyph = 0;
 };
 
+// A glyph as fontTools reads it: hmtx's metrics, the flattened outline's size, and its path as text, "M 0 0 L 10 0
+// Q 5 5 10 10 Z", whole numbers without a decimal point.
+struct DumpedGlyph {
+    std::int64_t advance = 0;
+    std::int64_t leftSideBearing = 0;
+    std::int64_t contours = 0;
+    std::int64_t points = 0;
+    std::string path;
+};
+
 class FontDump {
 public:
     // Lines "<table> <name> <value> [<name> <value>...]", values decimal or 0x hex; 'table "<tag>" ...' lines for
@@ -42,14 +52,19 @@ public:
     const std::vector<DumpedSubtable>& cmapSubtables() const;
     // The characters the subtable of this platform and encoding maps.
     const std::vector<DumpedMapping>& cmapMappings(std::uint16_t platformID, std::uint16_t encodingID) const;
+    // Every glyph, by glyph number.
+    const std::vector<DumpedGlyph>& glyphs() const;
 
 private:
     void parseCmapLine(const std::vector<std::string_view>& words);
+    void parseGlyphLine(std::string_view line, const std::vector<std::string_view>& words);
+    DumpedGlyph& glyphAt(std::string_view number);
 
     std::map<std::string, std::int64_t, std::less<>> values;
     std::vector<DumpedTable> tableRecords;
     std::vector<DumpedSubtable> subtables;
     std::map<std::pair<std::uint16_t, std::uint16_t>, std::vector<DumpedMapping>> mappings;
+    std::vector<DumpedGlyph> glyphRecords;
 };
 
 // A font test's font and its dump, by name: "Ahem", "DejaVu Sans".

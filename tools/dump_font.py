@@ -6,7 +6,8 @@ The build runs it for each test font (tests/CMakeLists.txt):
 The fontTools folder is the one tools/fetch_fonttools.py fills. Each line is "<table> <field> <value>", fields named
 as the spec names them; a table's records are 'table "<tag>" checksum 0x... offset ... length ...', the tag quoted
 since tags may end in spaces ("cvt "). The cmap has lines of its own: "cmap-subtable platform 3 encoding 1 format 4"
-a subtable, then "cmap-map 3 1 0041 36" a character it maps, the code in hex, the glyph by number.
+a subtable, then "cmap-map 3 1 0041 36" a character it maps, the code in hex, the glyph by number. Each glyph has
+"glyph-metrics 36 advance 1401 lsb 16 contours 2 points 34" and "glyph-path 36 M 0 0 L 10 0 Q 5 5 10 10 Z".
 """
 
 import sys
@@ -82,6 +83,73 @@ def cmap_lines(font):
     return lines
 
 
+def number_text(value):
+    """A coordinate as written: whole numbers without a decimal point, others as Python's shortest exact form."""
+    return str(int(value)) if value == int(value) else repr(float(value))
+
+
+def path_words(glyph, glyf):
+    """The glyph's path as fontTools' BasePen splits it: M and L a point, Q a control point and an end (the implied
+    on-curve points between off-curve points made explicit), Z a close. The pen is defined here, as fontTools is
+    importable only once use_fonttools has run."""
+    from fontTools.pens.basePen import BasePen
+
+    class Recorder(BasePen):
+        def __init__(self):
+            super().__init__(glyphSet=None)
+            self.words = []
+
+        def add(self, letter, *points):
+            self.words.append(letter)
+            for x, y in points:
+                self.words += [number_text(x), number_text(y)]
+
+        def _moveTo(self, point):
+            self.add("M", point)
+
+        def _lineTo(self, point):
+            self.add("L", point)
+
+        def _qCurveToOne(self, control, point):
+            self.add("Q", control, point)
+
+        def _curveToOne(self, first, second, point):
+            raise ValueError("a cubic curve in a TrueType glyph")
+
+        def _closePath(self):
+            self.add("Z")
+
+        def _endPath(self):
+            raise ValueError("an open path in a TrueType glyph")
+
+    pen = Recorder()
+    glyph.draw(pen, glyf)
+    return pen.words
+
+
+def glyph_lines(font):
+    """Each glyph's advance and side bearing (hmtx), its contours and points with every component flattened, and its
+    path: the flattened points drawn by fontTools' own simple-glyph drawing, since its composite drawing cannot place
+    components by matching points."""
+    from fontTools.ttLib.tables._g_l_y_f import Glyph
+
+    glyf = font["glyf"]
+    metrics = font["hmtx"].metrics
+    lines = []
+    for glyph_id, name in enumerate(font.getGlyphOrder()):
+        coordinates, end_points, flags = glyf[name].getCoordinates(glyf)
+        advance, left_side_bearing = metrics[name]
+        lines.append(f"glyph-metrics {glyph_id} advance {advance} lsb {left_side_bearing} contours {len(end_points)} "
+                     f"points {len(coordinates)}")
+        flattened = Glyph()
+        flattened.numberOfContours = len(end_points)
+        flattened.coordinates = coordinates
+        flattened.endPtsOfContours = list(end_points)
+        flattened.flags = flags
+        lines.append(" ".join([f"glyph-path {glyph_id}"] + path_words(flattened, glyf)))
+    return lines
+
+
 def dump_lines(path):
     from fontTools import version
     from fontTools.ttLib import TTFont
@@ -89,7 +157,7 @@ def dump_lines(path):
     lines = [f"# {Path(path).name}, read by fontTools {version}"]
     # Lazy: a table is read when asked for, so the file stays open until the with ends.
     with TTFont(str(path), lazy=True) as font:
-        for part in (directory_lines, head_lines, hhea_lines, maxp_lines, os2_lines, cmap_lines):
+        for part in (directory_lines, head_lines, hhea_lines, maxp_lines, os2_lines, cmap_lines, glyph_lines):
             lines += part(font)
     return lines
 

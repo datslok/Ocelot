@@ -114,7 +114,7 @@ fontTools 4.68 over `C:\Windows\Fonts`: 128 `.ttf`, 15 `.ttc`, 192 bitmap `.fon`
 
 - **Our own parser,** where every engine but Ladybird uses a library and Ladybird dropped its own; rule 13 names none for fonts. Only `glyf` outlines first: every system font here, 91% of web fonts. CFF, hinting, variations (beyond the default instance) and bitmap tables wait for what needs them.
 - **Read lazily, as read-fonts does:** opening checks the directory and the small fixed tables (head, hhea, maxp, OS/2); a table is found when first asked for; every read through one bounds-checked reader, errors instead of crashes. Cost grows with the glyphs used, never the font's size.
-- **Limits written down:** composite depth 64 and each glyph once on its path (HarfBuzz), points under 0xFFFF (OTS), every count and size in 32 or 64 bits, offsets checked before following.
+- **Limits written down:** 64 components a glyph, nested ones counted (HarfBuzz), which bounds the nesting and ends a glyph naming itself; points under 0xFFFF (OTS); every count and size in 32 or 64 bits, offsets checked before following. Measured over 1.45 million glyphs on Windows: at most 27 components, 4 deep (DejaVu Sans), 1610 points; 310991 components placed by matching points, none scaled or turned.
 - **Kerning as HarfBuzz decides:** GPOS pair lookups (formats 1 and 2, Coverage, ClassDef, extension, IgnoreMarks through GDEF) when the script has a `kern` feature; else `kern` format 0, trusting `nPairs`.
 - **cmap by the spec's order:** format 12 over format 4; formats 0, 6, 13 and 14 later [inf].
 - **Fonts reached through `platform/`:** a file mapped read-only, a page at a time; the engine sees only bytes.

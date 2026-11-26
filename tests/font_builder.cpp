@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <bit>
+#include <cmath>
 #include <stdexcept>
 
 namespace test {
@@ -218,6 +219,160 @@ FontTable cmapTable(const std::vector<CmapRecord>& records) {
         writer.bytes.insert(writer.bytes.end(), record.subtable.begin(), record.subtable.end());
     }
     return {.tag = "cmap", .bytes = writer.bytes};
+}
+
+namespace {
+
+// The flag bits of simple glyphs
+// (https://learn.microsoft.com/en-us/typography/opentype/spec/glyf#simple-glyph-description).
+constexpr std::uint8_t onCurvePoint = 0x01;
+constexpr std::uint8_t repeatFlag = 0x08;
+
+// One coordinate's delta: its flag bits (short, same-or-positive) and its bytes in the x or y array.
+std::uint8_t writeDelta(std::int32_t delta, std::uint8_t shortBit, std::uint8_t sameOrPositiveBit, ByteWriter& bytes) {
+    if (delta == 0) {
+        return sameOrPositiveBit;
+    }
+    if (delta > -256 && delta < 256) {
+        bytes.u8(static_cast<std::uint8_t>(delta < 0 ? -delta : delta));
+        return static_cast<std::uint8_t>(shortBit | (delta > 0 ? sameOrPositiveBit : 0));
+    }
+    bytes.i16(static_cast<std::int16_t>(delta));
+    return 0;
+}
+
+// Flags, a run of equal ones as the flag with the repeat bit and the count of repeats after the first.
+void writeFlags(const std::vector<std::uint8_t>& flags, ByteWriter& writer) {
+    for (std::size_t index = 0; index < flags.size();) {
+        std::size_t run = 1;
+        while (index + run < flags.size() && flags[index + run] == flags[index] && run < 256) {
+            ++run;
+        }
+        if (run == 1) {
+            writer.u8(flags[index]);
+        } else {
+            writer.u8(flags[index] | repeatFlag).u8(static_cast<std::uint8_t>(run - 1));
+        }
+        index += run;
+    }
+}
+
+std::int16_t f2dot14(double value) {
+    return static_cast<std::int16_t>(std::lround(value * 16384));
+}
+
+} // namespace
+
+std::vector<std::uint8_t> simpleGlyph(const std::vector<std::vector<GlyphPoint>>& contours,
+                                      std::uint16_t instructionLength) {
+    ByteWriter writer;
+    writer.i16(static_cast<std::int16_t>(contours.size())).zeros(8);
+    std::size_t pointCount = 0;
+    for (const auto& contour : contours) {
+        pointCount += contour.size();
+        writer.u16(static_cast<std::uint16_t>(pointCount - 1));
+    }
+    writer.u16(instructionLength).zeros(instructionLength);
+    std::vector<std::uint8_t> flags;
+    ByteWriter xBytes;
+    ByteWriter yBytes;
+    GlyphPoint previous;
+    for (const auto& contour : contours) {
+        for (const GlyphPoint& point : contour) {
+            std::uint8_t flag = point.onCurve ? onCurvePoint : 0;
+            flag |= writeDelta(point.x - previous.x, 0x02, 0x10, xBytes);
+            flag |= writeDelta(point.y - previous.y, 0x04, 0x20, yBytes);
+            flags.push_back(flag);
+            previous = point;
+        }
+    }
+    writeFlags(flags, writer);
+    writer.bytes.insert(writer.bytes.end(), xBytes.bytes.begin(), xBytes.bytes.end());
+    writer.bytes.insert(writer.bytes.end(), yBytes.bytes.begin(), yBytes.bytes.end());
+    return writer.bytes;
+}
+
+// https://learn.microsoft.com/en-us/typography/opentype/spec/glyf#composite-glyph-description
+std::vector<std::uint8_t> compositeGlyph(const std::vector<Component>& components) {
+    ByteWriter writer;
+    writer.i16(-1).zeros(8);
+    for (std::size_t index = 0; index < components.size(); ++index) {
+        const Component& component = components[index];
+        const auto fitsByte = [&](std::int32_t argument) {
+            return component.matchPoints ? argument >= 0 && argument <= 255 : argument >= -128 && argument <= 127;
+        };
+        const bool words = component.forceWords || !fitsByte(component.argument1) || !fitsByte(component.argument2);
+        std::uint16_t flags = 0;
+        flags |= words ? 0x0001 : 0;
+        flags |= component.matchPoints ? 0 : 0x0002;
+        flags |= component.scale ? 0x0008 : 0;
+        flags |= index + 1 < components.size() ? 0x0020 : 0;
+        flags |= component.xyScale ? 0x0040 : 0;
+        flags |= component.twoByTwo ? 0x0080 : 0;
+        flags |= component.scaledComponentOffset ? 0x0800 : 0;
+        writer.u16(flags).u16(component.glyph);
+        for (std::int32_t argument : {component.argument1, component.argument2}) {
+            if (words) {
+                writer.u16(static_cast<std::uint16_t>(argument));
+            } else {
+                writer.u8(static_cast<std::uint8_t>(argument));
+            }
+        }
+        if (component.scale) {
+            writer.i16(f2dot14(*component.scale));
+        }
+        if (component.xyScale) {
+            writer.i16(f2dot14((*component.xyScale)[0])).i16(f2dot14((*component.xyScale)[1]));
+        }
+        if (component.twoByTwo) {
+            for (double value : *component.twoByTwo) {
+                writer.i16(f2dot14(value));
+            }
+        }
+    }
+    return writer.bytes;
+}
+
+FontTable locaTable(const std::vector<std::uint32_t>& offsets, std::int16_t indexToLocFormat) {
+    ByteWriter writer;
+    for (std::uint32_t offset : offsets) {
+        if (indexToLocFormat == 0) {
+            writer.u16(static_cast<std::uint16_t>(offset / 2));
+        } else {
+            writer.u32(offset);
+        }
+    }
+    return {.tag = "loca", .bytes = writer.bytes};
+}
+
+std::vector<FontTable> fontWithGlyphs(const std::vector<std::vector<std::uint8_t>>& glyphs,
+                                      std::int16_t indexToLocFormat, std::uint16_t metricsCount) {
+    const auto numGlyphs = static_cast<std::uint16_t>(glyphs.size());
+    const std::uint16_t numberOfHMetrics = metricsCount == 0 ? numGlyphs : metricsCount;
+    ByteWriter glyf;
+    std::vector<std::uint32_t> offsets;
+    for (const auto& glyph : glyphs) {
+        offsets.push_back(static_cast<std::uint32_t>(glyf.bytes.size()));
+        glyf.bytes.insert(glyf.bytes.end(), glyph.begin(), glyph.end());
+        if (indexToLocFormat == 0) {
+            glyf.zeros(glyph.size() % 2);
+        }
+    }
+    offsets.push_back(static_cast<std::uint32_t>(glyf.bytes.size()));
+    ByteWriter hmtx;
+    for (std::uint16_t glyph = 0; glyph < numGlyphs; ++glyph) {
+        if (glyph < numberOfHMetrics) {
+            hmtx.u16(static_cast<std::uint16_t>(100 + glyph));
+        }
+        hmtx.i16(static_cast<std::int16_t>(glyph));
+    }
+    std::vector<FontTable> tables = minimalFont();
+    tables = withTable(tables, headTable({.indexToLocFormat = indexToLocFormat}));
+    tables = withTable(tables, maxpTable({.numGlyphs = numGlyphs}));
+    tables = withTable(tables, hheaTable({.numberOfHMetrics = numberOfHMetrics}));
+    tables = withTable(tables, {.tag = "glyf", .bytes = glyf.bytes});
+    tables = withTable(tables, locaTable(offsets, indexToLocFormat));
+    return withTable(tables, {.tag = "hmtx", .bytes = hmtx.bytes});
 }
 
 std::vector<FontTable> minimalFont() {

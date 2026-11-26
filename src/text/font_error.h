@@ -29,6 +29,14 @@ enum class FontError {
     BadCmap,
     // No cmap subtable of a format we read (4, 12), or none of the encoding asked for.
     NoUsableCmap,
+    // loca holds fewer than numGlyphs + 1 offsets.
+    BadLoca,
+    // hmtx is shorter than numberOfHMetrics and numGlyphs ask.
+    BadHmtx,
+    // One glyph's bytes break a rule of glyf: that glyph alone is refused.
+    BadGlyph,
+    // One glyph needs more components or points than our limits allow.
+    GlyphTooComplex,
 };
 
 // The error's name as written above, for messages and tests.

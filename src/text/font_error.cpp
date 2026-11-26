@@ -30,6 +30,14 @@ std::string_view nameOf(FontError error) {
         return "BadCmap";
     case FontError::NoUsableCmap:
         return "NoUsableCmap";
+    case FontError::BadLoca:
+        return "BadLoca";
+    case FontError::BadHmtx:
+        return "BadHmtx";
+    case FontError::BadGlyph:
+        return "BadGlyph";
+    case FontError::GlyphTooComplex:
+        return "GlyphTooComplex";
     }
     return "unknown FontError";
 }

@@ -54,7 +54,7 @@ Milestone: a paragraph in a system font, crisp at any size.
   - [x] 1. Test fonts: Ahem and DejaVu Sans fetched by SHA-256; `tools/dump_font.py` writes fontTools' values as test data
   - [x] 2. `text/`: a bounds-checked big-endian reader, the table directory, collections; `head`, `hhea`, `maxp`, `OS/2`
   - [x] 3. `cmap` formats 4 and 12, the subtable picked in the spec's order; every mapping checked against fontTools
-  - [ ] 4. `loca`, `glyf`, `hmtx`: simple and composite glyphs as quadratic outlines, with limits; every glyph checked
+  - [x] 4. `loca`, `glyf`, `hmtx`: simple and composite glyphs as quadratic outlines, with limits; every glyph checked
   - [ ] 5. Kerning: `GPOS` pairs (Coverage, ClassDef, extension, GDEF marks), else `kern` format 0; every pair checked
   - [ ] 6. `platform/`: system fonts listed by DirectWrite, files mapped read-only; Windows' own fonts read in a test
 - [ ] Glyph rasterizer with anti-aliasing (quadratic outlines, coverage), glyph cache; hot files at `-O2` in debug

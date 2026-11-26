@@ -67,6 +67,9 @@ add_executable(tests
     font_directory_test.cpp
     font_header_tables_test.cpp
     character_map_test.cpp
+    glyph_paths.cpp
+    glyph_outline_test.cpp
+    glyph_data_test.cpp
     ${CMAKE_BINARY_DIR}/generated/tests/unicode_test_values.cpp
     ${THIRD_PARTY}/font_dumps/ahem.txt
     ${THIRD_PARTY}/font_dumps/dejavu_sans.txt
