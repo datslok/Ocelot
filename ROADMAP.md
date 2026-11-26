@@ -73,6 +73,9 @@ Milestone: a paragraph in a system font, crisp at any size.
     - [x] 4a. The sRGB curve; Skia's 8 gamma and contrast tables, `text.gamma` and `text.contrast`
     - [x] 4b. A glyph mask drawn into the pixel buffer in a colour, through the tables, damage recorded
     - [ ] 4c. Reference pictures in DejaVu Sans: a test-only reader of our own PNGs, `image_compare`, a heatmap
+      - [x] 4c1. A test-only reader of the PNGs we write (stored blocks only), every length and checksum checked
+      - [x] 4c2. `image_compare` from GameEngine on pixel buffers: a tolerance, a share, a heatmap
+      - [ ] 4c3. Text lines in DejaVu Sans, light on dark and dark on light, against `tests/references/`; `reftest-save`
     - [ ] 4d. A paragraph in Segoe UI, light on dark and dark on light, saved for comparing with Chrome by eye
   - [ ] 5. Hot files at `-O2` in debug; microseconds a glyph measured
 - [ ] Latin shaping (kerning), line breaking (UAX 14): one derived class a character, measured against four lookups

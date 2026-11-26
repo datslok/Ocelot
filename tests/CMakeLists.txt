@@ -86,6 +86,10 @@ add_executable(tests
     glyph_cache_test.cpp
     mask_gamma_test.cpp
     draw_glyph_test.cpp
+    png_reader.cpp
+    png_reader_test.cpp
+    image_compare.cpp
+    image_compare_test.cpp
     ${CMAKE_BINARY_DIR}/generated/tests/unicode_test_values.cpp
     ${THIRD_PARTY}/font_dumps/ahem.txt
     ${THIRD_PARTY}/font_dumps/dejavu_sans.txt
