@@ -64,7 +64,12 @@ Milestone: a paragraph in a system font, crisp at any size.
   - [x] 6. `platform/`: system fonts listed by DirectWrite, files mapped read-only; Windows' own fonts read in a test
     - [x] 6a. `MappedFile`: a file mapped read-only, its bytes a view; errors for a missing, empty or unreadable file
     - [x] 6b. DirectWrite's system font set as `{path, faceIndex}`, sorted; every face on the machine opened and read
-- [ ] Glyph rasterizer with anti-aliasing (quadratic outlines, coverage), glyph cache; hot files at `-O2` in debug
+- [ ] Glyph rasterizer with anti-aliasing (quadratic outlines, coverage), glyph cache: `glyph-rasterizer`, [plan](docs/research/RASTERIZER.md)
+  - [ ] 1. Curves to lines in fixed point, each within 1/4 px of its curve (FreeType's rule); the error bounded in tests
+  - [ ] 2. Lines to an A8 mask: signed areas, one running sum; checked against an exact per-pixel area oracle in `tools/`
+  - [ ] 3. The glyph cache: face, size, glyph, 4 phases; a 2 MiB budget, least recently used out, counters
+  - [ ] 4. Blending: sRGB tables, Skia's gamma and contrast table as settings; text drawn in dark and light, references
+  - [ ] 5. Hot files at `-O2` in debug; microseconds a glyph measured
 - [ ] Latin shaping (kerning), line breaking (UAX 14): one derived class a character, measured against four lookups
   - [ ] Glyph classes from General_Category when a font has no GDEF's, as HarfBuzz, so kerning skips marks
 
@@ -99,6 +104,7 @@ Milestone: browsing Wikipedia and Hacker News without JS; Acid2.
 - [ ] Inflate (gzip, deflate) and brotli by hand
 - [ ] Cookies, HTTP cache, navigation, links, history, tabs
 - [ ] PNG, JPEG, GIF decoders
+- [ ] Web fonts; glyphs flagged as overlapping drawn 4 × 4, as FreeType ([plan](docs/research/RASTERIZER.md))
 - [ ] Floats, positioning, tables
 
 ## Phase 5: Ad blocker
