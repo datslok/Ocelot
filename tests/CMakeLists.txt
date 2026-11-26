@@ -54,6 +54,7 @@ add_executable(tests
     window_test.cpp
     input_test.cpp
     mapped_file_test.cpp
+    system_fonts_test.cpp
     picture_test.cpp
     appearance_test.cpp
     screenshot_command_test.cpp

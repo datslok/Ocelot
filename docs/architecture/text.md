@@ -1,6 +1,6 @@
 # Text
 
-Covers: `src/text/`, `src/platform/mapped_file`, `tools/dump_font.py`, `tools/test_dump_font.py`
+Covers: `src/text/`, `src/platform/mapped_file`, `src/platform/system_fonts`, `tools/dump_font.py`, `tools/test_dump_font.py`
 
 Fonts and text: the font parser, its tests' answers. Kerning (GPOS, GDEF, the tables they share): `kerning.md`. Why our own parser, and how other engines read fonts: `docs/research/FONTS.md`.
 
@@ -60,14 +60,16 @@ Fonts and text: the font parser, its tests' answers. Kerning (GPOS, GDEF, the ta
 - **Segments:** `appendSegments(outline, segments)` gives moves, lines, quadratic curves and closes: a contour starts at its first on-curve point (of only off-curve points, midway between the last and the first), two off-curve points in a row have one on the curve midway, the closing line is left to Close; as fontTools draws contours, so its drawings check ours.
 - **Cost:** no allocation once the caller's vectors have grown; a glyph's bytes read once to learn its layout and once to decode. Reading and drawing all 6253 DejaVu Sans glyphs as text to compare takes 0.07 s in release.
 
-## Font files (`platform/mapped_file.h`)
+## Font files (`platform/system_fonts.h`, `platform/mapped_file.h`)
 
-The parser reads bytes; `platform/` gives it a system font's, Windows code kept to its `.cpp` files (rules 7, 8). Why mapped, as FreeType and Skia read fonts: `docs/research/FONTS.md`.
+The parser reads bytes; `platform/` finds the system's fonts and gives it their bytes, Windows code kept to its `.cpp` files (rules 7, 8). Why mapped, as FreeType and Skia read fonts: `docs/research/FONTS.md`.
 
+- **`listSystemFonts()`:** every installed face as `{path, faceIndex}`, sorted by path then index, each once (rule 10), from DirectWrite's shared factory and system font set (Windows 10 on), which lists file references without making a font object a face; files only, names and styles being the font's own (the user's pick). It holds per-user fonts and those app packages install (Windows Terminal's Cascadia, under `WindowsApps`), which a scan of `C:\Windows\Fonts` misses. Only files the local loader reads: fonts Windows would download first have a remote loader. A variable font's named instances share a file and index, so the list is made unique. Plain data, to cross to a sandboxed page process later (rule 9).
+- **Its cost:** made when called, nothing kept. On this machine 170 faces (166 in `C:\Windows\Fonts`, 4 Cascadia) in 20 ms the first time, 6 ms after, in release; the working set grows 0.9 MB, mostly DirectWrite's DLL staying loaded.
 - **`MappedFile::open(path)`:** the file mapped whole, read-only, others free to read it too; `bytes()` views it. The OS reads a 4 KB page in when first touched and may drop it again, the pages shared with every program mapping the file, so a font costs only the pages the parser touches. Both handles are closed at once, the view keeping the file alive; unmapped when destroyed, a move handing the mapping on.
 - **Errors (`FileError`):** `NotFound` (the file or a folder on its way), `Empty` (Windows maps no file of no bytes), `Unreadable` (anything else: a folder, no permission, locked, a read error). No fallback to reading the file whole (the user's pick): mapping fails only for files no font is.
 - **Only local files:** a mapped file whose disk goes away (a network drive) faults when read; system fonts are local, and web fonts will be downloaded into memory.
-- **Its tests:** `tests/mapped_file_test.cpp`: every byte over pages, a path past ASCII, a move and a move onto a mapping (a mapped file cannot be emptied, which shows it is still mapped: Windows 10 and 11 delete a mapped file's name and keep the mapping, so deleting would not tell), each error.
+- **Its tests:** `tests/mapped_file_test.cpp`: every byte over pages, a path past ASCII, a move and a move onto a mapping (a mapped file cannot be emptied, which shows it is still mapped: Windows 10 and 11 delete a mapped file's name and keep the mapping, so deleting would not tell), each error. `tests/system_fonts_test.cpp`: the list sorted, each face once, Arial, Segoe UI and both of Cambria's faces in it; every face on the machine mapped, opened, its cmap, glyph data and kerning read and the glyphs of printable ASCII drawn (the user's pick over every glyph), none refused: 0.25 s in debug.
 
 ## Tests
 
