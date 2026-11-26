@@ -20,6 +20,7 @@ TEST(eachLengthDecodesAtItsEdges) {
 - **Failure messages** give the file, line, the check as written and both values. Integers of mixed signs compare by value, C strings as text, characters as `U+00E9`, code-point strings as `[U+0061 U+FFFD]` so a run of U+FFFD can be counted.
 - **An exception** thrown out of a test is a failure, not a crash.
 - **Data files** live in `tests/data/`. `test::readSourceFile("tests/data/x.txt")` reads one by its path from the repo root, wherever `tests.exe` was started: `tests/CMakeLists.txt` names the repo folder in `OCELOT_SOURCE_DIR`, the one value there past a plain list (rule 5). A file it cannot read fails the test. Downloaded data is read the same way, as the UCD from `build/third_party/UCD` (`docs/architecture/unicode.md`). Data made at build time from downloads lands beside them, shared by every build folder, as the font dumps `tests/CMakeLists.txt` writes into `build/third_party/font_dumps` (`docs/architecture/text.md`).
+- **Pictures** (`tests/png_reader.h`, `tests/image_compare.h`): `test::readOurPng` reads back only the PNGs `image::encodePng` writes (8-bit RGB, filter 0, stored deflate blocks), every length, CRC and Adler-32 checked, anything else refused with its reason; until phase 4's PNG decoder. `test::compareImages` is GameEngine's comparison on pixel buffers: by default no channel off by more than 1 step and at most 0.1% of pixels different at all (a whole picture a step brighter is a change), and a heatmap black where equal, yellow within the tolerance, red beyond it.
 - **Files a test writes** go in a `test::TempFolder` (`tests/temp_folder.h`): a folder of its own under the system's temp folder, emptied first and removed when the test ends.
 
 Each test is written first and seen to fail, then a planted bug in the code it guards must be caught (CLAUDE.md rule 3).
@@ -31,9 +32,21 @@ Each test is written first and seen to fail, then a planted bug in the code it g
 | `build/debug/tests.exe` | Every test; exit code 1 on any failure |
 | `tests.exe utf8 progress` | Only tests whose names contain one of the words; no match is a failure (a typo, not a pass) |
 | `tests.exe --times` | Afterwards, the 30 slowest tests with their share of the run |
+| `tests.exe --set text.gamma=1.2 eyeText` | Tests drawing for the eye with other settings (`--set key=value`, any number, as `ocelot.exe` takes it); checking tests never read them |
+| `ninja -C build/release reftest-save` | `tests.exe --save-references referenceText`: the reference pictures saved anew; the user's command only (a hook asks first) |
 | `powershell -File tools/visible_tests.ps1` | Builds release and runs every test in a window titled "Ocelot tests" (`-Build debug`, `-Arguments "--times utf8"`) |
 
 Tests run sorted by file and line, the same order every run.
+
+## Reference pictures
+
+`CHECK_REFERENCE(picture, name)` (`tests/reference_picture.h`) compares a picture with `tests/references/<name>.png`, committed and the same on every machine, by `compareImages`' default tolerance.
+
+- **Missing or different:** the test fails, naming the picture saved in `build/<preset>/reftest/<name>.png` and, when the sizes match, a heatmap beside it.
+- **Saving:** after looking at a new picture, `ninja -C build/release reftest-save` makes it the reference (`--save-references`, which makes every check save instead of compare). Only the user runs it.
+- **What is pictured** (`tests/reference_text_test.cpp`): "Hamburgefonstiv 0123" in DejaVu Sans at 9, 12, 16 and 24 px, `#E8E8E8` on `#121212` and black on white, through the glyph cache and Chromium on Windows' gamma and contrast. `test::drawTextLine` (`tests/text_line.h`) places each glyph by its advance, rounded to a quarter pixel, no kerning yet.
+- **For the eye, not references** (`tests/eye_text_test.cpp`): the sample sentence in Segoe UI at 12, 13, 14, 16, 20 and 24 px, light on dark and dark on light, saved as `build/<preset>/eye/segoe_ui_*.png`. Segoe UI differs between Windows versions, so nothing is compared; the test is skipped without it and found through the system font list. `tests/data/eye_text.html` shows Chrome the same words, sizes and colours, to open beside them at 100% zoom; gamma and contrast are tried with `--set`.
+- **The check's own tests** (`tests/reference_picture_test.cpp`) run in a temp folder: missing, saved then matching, differing with a heatmap, a size change.
 
 ## The progress bar
 

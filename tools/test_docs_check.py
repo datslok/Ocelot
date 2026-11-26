@@ -56,6 +56,7 @@ class Budgets(RepoTest):
             "docs/architecture/base.md": "x" * 20 * 1024,
             "docs/research/PLAN.md": "x" * 20 * 1024,
             "docs/BUILDLOG.md": "x" * 30 * 1024,
+            "docs/buildlog/phase-01.md": "x" * 30 * 1024,
         })
         self.assertEqual(docs_check.check_budgets(root), [])
 
@@ -69,6 +70,7 @@ class Budgets(RepoTest):
             "docs/architecture/base.md": 20,
             "docs/research/PLAN.md": 20,
             "docs/BUILDLOG.md": 30,
+            "docs/buildlog/phase-01.md": 30,
         }
         for path, kilobytes in cases.items():
             with self.subTest(path=path):

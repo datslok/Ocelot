@@ -14,7 +14,14 @@ add_library(text STATIC
     pair_lookup.cpp
     kern_table.cpp
     kerning.cpp
+    flatten.cpp
+    rasterizer.cpp
+    text_settings.cpp
+    glyph_cache.cpp
+    mask_gamma.cpp
+    draw_glyph.cpp
 )
 target_link_libraries(text PUBLIC
     base
+    core
 )

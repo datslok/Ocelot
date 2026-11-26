@@ -79,6 +79,23 @@ add_executable(tests
     pair_lookup_test.cpp
     kern_table_test.cpp
     kerning_test.cpp
+    flatten_test.cpp
+    rasterizer_test.cpp
+    exact_coverage.cpp
+    hash_test.cpp
+    glyph_cache_test.cpp
+    mask_gamma_test.cpp
+    draw_glyph_test.cpp
+    png_reader.cpp
+    png_reader_test.cpp
+    image_compare.cpp
+    image_compare_test.cpp
+    reference_picture.cpp
+    reference_picture_test.cpp
+    text_line.cpp
+    reference_text_test.cpp
+    test_settings.cpp
+    eye_text_test.cpp
     ${CMAKE_BINARY_DIR}/generated/tests/unicode_test_values.cpp
     ${THIRD_PARTY}/font_dumps/ahem.txt
     ${THIRD_PARTY}/font_dumps/dejavu_sans.txt
@@ -94,6 +111,17 @@ target_link_libraries(tests PRIVATE
     app
 )
 target_include_directories(tests PRIVATE ${CMAKE_BINARY_DIR}/generated)
-# The one value past a plain list: where the repo is, so tests read their data files from wherever tests.exe starts
-# (test::readSourceFile).
-target_compile_definitions(tests PRIVATE OCELOT_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
+# The values past a plain list: where the repo is, so tests read their data files from wherever tests.exe starts
+# (test::readSourceFile), and the build folder, where pictures failing their references are saved.
+target_compile_definitions(tests PRIVATE
+    OCELOT_SOURCE_DIR="${CMAKE_SOURCE_DIR}"
+    OCELOT_BINARY_DIR="${CMAKE_BINARY_DIR}"
+)
+
+# ninja reftest-save: the reference pictures saved anew into tests/references, after looking at them; the user's
+# command only (a hook asks first).
+add_custom_target(reftest-save
+    COMMAND tests --save-references referenceText
+    DEPENDS tests
+    USES_TERMINAL
+)

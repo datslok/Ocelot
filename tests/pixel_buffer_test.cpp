@@ -97,3 +97,40 @@ TEST(pixelOutsideThrows) {
     }
     CHECK(threw);
 }
+
+namespace {
+
+bool changeRowThrows(PixelBuffer& buffer, int x, int y, int width) {
+    try {
+        buffer.changeRow(x, y, width);
+    } catch (const std::out_of_range&) {
+        return true;
+    }
+    return false;
+}
+
+} // namespace
+
+TEST(changeRowChangesItsPixelsAndRecordsThem) {
+    PixelBuffer buffer(4, 3);
+    buffer.takeDamage();
+    for (base::Pixel& pixel : buffer.changeRow(1, 2, 2)) {
+        pixel = base::rgb(1, 2, 3);
+    }
+    CHECK_EQUAL(buffer.pixel(0, 2), 0u);
+    CHECK_EQUAL(buffer.pixel(1, 2), base::rgb(1, 2, 3));
+    CHECK_EQUAL(buffer.pixel(2, 2), base::rgb(1, 2, 3));
+    CHECK_EQUAL(buffer.pixel(3, 2), 0u);
+    CHECK((buffer.takeDamage() == std::vector<Rect>{Rect{.x = 1, .y = 2, .width = 2, .height = 1}}));
+}
+
+TEST(changeRowOutsideThrows) {
+    PixelBuffer buffer(4, 3);
+    CHECK(!changeRowThrows(buffer, 0, 2, 4));
+    CHECK(changeRowThrows(buffer, 1, 0, 4));
+    CHECK(changeRowThrows(buffer, -1, 0, 1));
+    CHECK(changeRowThrows(buffer, 0, 3, 1));
+    CHECK(changeRowThrows(buffer, 0, -1, 1));
+    CHECK(changeRowThrows(buffer, 0, 0, -1));
+    CHECK(changeRowThrows(buffer, INT_MAX, 0, 2));
+}

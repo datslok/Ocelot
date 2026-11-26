@@ -42,6 +42,7 @@ Milestone: a paragraph in a system font, crisp at any size.
 
 - [x] UTF-8 decoding and encoding to the Encoding spec (U+FFFD per broken sequence): `repo-setup`
 - [x] Hook: a code commit on a feature branch changes `ROADMAP.md`; rule 2 names steps split midway: `roadmap-check`
+- [x] The build log in parts of at most 30 KB, each checked (`docs/buildlog/`): `glyph-rasterizer`
 - [x] Unicode data generated from the UCD: `unicode-data`, [plan](docs/research/UNICODE.md)
   - [x] 1. `tools/fetch_ucd.py`: Unicode 18.0's `UCD.zip`, SHA-256 checked, unpacked beside SDL
   - [x] 2. `tools/generate_unicode.py`: code point tries (10:6 over the BMP, blocks shared) as C++, at build time
@@ -64,7 +65,21 @@ Milestone: a paragraph in a system font, crisp at any size.
   - [x] 6. `platform/`: system fonts listed by DirectWrite, files mapped read-only; Windows' own fonts read in a test
     - [x] 6a. `MappedFile`: a file mapped read-only, its bytes a view; errors for a missing, empty or unreadable file
     - [x] 6b. DirectWrite's system font set as `{path, faceIndex}`, sorted; every face on the machine opened and read
-- [ ] Glyph rasterizer with anti-aliasing (quadratic outlines, coverage), glyph cache; hot files at `-O2` in debug
+- [x] Glyph rasterizer with anti-aliasing (quadratic outlines, coverage), glyph cache: `glyph-rasterizer`, [plan](docs/research/RASTERIZER.md)
+  - [x] 1. Curves to lines in fixed point, each within 1/16 px of its curve (FreeType's rule); the error bounded in tests
+  - [x] 2. Lines to an A8 mask: signed areas, a running sum, bands of 64 rows; checked against an exact area oracle
+  - [x] 3. The glyph cache: face, size, glyph, 4 phases; a 2 MiB budget, least recently used out, counters
+  - [x] 4. Blending: sRGB tables, Skia's gamma and contrast table as settings; text drawn in dark and light, references
+    - [x] 4a. The sRGB curve; Skia's 8 gamma and contrast tables, `text.gamma` and `text.contrast`
+    - [x] 4b. A glyph mask drawn into the pixel buffer in a colour, through the tables, damage recorded
+    - [x] 4c. Reference pictures in DejaVu Sans: a test-only reader of our own PNGs, `image_compare`, a heatmap
+      - [x] 4c1. A test-only reader of the PNGs we write (stored blocks only), every length and checksum checked
+      - [x] 4c2. `image_compare` from GameEngine on pixel buffers: a tolerance, a share, a heatmap
+      - [x] 4c3. Text lines in DejaVu Sans, light on dark and dark on light, against `tests/references/`; `reftest-save`
+    - [x] 4d. A paragraph in Segoe UI, light on dark and dark on light, saved for comparing with Chrome by eye
+  - [x] 5. Hot files at `-O2` in debug; microseconds a glyph measured
+    - [x] 5a. `benchmarks/glyph_benchmark`: microseconds a glyph (flatten, fill, blend, cache hit), median of rounds
+    - [x] 5b. `-O2` in debug not needed: a debug first paint of 300 glyphs takes about 4 ms
 - [ ] Latin shaping (kerning), line breaking (UAX 14): one derived class a character, measured against four lookups
   - [ ] Glyph classes from General_Category when a font has no GDEF's, as HarfBuzz, so kerning skips marks
 
@@ -99,6 +114,7 @@ Milestone: browsing Wikipedia and Hacker News without JS; Acid2.
 - [ ] Inflate (gzip, deflate) and brotli by hand
 - [ ] Cookies, HTTP cache, navigation, links, history, tabs
 - [ ] PNG, JPEG, GIF decoders
+- [ ] Web fonts; glyphs flagged as overlapping drawn 4 × 4, as FreeType ([plan](docs/research/RASTERIZER.md))
 - [ ] Floats, positioning, tables
 
 ## Phase 5: Ad blocker

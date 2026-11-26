@@ -7,14 +7,17 @@ Every doc, one line each.
 | `README.md` | Pitch, features, install, build |
 | `ROADMAP.md` | Planned and done work by phase; work order |
 | `docs/LAYOUT.md` | `src/` folders and their layers |
-| `docs/BUILDLOG.md` | Why things were built, what was tried and measured |
+| `docs/BUILDLOG.md` | Why things were built, what was tried and measured: the index of its parts |
+| `docs/buildlog/phase-00.md` | The build log: planning and phase 0 |
+| `docs/buildlog/phase-01.md` | The build log: phase 1 |
 | `docs/architecture/testing.md` | The test framework, `tests.exe` and its options, the progress bar, the visible runner |
-| `docs/architecture/base.md` | `src/base/`: UTF-8 decoding and encoding, rects, damage, the pixel buffer, CRC-32, byte views |
+| `docs/architecture/base.md` | `src/base/`: UTF-8 decoding and encoding, rects, damage, the pixel buffer, CRC-32, byte views, hashing, the sRGB curve |
 | `docs/architecture/compression.md` | `src/compression/`: zlib streams of stored blocks, Adler-32 |
 | `docs/architecture/image.md` | `src/image/`: the PNG writer |
 | `docs/architecture/unicode.md` | Character data from the UCD: the code point trie, its tests |
 | `docs/architecture/text.md` | `src/text/`: opening a font, the table directory, the small tables, characters to glyphs (cmap), glyph outlines and metrics, system fonts and mapped font files, their tests, the font dumps they compare against |
 | `docs/architecture/kerning.md` | `src/text/`'s kerning: Coverage and ClassDef, GDEF and the glyphs lookups skip, GPOS's lists, pair lookups, the `kern` table, kerning a run, their tests |
+| `docs/architecture/rasterizer.md` | `src/text/`'s glyph rasterizer: subpixels, curves to lines, coverage, the glyph cache, gamma and contrast, drawing a glyph, their tests |
 | `docs/architecture/window.md` | The SDL3 window: starting without idle wake-ups, waiting, waking, showing changed pixels, repainting while resized, input, screenshots, the picture, the main loop |
 | `docs/architecture/build.md` | CMake, the presets, compiler flags, `src/app/`, the code style file |
 | `docs/architecture/settings-and-commands.md` | `src/core/`, the command pipe, `src/app/`: settings, `settings.cfg`, commands, the pipe, launch options |
@@ -32,6 +35,7 @@ Every doc, one line each.
 | `docs/research/UNICODE.md` | Unicode data: the UCD (18.0), what each feature needs, where engines get theirs, tries and their sizes; what Ocelot takes |
 | `docs/research/FONTS.md` | Reading TrueType and OpenType: how engines do it, the tables, the fonts on Windows measured, parser bugs and limits, finding system fonts, test fonts; what Ocelot takes |
 | `docs/research/KERNING.md` | Kerning: GPOS pair lookups and the kern table, how HarfBuzz picks, Windows' kerning measured; what Ocelot takes |
+| `docs/research/RASTERIZER.md` | Glyph rasterizers and caches: how engines fill outlines, overlaps, flattening, hinting, gamma, cache budgets, GameEngine's parts; the options |
 | `docs/research/WINDOW.md` | Waiting with no CPU, presenting CPU pixels, high DPI and input with SDL3, how SDL3 is built; what Ocelot takes |
 | `.claude/skills/compact-docs/SKILL.md` | Shrinking a doc under its budget without losing a fact |
 | `.claude/skills/drive-browser/SKILL.md` | Driving the user's copy or a hidden copy of Claude's own, and closing it in the same step |

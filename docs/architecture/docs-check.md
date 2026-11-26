@@ -16,7 +16,7 @@ Every limit is a named constant at the top of the script.
 
 | Check | Fails when |
 |---|---|
-| Budgets | Root `CLAUDE.md` past 8 KB; a folder `CLAUDE.md`, rule or skill past 4 KB; `README.md`, an architecture or research file past 20 KB; the build log past 30 KB |
+| Budgets | Root `CLAUDE.md` past 8 KB; a folder `CLAUDE.md`, rule or skill past 4 KB; `README.md`, an architecture or research file past 20 KB; the build log's index or a part of it (`docs/buildlog/`) past 30 KB |
 | Rule lines | A prose line past 400 characters in a file Claude reads as rules (`CLAUDE.md` files, rules, skills); tables and code blocks exempt |
 | Roadmap steps | A `ROADMAP.md` step or substep past 120 characters of prose; code spans and link targets do not count |
 | Paths | A path in backticks in a current doc does not exist (below) |
