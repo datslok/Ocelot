@@ -1,6 +1,6 @@
 # Unicode
 
-Covers: `src/unicode/`, `tools/code_point_trie.py`, `tools/generate_unicode.py`, `tools/test_code_point_trie.py`, `tools/test_generate_unicode.py`
+Covers: `src/unicode/`, `tools/code_point_trie.py`, `tools/generate_unicode.py`, `tools/generate_break_machine.py`, `tools/test_code_point_trie.py`, `tools/test_generate_unicode.py`, `tools/test_generate_break_machine.py`
 
 Character data generated from the Unicode Character Database, which `tools/fetch_ucd.py` downloads (`build.md`). Why by hand, and how other engines store it: `docs/research/UNICODE.md`.
 
@@ -44,9 +44,21 @@ Character data generated from the Unicode Character Database, which `tools/fetch
 
 - **General_Category from the derived file,** the user's pick: the same format as the others, every code point listed, made by Unicode from `UnicodeData.txt`, whose own layout (15 fields, ranges as First and Last lines) would need a reader of its own, wanted later for case mapping.
 - **Cost:** 70814 bytes of read-only data in the program, paged in only where text touches it; nothing at idle.
+
+## Break machines
+
+`tools/generate_break_machine.py <UCD folder> <machine folder> LineBreak line_break_machine <output folder>` turns Unicode's three draft files for a break state machine (PRI #555, the proposed UAX #14 §9.3, [L2/26-135](https://www.unicode.org/L2/L2026/26135-finite-automata.pdf)), which `tools/fetch_break_machines.py` downloads, into `unicode::lineBreakMachine` (`src/unicode/break_machine.h`). Why this machine: `docs/research/LINE_BREAKING.md`.
+
+- **Symbols:** each symbol's UnicodeSet expression is evaluated over `LineBreak.txt`, `EastAsianWidth.txt`, `DerivedGeneralCategory.txt` and `emoji-data.txt`, property and value names matched loosely (UAX #44 LM3) through `PropertyAliases.txt` and `PropertyValueAliases.txt`, groups such as `gc=L` as their members. Sets are Python ints, one bit a code point. Only the notation the files use is read (nested `[ ]`, `\p{Property=Value}`, characters, `{strings}`, union by juxtaposition, `-` and `&` left to right); ranges, other escapes and union mixed with an operator at one level stop the build.
+- **Checked:** every code point in exactly one symbol and every string in at most one (§9.3.1), a symbol holding `eot`, a `START` state, every lookahead both recorded and accepted, one transition at most from a state on a symbol, names that are safe C++ literals, at most 255 states and symbols.
+- **Dictionary symbols** (SA, as Thai: `SAmMnmMc`, `SA_Mn|SA_Mc`): their characters go to their non-dictionary equivalents (AL's symbol, `CM`), the user's pick, as §9.3.4 allows without dictionary breaking. With the ten shadow symbols, which hold only strings for CSS's tailorings, twelve symbols are never met.
+- **`BreakMachine`:** `symbol(c)` reads a trie of the symbols; `next(state, symbol)` reads one byte at `state * 72 + symbol`, `noTransition` where the file gives none; each `BreakState` has `accepting` (`No`, `Yes`, `Lookahead` with `acceptingLookahead`), the `lookahead` recorded on entering it, `mandatory`; `start` and `endOfText`. Names of symbols, states and lookaheads are kept for tests and debugging.
+- **Size:** 72 symbols, 144 states, one lookahead (`ZW / CM`); a 21224-byte trie and 10368 bytes of transitions, generated in half a second. Running it is the next step's (`ROADMAP.md`).
 ## Tests
 
 - **`tools/test_code_point_trie.py`** reads back every code point, and numbers past U+10FFFF, for one value, ranges across each boundary the lookup changes at, and random runs. It checks that blocks and chunks are shared, that a block overlaps the end of the data and is found at any offset, that ASCII is direct, and that values past a byte or data past 16-bit offsets are refused.
 - **`tools/test_generate_unicode.py`** checks the reading of range files (defaults, files listing every code point, one binary property of several), the C++ names written, and what is refused.
+- **`tools/test_generate_break_machine.py`** checks the set evaluator over a small made-up UCD (names, loose matching, groups, each operator, left to right, strings), the symbols' partition, dictionary symbols moved, the states' fields, the transition table's layout, and what is refused.
+- **`tests/line_break_machine_test.cpp`** checks every state and transition against a second reading of Unicode's files, the symbols of characters UAX #14 names (Thai's among them), that exactly the twelve shadow and dictionary symbols are never reached, and a few steps (`CR × LF`, then a mandatory break).
 - **`tests/code_point_trie_test.cpp`** checks the C++ reader on a trie generated from `tests/data/unicode_test_values.txt`: every code point against its own reading of the file, numbers past U+10FFFF, the value names, and that every offset stays inside its array. The file's ranges sit on each side of the lookup's boundaries, and one block repeats another so that data past ASCII is out of code point order.
 - **`tests/unicode_properties_test.cpp`** checks each of the four tables at every code point against its UCD file, read again by `tests/unicode_checks.h` (which also checks every offset stays inside its array), that `DerivedGeneralCategory.txt` leaves no code point out, and characters whose values the specs name, Unicode 18.0's moves of SOFT HYPHEN and EN DASH among them.
