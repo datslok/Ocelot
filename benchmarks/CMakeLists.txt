@@ -17,3 +17,17 @@ add_custom_target(bench-glyphs
     DEPENDS glyph_benchmark
     USES_TERMINAL
 )
+
+add_executable(line_break_benchmark
+    line_break_benchmark.cpp
+)
+target_link_libraries(line_break_benchmark PRIVATE
+    unicode
+)
+
+# ninja bench-line-breaks: nanoseconds a code unit for line breaking, one symbol lookup against four, and growth.
+add_custom_target(bench-line-breaks
+    COMMAND line_break_benchmark
+    DEPENDS line_break_benchmark
+    USES_TERMINAL
+)

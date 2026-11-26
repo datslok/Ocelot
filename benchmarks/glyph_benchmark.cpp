@@ -1,3 +1,5 @@
+#include "median_seconds.h"
+
 #include "base/byte_view.h"
 #include "base/pixel_buffer.h"
 #include "platform/system_fonts.h"
@@ -12,7 +14,6 @@
 
 #include <algorithm>
 #include <cctype>
-#include <chrono>
 #include <cstdint>
 #include <cstdio>
 #include <filesystem>
@@ -59,16 +60,8 @@ std::vector<NamedFont> benchmarkFonts() {
     return fonts;
 }
 
-// The median over rounds of the seconds one run of work takes.
 double medianSeconds(const std::function<void()>& work) {
-    std::vector<double> seconds;
-    for (int round = 0; round < rounds; ++round) {
-        const auto start = std::chrono::steady_clock::now();
-        work();
-        seconds.push_back(std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count());
-    }
-    std::ranges::sort(seconds);
-    return seconds[rounds / 2];
+    return benchmark::medianSeconds(rounds, work);
 }
 
 // One font at one size: each stage over every glyph in all four phases, in microseconds a glyph.

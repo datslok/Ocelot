@@ -64,6 +64,25 @@ Character data generated from the Unicode Character Database, which `tools/fetch
 - **Surrogates:** a pair is one code point, so no break falls inside it; a lone surrogate is read as itself, class SG, which LB1 resolves to AL.
 - **Stalls:** the paper leaves the break unset when the machine fails before any state accepted; we break after one character, not mandatory, and count it in `stallCount()` (the user's pick). Unicode's machine never stalls on its test.
 - **Cost:** grows with the text broken so far, as layout asks; the characters read past a break are read again by the next call. No allocation, a few words of state, nothing at idle. `LineBreaker(text, machine)` runs another machine, as the tests' stalling one.
+## Speed
+
+`ninja bench-line-breaks` runs `benchmarks/line_break_benchmark`: nanoseconds a UTF-16 code unit, the median of 5 rounds over 16384 code units of each sample (Article 1 of the Universal Declaration of Human Rights in eight scripts, and a line of emoji). It compares A, the machine's one symbol a character, with B, four property lookups (Line_Break, East_Asian_Width wide or not, the General_Category values the symbols name, Extended_Pictographic, and U+25CC) combined by a 2352-byte table. B lives only in the benchmark, built from A's trie and checked to give A's symbol at every code point. Its breaker time is A's, with B's lookup swapped in for A's.
+
+| Text | A: symbol | B: four | Breaker (A) | Breaker with B |
+|---|---|---|---|---|
+| English | 0.78 | 1.23 | 2.62 | 3.07 |
+| Russian | 0.82 | 2.13 | 3.19 | 4.49 |
+| Thai | 0.79 | 2.14 | 2.45 | 3.79 |
+| Chinese | 0.68 | 2.11 | 6.62 | 8.05 |
+| Emoji | 0.61 | 1.61 | 2.63 | 3.63 |
+
+- **One run's numbers** (release); another run differs by up to about 0.4 ns a cell, the ranking never.
+- **A kept:** B makes the breaker 17% to 50% slower, and needs about 71 KB of tables against A's 21 KB, since nothing else uses the four yet.
+- **Ideographic text costs more** because a break falls after nearly every character, and each break restarts the machine.
+- **Debug** is about ten times slower: 22 to 63 ns a code unit.
+- **Growth:** every reachable symbol (60) alone and in alternating pairs, at 16384 against 1024 code units. The largest ratios stay under 2.3 and change from run to run, timer noise on the short runs; a quadratic case would show 16. Longer patterns than pairs are not covered.
+- **Against others:** ICU4X's state machine takes about 6 to 9 ns a byte of English (`docs/research/LINE_BREAKING.md`), on unknown hardware.
+
 ## Tests
 
 - **`tools/test_code_point_trie.py`** reads back every code point, and numbers past U+10FFFF, for one value, ranges across each boundary the lookup changes at, and random runs. It checks that blocks and chunks are shared, that a block overlaps the end of the data and is found at any offset, that ASCII is direct, and that values past a byte or data past 16-bit offsets are refused.
