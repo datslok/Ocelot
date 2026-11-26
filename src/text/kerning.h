@@ -26,12 +26,14 @@ struct GlyphToKern {
 class Kerning {
 public:
     // GPOS's lookups when the script, else DFLT, dflt or latn, the first GPOS lists, as HarfBuzz picks
-    // (hb_ot_layout_table_select_script), has a kern feature. A broken lookup is dropped alone, and lookups of other
-    // types (single and contextual positioning) are not run yet (docs/research/KERNING.md). Else the kern table's
-    // subtables: when GPOS is missing or broken, no script is chosen, or the chosen one has no kern feature, as
-    // HarfBuzz decides (hb_ot_shape_planner_t::compile); a kern feature whose lookups are all broken still counts.
-    // A broken GDEF reads as none, so no glyph is skipped: HarfBuzz reads broken tables as empty.
-    static Kerning read(const Font& font, std::uint32_t scriptTag);
+    // (LayoutTable::chosenScript), has a kern feature in the language's language system (an OpenType language
+    // system tag, 0 for none; LayoutTable::languageSystem); the lookups as HarfBuzz orders them (lookup_plan.h). A
+    // broken lookup is dropped alone, and lookups of other types (single and contextual positioning) are not run yet
+    // (docs/research/KERNING.md). Else the kern table's subtables: when GPOS is missing or broken, no script is chosen,
+    // or the chosen one has no kern feature, as HarfBuzz decides (hb_ot_shape_planner_t::compile); a kern feature whose
+    // lookups are all broken still counts. A broken GDEF reads as none, so no glyph is skipped: HarfBuzz reads broken
+    // tables as empty.
+    static Kerning read(const Font& font, std::uint32_t scriptTag, std::uint32_t languageTag);
 
     // Adds each glyph's kerning to its adjustment, the glyphs in logical order; the two spans must be of one length.
     void apply(std::span<const GlyphToKern> glyphs, std::span<ValueRecord> adjustments) const;

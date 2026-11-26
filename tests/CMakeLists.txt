@@ -79,6 +79,7 @@ add_executable(tests
     class_def_test.cpp
     glyph_definitions_test.cpp
     layout_table_test.cpp
+    lookup_plan_test.cpp
     pair_lookup_test.cpp
     kern_table_test.cpp
     kerning_test.cpp

@@ -34,7 +34,7 @@ TEST(harfBuzzKernsAsOurKerning) {
     const test::OpenedFont dejaVu(test::dejaVuSans);
     const std::array<text::GlyphToKern, 2> pair = {{{.glyph = dejaVu.glyph(U'A')}, {.glyph = dejaVu.glyph(U'V')}}};
     std::array<text::ValueRecord, 2> adjustments{};
-    text::Kerning::read(dejaVu.font, text::tagOf("latn")).apply(pair, adjustments);
+    text::Kerning::read(dejaVu.font, text::tagOf("latn"), 0).apply(pair, adjustments);
     CHECK(adjustments[0].xAdvance != 0);
 
     const auto glyphs = test::shapeWithHarfBuzz(dejaVu.bytes, 0, u"AV");

@@ -81,7 +81,7 @@ bool isHiddenWhenShaped(char32_t codePoint) {
 
 } // namespace
 
-std::expected<Shaper, FontError> Shaper::read(const Font& font, std::uint32_t scriptTag) {
+std::expected<Shaper, FontError> Shaper::read(const Font& font, std::uint32_t scriptTag, std::uint32_t languageTag) {
     auto map = readCharacterMap(font);
     if (!map) {
         return std::unexpected(map.error());
@@ -90,7 +90,8 @@ std::expected<Shaper, FontError> Shaper::read(const Font& font, std::uint32_t sc
     if (!glyphs) {
         return std::unexpected(glyphs.error());
     }
-    return Shaper(std::move(*map), std::move(*glyphs), Kerning::read(font, scriptTag), font.head.unitsPerEm);
+    return Shaper(std::move(*map), std::move(*glyphs), Kerning::read(font, scriptTag, languageTag),
+                  font.head.unitsPerEm);
 }
 
 Shaper::Shaper(CharacterMap map, GlyphData glyphs, Kerning kerning, std::uint16_t unitsPerEm)

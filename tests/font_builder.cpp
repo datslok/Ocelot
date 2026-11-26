@@ -489,15 +489,31 @@ std::vector<std::uint8_t> listOf(const std::vector<std::string>& tags,
     return writer.bytes;
 }
 
+// A LangSys: lookupOrderOffset (null), requiredFeatureIndex, the feature indices.
+void writeLangSys(ByteWriter& writer, std::uint16_t requiredFeature, const std::vector<std::uint16_t>& features) {
+    writer.u16(0).u16(requiredFeature).u16(static_cast<std::uint16_t>(features.size()));
+    for (std::uint16_t feature : features) {
+        writer.u16(feature);
+    }
+}
+
+// defaultLangSysOffset, langSysCount, the LangSysRecords; then the default LangSys, then each record's.
 std::vector<std::uint8_t> scriptTable(const LayoutScript& script) {
+    const std::size_t headerSize = 4 + 6 * script.languages.size();
+    const auto langSysSize = [](const std::vector<std::uint16_t>& features) { return 6 + 2 * features.size(); };
+    std::size_t offset = headerSize + (script.defaultFeatures ? langSysSize(*script.defaultFeatures) : 0);
     ByteWriter writer;
-    // defaultLangSysOffset, langSysCount 0; the LangSys right after: lookupOrderOffset, requiredFeatureIndex none.
-    writer.u16(script.defaultFeatures ? 4 : 0).u16(0);
+    writer.u16(static_cast<std::uint16_t>(script.defaultFeatures ? headerSize : 0));
+    writer.u16(static_cast<std::uint16_t>(script.languages.size()));
+    for (const LayoutLanguage& language : script.languages) {
+        writer.tag(language.tag).u16(static_cast<std::uint16_t>(offset));
+        offset += langSysSize(language.features);
+    }
     if (script.defaultFeatures) {
-        writer.u16(0).u16(0xFFFF).u16(static_cast<std::uint16_t>(script.defaultFeatures->size()));
-        for (std::uint16_t feature : *script.defaultFeatures) {
-            writer.u16(feature);
-        }
+        writeLangSys(writer, script.defaultRequiredFeature, *script.defaultFeatures);
+    }
+    for (const LayoutLanguage& language : script.languages) {
+        writeLangSys(writer, language.requiredFeature, language.features);
     }
     return writer.bytes;
 }
@@ -531,8 +547,59 @@ std::vector<std::uint8_t> lookupTable(const LayoutLookup& lookup) {
 } // namespace
 
 // https://learn.microsoft.com/en-us/typography/opentype/spec/chapter2
+namespace {
+
+// FeatureVariations version 1.0 (chapter2 #featurevariations-table): the header and records, then each record's
+// ConditionSet (its Offset32s, then the conditions) and FeatureTableSubstitution (its records, then the alternate
+// Feature tables), all offsets from the table each belongs to.
+std::vector<std::uint8_t> featureVariationsTable(const std::vector<LayoutVariation>& variations) {
+    std::vector<std::uint8_t> bodies;
+    std::vector<std::pair<std::uint32_t, std::uint32_t>> offsets;
+    const std::size_t headerSize = 8 + 8 * variations.size();
+    for (const LayoutVariation& variation : variations) {
+        ByteWriter conditionSet;
+        conditionSet.u16(static_cast<std::uint16_t>(variation.conditions.size()));
+        std::size_t conditionAt = 2 + 4 * variation.conditions.size();
+        for (const LayoutCondition& condition : variation.conditions) {
+            conditionSet.u32(static_cast<std::uint32_t>(conditionAt));
+            conditionAt += condition.format == 1 ? 8 : 2;
+        }
+        for (const LayoutCondition& condition : variation.conditions) {
+            conditionSet.u16(condition.format);
+            if (condition.format == 1) {
+                conditionSet.u16(condition.axis).i16(condition.minimum).i16(condition.maximum);
+            }
+        }
+        ByteWriter substitution;
+        substitution.u16(1).u16(0).u16(static_cast<std::uint16_t>(variation.substitutions.size()));
+        std::size_t featureAt = 6 + 6 * variation.substitutions.size();
+        for (const LayoutSubstitution& record : variation.substitutions) {
+            substitution.u16(record.feature).u32(static_cast<std::uint32_t>(featureAt));
+            featureAt += 4 + 2 * record.lookups.size();
+        }
+        for (const LayoutSubstitution& record : variation.substitutions) {
+            append(substitution.bytes, featureTable({.tag = "", .lookups = record.lookups}));
+        }
+        const auto conditionsAt = static_cast<std::uint32_t>(headerSize + bodies.size());
+        append(bodies, conditionSet.bytes);
+        const auto substitutionAt = static_cast<std::uint32_t>(headerSize + bodies.size());
+        append(bodies, substitution.bytes);
+        offsets.emplace_back(conditionsAt, substitutionAt);
+    }
+    ByteWriter writer;
+    writer.u16(1).u16(0).u32(static_cast<std::uint32_t>(variations.size()));
+    for (const auto& [conditions, substitution] : offsets) {
+        writer.u32(conditions).u32(substitution);
+    }
+    append(writer.bytes, bodies);
+    return writer.bytes;
+}
+
+} // namespace
+
 FontTable layoutTable(const std::vector<LayoutScript>& scripts, const std::vector<LayoutFeature>& features,
-                      const std::vector<LayoutLookup>& lookups, std::string tag) {
+                      const std::vector<LayoutLookup>& lookups, std::string tag,
+                      const std::vector<LayoutVariation>& variations) {
     std::vector<std::string> scriptTags;
     std::vector<std::vector<std::uint8_t>> scriptTables;
     for (const LayoutScript& script : scripts) {
@@ -554,13 +621,21 @@ FontTable layoutTable(const std::vector<LayoutScript>& scripts, const std::vecto
     const auto scriptList = listOf(scriptTags, scriptTables);
     const auto featureList = listOf(featureTags, featureTables);
     const auto lookupList = listOf({}, lookupTables);
+    const bool varied = !variations.empty();
+    const std::size_t headerSize = varied ? 14 : 10;
     ByteWriter writer;
-    writer.u16(1).u16(0).u16(10);
-    writer.u16(static_cast<std::uint16_t>(10 + scriptList.size()));
-    writer.u16(static_cast<std::uint16_t>(10 + scriptList.size() + featureList.size()));
+    writer.u16(1).u16(varied ? 1 : 0).u16(static_cast<std::uint16_t>(headerSize));
+    writer.u16(static_cast<std::uint16_t>(headerSize + scriptList.size()));
+    writer.u16(static_cast<std::uint16_t>(headerSize + scriptList.size() + featureList.size()));
+    if (varied) {
+        writer.u32(static_cast<std::uint32_t>(headerSize + scriptList.size() + featureList.size() + lookupList.size()));
+    }
     append(writer.bytes, scriptList);
     append(writer.bytes, featureList);
     append(writer.bytes, lookupList);
+    if (varied) {
+        append(writer.bytes, featureVariationsTable(variations));
+    }
     return {.tag = std::move(tag), .bytes = writer.bytes};
 }
 

@@ -11,6 +11,7 @@ add_library(text STATIC
     class_def.cpp
     glyph_definitions.cpp
     layout_table.cpp
+    lookup_plan.cpp
     pair_lookup.cpp
     kern_table.cpp
     kerning.cpp

@@ -54,12 +54,13 @@ public:
     KerningFont(const KerningFont&) = delete;
     KerningFont& operator=(const KerningFont&) = delete;
 
-    text::Kerning read(std::string_view script) const {
+    // The kerning for the script and language ("" for none).
+    text::Kerning read(std::string_view script, std::string_view language = "") const {
         const auto font = text::openFont(base::ByteView(bytes));
         if (!font) {
             throw std::runtime_error(std::format("font refused: {}", text::nameOf(font.error())));
         }
-        return text::Kerning::read(*font, text::tagOf(script));
+        return text::Kerning::read(*font, text::tagOf(script), language.empty() ? 0 : text::tagOf(language));
     }
 
 private:
@@ -312,6 +313,16 @@ TEST(kerningDropsBrokenLookupAlone) {
     const text::Kerning kerning = font.read("latn");
     CHECK_EQUAL(kerning.lookupCount(), 1u);
     CHECK(advancesOf(kerning, {1, 2}) == (Advances{-20, 0}));
+}
+
+// The language's language system decides the lookups: ROM kerns by lookup 1, any other language by the default's 0.
+TEST(kerningPicksLanguageSystem) {
+    const KerningFont font({test::layoutTable(
+        {{.tag = "latn", .defaultFeatures = {{0}}, .languages = {{.tag = "ROM ", .features = {1}}}}},
+        {{.tag = "kern", .lookups = {0}}, {.tag = "kern", .lookups = {1}}}, {kernOneTwo(-10), kernOneTwo(-30)})});
+    CHECK(advancesOf(font.read("latn"), {1, 2}) == (Advances{-10, 0}));
+    CHECK(advancesOf(font.read("latn", "ROM "), {1, 2}) == (Advances{-30, 0}));
+    CHECK(advancesOf(font.read("latn", "TRK "), {1, 2}) == (Advances{-10, 0}));
 }
 
 // Spans of two lengths are the caller's bug.

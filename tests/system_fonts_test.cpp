@@ -54,7 +54,7 @@ std::string refusalOf(const platform::SystemFontFace& face) {
             return std::format("glyph {} refused: {}", glyph, text::nameOf(drawn.error()));
         }
     }
-    static_cast<void>(text::Kerning::read(*font, text::tagOf("latn")));
+    static_cast<void>(text::Kerning::read(*font, text::tagOf("latn"), 0));
     return "";
 }
 

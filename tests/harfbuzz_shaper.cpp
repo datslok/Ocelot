@@ -1,5 +1,6 @@
 #include "harfbuzz_shaper.h"
 
+#include <hb-ot.h>
 #include <hb.h>
 
 #include <format>
@@ -70,6 +71,29 @@ std::vector<HarfBuzzGlyph> shapeWithHarfBuzz(std::span<const std::uint8_t> fontB
         });
     }
     return glyphs;
+}
+
+std::vector<std::uint16_t> lookupsWithHarfBuzz(std::span<const std::uint8_t> fontBytes, std::uint32_t faceIndex,
+                                               std::string_view tableTag, std::string_view features,
+                                               std::string_view language) {
+    const Blob blob(hb_blob_create(reinterpret_cast<const char*>(fontBytes.data()),
+                                   static_cast<unsigned>(fontBytes.size()), HB_MEMORY_MODE_READONLY, nullptr, nullptr));
+    const Face face(hb_face_create(blob.get(), faceIndex));
+    hb_segment_properties_t properties = HB_SEGMENT_PROPERTIES_DEFAULT;
+    properties.direction = HB_DIRECTION_LTR;
+    properties.script = HB_SCRIPT_LATIN;
+    properties.language = hb_language_from_string(language.data(), static_cast<int>(language.size()));
+    const std::vector<hb_feature_t> parsed = parseFeatures(features);
+    const std::unique_ptr<hb_shape_plan_t, Destroyer<hb_shape_plan_t, hb_shape_plan_destroy>> plan(
+        hb_shape_plan_create(face.get(), &properties, parsed.data(), static_cast<unsigned>(parsed.size()), nullptr));
+    const std::unique_ptr<hb_set_t, Destroyer<hb_set_t, hb_set_destroy>> set(hb_set_create());
+    const hb_tag_t table = hb_tag_from_string(tableTag.data(), static_cast<int>(tableTag.size()));
+    hb_ot_shape_plan_collect_lookups(plan.get(), table, set.get());
+    std::vector<std::uint16_t> lookups;
+    for (hb_codepoint_t lookup = HB_SET_VALUE_INVALID; hb_set_next(set.get(), &lookup);) {
+        lookups.push_back(static_cast<std::uint16_t>(lookup));
+    }
+    return lookups;
 }
 
 std::string describe(const HarfBuzzGlyph& glyph) {

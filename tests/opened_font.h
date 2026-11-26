@@ -28,9 +28,10 @@ struct OpenedFont {
         return map.glyphFor(character);
     }
 
-    // A shaper for Latin text, viewing these bytes, so it must not outlive this font.
+    // A shaper for English Latin text, viewing these bytes, so it must not outlive this font. ENG is the language
+    // system HarfBuzz picks for the "en" the tests' oracle sets (tests/harfbuzz_shaper.h).
     text::Shaper latinShaper() const {
-        return text::Shaper::read(font, text::tagOf("latn")).value();
+        return text::Shaper::read(font, text::tagOf("latn"), text::tagOf("ENG ")).value();
     }
 
     std::uint16_t unitsPerEm() const {

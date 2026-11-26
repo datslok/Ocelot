@@ -163,10 +163,21 @@ struct GdefFields {
 // GDEF of these fields, each table after the header in the order above.
 FontTable gdefTable(const GdefFields& fields);
 
-// A script of a GPOS or GSUB table: its tag and its default language system's feature indices, or none.
+// A language system of a script other than its default: its tag, feature indices and required feature (0xFFFF for
+// none).
+struct LayoutLanguage {
+    std::string tag;
+    std::vector<std::uint16_t> features = {};
+    std::uint16_t requiredFeature = 0xFFFF;
+};
+
+// A script of a GPOS or GSUB table: its tag, its default language system's feature indices (or none) and required
+// feature, and its other language systems, in the order given.
 struct LayoutScript {
     std::string tag;
     std::optional<std::vector<std::uint16_t>> defaultFeatures = std::nullopt;
+    std::uint16_t defaultRequiredFeature = 0xFFFF;
+    std::vector<LayoutLanguage> languages = {};
 };
 
 struct LayoutFeature {
@@ -182,10 +193,30 @@ struct LayoutLookup {
     std::optional<std::uint16_t> markFilteringSet = std::nullopt;
 };
 
-// A GPOS (or GSUB, by tag) version 1.0: the header, then the ScriptList, FeatureList and LookupList one after the
-// other, each table after its list's records.
+// A condition of a FeatureVariationRecord: format 1's axis range in F2DOT14, or another format's bare header.
+struct LayoutCondition {
+    std::uint16_t format = 1;
+    std::uint16_t axis = 0;
+    std::int16_t minimum = 0;
+    std::int16_t maximum = 0;
+};
+
+// A FeatureTableSubstitutionRecord: the feature index and its alternate feature's lookups.
+struct LayoutSubstitution {
+    std::uint16_t feature = 0;
+    std::vector<std::uint16_t> lookups = {};
+};
+
+struct LayoutVariation {
+    std::vector<LayoutCondition> conditions = {};
+    std::vector<LayoutSubstitution> substitutions = {};
+};
+
+// A GPOS (or GSUB, by tag): the header, then the ScriptList, FeatureList and LookupList one after the other, each
+// table after its list's records. Version 1.0, or 1.1 with these feature variations after the lists when any.
 FontTable layoutTable(const std::vector<LayoutScript>& scripts, const std::vector<LayoutFeature>& features,
-                      const std::vector<LayoutLookup>& lookups, std::string tag = "GPOS");
+                      const std::vector<LayoutLookup>& lookups, std::string tag = "GPOS",
+                      const std::vector<LayoutVariation>& variations = {});
 
 // An Extension subtable, format 1, pointing at the subtable right after its 8 bytes.
 std::vector<std::uint8_t> extensionSubtable(std::uint16_t extensionLookupType,

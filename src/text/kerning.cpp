@@ -1,7 +1,9 @@
 #include "text/kerning.h"
 
 #include "text/layout_table.h"
+#include "text/lookup_plan.h"
 
+#include <array>
 #include <optional>
 #include <stdexcept>
 #include <utility>
@@ -13,20 +15,12 @@ namespace {
 // GPOS's lookup type 2, Pair Adjustment Positioning.
 constexpr std::uint16_t pairAdjustment = 2;
 
-// The script GPOS lists, else the first of DFLT, dflt and latn it lists (hb_ot_layout_table_select_script: dflt for
-// fonts that misspell DFLT, latn for old fonts that put every script's features there); nothing when none is.
-std::optional<std::uint32_t> chosenScript(const LayoutTable& gpos, std::uint32_t scriptTag) {
-    for (std::uint32_t tag : {scriptTag, tagOf("DFLT"), tagOf("dflt"), tagOf("latn")}) {
-        if (gpos.hasScript(tag)) {
-            return tag;
-        }
-    }
-    return std::nullopt;
-}
+// The kern feature alone, until GPOS's other features come with mark placement (ROADMAP.md, Latin shaping).
+constexpr std::array<PlannedFeature, 1> kernFeature = {{{.tag = tagOf("kern")}}};
 
-std::vector<PairLookup> kernLookups(const LayoutTable& gpos, std::uint32_t script) {
+std::vector<PairLookup> kernLookups(const LayoutTable& gpos, const LookupPlan& plan) {
     std::vector<PairLookup> lookups;
-    for (std::uint16_t index : gpos.lookupIndices(script, tagOf("kern"))) {
+    for (std::uint16_t index : plan.stages.front()) {
         const auto lookup = gpos.lookup(index);
         if (!lookup || lookup->type != pairAdjustment) {
             continue;
@@ -86,13 +80,14 @@ Kerning::Kerning(std::vector<PairLookup> lookups, std::vector<KernSubtable> kern
 // Marks as hb_ot_shape_planner_t::compile decides for the default shaper: zeroed unless the kern table kerns and has
 // a state machine; shifted back only when GPOS is missing or broken (HarfBuzz reads a broken one as none), and not
 // when the kern table kerns with a cross-stream subtable.
-Kerning Kerning::read(const Font& font, std::uint32_t scriptTag) {
+Kerning Kerning::read(const Font& font, std::uint32_t scriptTag, std::uint32_t languageTag) {
     auto definitions = readGlyphDefinitions(font);
     GlyphDefinitions glyphDefinitions = definitions ? std::move(*definitions) : GlyphDefinitions();
     const auto gpos = readGpos(font);
-    const auto script = gpos ? chosenScript(*gpos, scriptTag) : std::nullopt;
-    if (script && gpos->hasFeature(*script, tagOf("kern"))) {
-        return Kerning(kernLookups(*gpos, *script), {}, std::move(glyphDefinitions), true, false);
+    const LookupPlan plan =
+        gpos ? planLookups(*gpos, LayoutKind::Gpos, scriptTag, languageTag, kernFeature) : LookupPlan();
+    if (plan.hasFeature(tagOf("kern"))) {
+        return Kerning(kernLookups(*gpos, plan), {}, std::move(glyphDefinitions), true, false);
     }
     auto kern = readKernTable(font);
     if (!kern) {

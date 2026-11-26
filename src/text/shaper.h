@@ -36,8 +36,9 @@ struct ShapedGlyph {
  */
 class Shaper {
 public:
-    // Refused when the font has no cmap or glyph data we read (a CFF font, for now).
-    static std::expected<Shaper, FontError> read(const Font& font, std::uint32_t scriptTag);
+    // Refused when the font has no cmap or glyph data we read (a CFF font, for now). The language is an OpenType
+    // language system tag, 0 for none (LayoutTable::languageSystem).
+    static std::expected<Shaper, FontError> read(const Font& font, std::uint32_t scriptTag, std::uint32_t languageTag);
 
     // The run's glyphs into out, cleared first: one a code point, a surrogate alone read as U+FFFD, as HarfBuzz
     // replaces it; a default-ignorable left out only when the font has no space glyph to show it as. A run past 2^32
