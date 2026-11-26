@@ -7,7 +7,9 @@ Every doc, one line each.
 | `README.md` | Pitch, features, install, build |
 | `ROADMAP.md` | Planned and done work by phase; work order |
 | `docs/LAYOUT.md` | `src/` folders and their layers |
-| `docs/BUILDLOG.md` | Why things were built, what was tried and measured |
+| `docs/BUILDLOG.md` | Why things were built, what was tried and measured: the index of its parts |
+| `docs/buildlog/phase-00.md` | The build log: planning and phase 0 |
+| `docs/buildlog/phase-01.md` | The build log: phase 1 |
 | `docs/architecture/testing.md` | The test framework, `tests.exe` and its options, the progress bar, the visible runner |
 | `docs/architecture/base.md` | `src/base/`: UTF-8 decoding and encoding, rects, damage, the pixel buffer, CRC-32, byte views |
 | `docs/architecture/compression.md` | `src/compression/`: zlib streams of stored blocks, Adler-32 |
