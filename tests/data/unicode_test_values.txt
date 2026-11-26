@@ -1,0 +1,19 @@
+# Code point ranges in the UCD's format (UAX #44 §4.2), for the code point trie: tools/generate_unicode.py makes
+# tests/unicode_test_values.h from it at build time, and tests/code_point_trie_test.cpp checks every code point of
+# that trie against this file. The ranges start and end on each side of the boundaries the lookup changes at.
+
+# @missing: 0000..10FFFF; Other
+# @missing: 20000..2FFFF; Wide
+
+003F..0040    ; Edge
+0041..005A    ; Upper
+0061..007A    ; Lower    # a comment after a value
+007F..0080    ; Edge
+00C0          ; Edge     # its block repeats U+0080's, so is shared: data past ASCII is not in code point order
+FFC0..FFFE    ; Upper
+FFFF..10000   ; Edge
+10FFF..11000  ; Edge
+1F600..1F64F  ; Emoji
+2A6DF..2A6E0  ; Edge
+E0001         ; Tag
+10FFFF        ; Last

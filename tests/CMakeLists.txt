@@ -1,3 +1,20 @@
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+
+# The trie tests/code_point_trie_test.cpp checks, made from a ranges file by the Unicode generator
+# (docs/architecture/unicode.md).
+add_custom_command(
+    OUTPUT
+        ${CMAKE_BINARY_DIR}/generated/tests/unicode_test_values.h
+        ${CMAKE_BINARY_DIR}/generated/tests/unicode_test_values.cpp
+    COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_SOURCE_DIR}/tools/generate_unicode.py
+        ${CMAKE_CURRENT_SOURCE_DIR}/data/unicode_test_values.txt unicode_test_values
+        ${CMAKE_BINARY_DIR}/generated/tests
+    DEPENDS
+        ${CMAKE_SOURCE_DIR}/tools/generate_unicode.py
+        ${CMAKE_SOURCE_DIR}/tools/code_point_trie.py
+        ${CMAKE_CURRENT_SOURCE_DIR}/data/unicode_test_values.txt
+)
+
 add_executable(tests
     test.cpp
     progress.cpp
@@ -23,6 +40,8 @@ add_executable(tests
     screenshot_command_test.cpp
     launch_options_test.cpp
     browser_settings_test.cpp
+    code_point_trie_test.cpp
+    ${CMAKE_BINARY_DIR}/generated/tests/unicode_test_values.cpp
 )
 target_link_libraries(tests PRIVATE
     base
@@ -32,3 +51,7 @@ target_link_libraries(tests PRIVATE
     platform
     app
 )
+target_include_directories(tests PRIVATE ${CMAKE_BINARY_DIR}/generated)
+# The one value past a plain list: where the repo is, so tests read their data files from wherever tests.exe starts
+# (test::readSourceFile).
+target_compile_definitions(tests PRIVATE OCELOT_SOURCE_DIR="${CMAKE_SOURCE_DIR}")

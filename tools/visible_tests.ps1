@@ -29,7 +29,8 @@ if ($InWindow) {
     # format-check.md, personal-check.md, build.md) and the hooks' tests (docs/architecture/hooks.md) run too, into the same log:
     # any of them failing fails the run.
     $scripts = @("tools/docs_check.py", "tools/test_docs_check.py", "tools/format_check.py", "tools/test_format_check.py",
-        "tools/test_personal_check.py", "tools/test_fetch.py", "tools/hooks/test_claude_hooks.py")
+        "tools/test_personal_check.py", "tools/test_fetch.py", "tools/test_code_point_trie.py", "tools/test_generate_unicode.py",
+        "tools/hooks/test_claude_hooks.py")
     foreach ($script in $scripts) {
         & python -I $script *>> $Log
         if ($code -eq 0) {
