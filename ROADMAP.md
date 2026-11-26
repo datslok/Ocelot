@@ -41,6 +41,7 @@ Milestone: a window, driven from the command line.
 Milestone: a paragraph in a system font, crisp at any size.
 
 - [x] UTF-8 decoding and encoding to the Encoding spec (U+FFFD per broken sequence): `repo-setup`
+- [x] Hook: a code commit on a feature branch changes `ROADMAP.md`; rule 2 names steps split midway: `roadmap-check`
 - [ ] Unicode data generated from the UCD
 - [ ] TrueType/OpenType parser (`cmap`, `glyf`, `loca`, `hmtx`, `kern`, `GPOS` pairs)
 - [ ] Glyph rasterizer with anti-aliasing (quadratic outlines, coverage), glyph cache; hot files at `-O2` in debug
