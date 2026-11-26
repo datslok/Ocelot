@@ -90,7 +90,7 @@ No font engine or anti-aliased rasterizer: its CPU triangle filler (`src/render/
 
 ## What Ocelot takes (the user's picks)
 
-- **Option C, dense integers:** font-rs's buffer and one running sum, in fixed point, so the same bits come out everywhere, SIMD later included. Curves split into lines by FreeType's rule (within 1/4 px), in integers.
+- **Option C, dense integers:** font-rs's buffer and one running sum, in fixed point, so the same bits come out everywhere, SIMD later included. Curves split into lines by FreeType's rule (a bend within 1/4 px, so each line within 1/16 px of its curve), in integers.
 - **Overlaps later:** glyphs flagged `OVERLAP_SIMPLE` or `OVERLAP_COMPOUND` drawn 4 × 4 as FreeType does, on the roadmap with phase 4's web fonts; until then they come out slightly dark where contours cross.
 - **No hinting; 4 horizontal phases,** the baseline on whole pixels, as Skia and WebRender. Small text at 100% scale may look softer than DirectWrite's.
 - **Blending as Skia:** a table bending coverage by the text's luminance, gamma and contrast in the text settings, tuned by eye against Chrome in dark and light.

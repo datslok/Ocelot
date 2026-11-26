@@ -79,6 +79,7 @@ add_executable(tests
     pair_lookup_test.cpp
     kern_table_test.cpp
     kerning_test.cpp
+    flatten_test.cpp
     ${CMAKE_BINARY_DIR}/generated/tests/unicode_test_values.cpp
     ${THIRD_PARTY}/font_dumps/ahem.txt
     ${THIRD_PARTY}/font_dumps/dejavu_sans.txt

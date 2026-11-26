@@ -15,6 +15,7 @@ Every doc, one line each.
 | `docs/architecture/unicode.md` | Character data from the UCD: the code point trie, its tests |
 | `docs/architecture/text.md` | `src/text/`: opening a font, the table directory, the small tables, characters to glyphs (cmap), glyph outlines and metrics, system fonts and mapped font files, their tests, the font dumps they compare against |
 | `docs/architecture/kerning.md` | `src/text/`'s kerning: Coverage and ClassDef, GDEF and the glyphs lookups skip, GPOS's lists, pair lookups, the `kern` table, kerning a run, their tests |
+| `docs/architecture/rasterizer.md` | `src/text/`'s glyph rasterizer: subpixels, curves to lines, their tests |
 | `docs/architecture/window.md` | The SDL3 window: starting without idle wake-ups, waiting, waking, showing changed pixels, repainting while resized, input, screenshots, the picture, the main loop |
 | `docs/architecture/build.md` | CMake, the presets, compiler flags, `src/app/`, the code style file |
 | `docs/architecture/settings-and-commands.md` | `src/core/`, the command pipe, `src/app/`: settings, `settings.cfg`, commands, the pipe, launch options |

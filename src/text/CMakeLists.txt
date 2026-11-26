@@ -14,6 +14,7 @@ add_library(text STATIC
     pair_lookup.cpp
     kern_table.cpp
     kerning.cpp
+    flatten.cpp
 )
 target_link_libraries(text PUBLIC
     base
