@@ -1,8 +1,8 @@
 # Glyph rasterizer
 
-Covers: `src/text/raster_line`, `src/text/flatten`, `src/text/rasterizer`, `tests/exact_coverage`
+Covers: `src/text/raster_line`, `src/text/flatten`, `src/text/rasterizer`, `src/text/glyph_cache`, `src/text/text_settings`, `tests/exact_coverage`
 
-Glyph outlines to anti-aliased masks: curves to lines, then coverage. Reading the outlines: `text.md`. How other engines rasterize, and why this design: `docs/research/RASTERIZER.md`.
+Glyph outlines to anti-aliased masks: curves to lines, then coverage, then kept in a cache. Reading the outlines: `text.md`. How other engines rasterize, and why this design: `docs/research/RASTERIZER.md`.
 
 ## Subpixels (`text/raster_line.h`)
 
@@ -29,8 +29,21 @@ Rasterizing works in integers of 1/256 px (`text::subpixelsPerPixel`), 24.8 fixe
 - **Limit:** boxes up to 2048 px a side (`maxMaskSide`), a mask of at most 4 MB; past it `RasterError::GlyphTooLarge` and an empty mask. Larger text will be drawn as outlines clipped to the screen.
 - **Cost:** grows with the box and the pixels the edges cross, plus one pass over the lines a band; at most `(width + 2) × 64 × 8` bytes of sums (1 MB at the limit; a 20 px glyph's 20 rows about 3.5 KB), kept between glyphs at the largest size seen. Nothing idle.
 
-## Tests (`tests/flatten_test.cpp`, `tests/rasterizer_test.cpp`)
+## The glyph cache (`text/glyph_cache.h`)
+
+`GlyphCache::mask(key, glyphs, unitsPerEm)` gives a glyph's mask, drawn by `flatten` and `fill` on a miss and kept; as Skia's strike cache, but one level: one hash map over the whole key and a least recently used list, so a lookup costs the same however full it is.
+
+- **The key** (`GlyphKey`): a `FaceId` (a number whoever opens fonts hands out; a path would be a poor name, as one file can be opened twice and web fonts have none), the em's size in 1/64 px (`sizeUnitsPerPixel`, FreeType's 26.6, so keys compare exactly), the glyph, and the phase, 0 to 3 quarter pixels right. Hashed by FNV-1a field by field (`base/hash.h`), never by address (rule 10).
+- **The budget:** `text.glyphCacheKilobytes`, 2048 by default (Skia's 2 MiB; `TextSettings` in `text/text_settings.h`), applied by `setBudget`. An entry costs its coverage bytes plus `glyphEntryOverheadBytes` (192: the entry, list and map nodes, a bucket and allocator headers, checked against their sizes when compiled), so the count is the RAM taken. Over it, the least recently used go until a quarter of the budget is free (Skia's "no small purges!").
+- **Not kept:** masks past 256 px a side (`maxCachedSide`, Skia's limit) and masks costing more than the budget; they are drawn each miss into the cache's own mask. Glyphs the font or rasterizer refuses are kept empty and counted in `refusals`, so they are not tried again.
+- **A mask lives until the cache is next used:** the next call may push it out.
+- **Counters** (`GlyphCacheCounters`): hits, misses, evictions, refusals, entries, bytes; for the F4 overlay later.
+- **`clear()`** drops every entry and the drawing buffers (up to 1 MB of sums after a big glyph), for a hidden window; nothing calls it until a window draws text.
+- **Cost:** a hit is one hash and a list splice; a miss draws the glyph and copies its mask once. RAM at most the budget plus the drawing buffers; nothing idle.
+
+## Tests (`tests/flatten_test.cpp`, `tests/rasterizer_test.cpp`, `tests/glyph_cache_test.cpp`)
 
 - **Flattening:** placing (scale, flip, phase, rounding), closing, the line count at each edge of the rule, points on the curve, every line within the bound on curves of every size and direction (sampled in `double`), the limit and refusals; every DejaVu Sans glyph at 16 and 200 px with every contour closed.
 - **Coverage:** exact bytes worked out by hand (fractions of pixels, half a pixel, the box left of and above the pen, holes and both windings, a rectangle over three bands, Ahem's square at a quarter-pixel phase), the limits, hostile lines (2000 random ones, a rectangle 100000 times over).
 - **The oracle** (`tests/exact_coverage.h`): each contour clipped against each pixel's square (Sutherland and Hodgman) in `double`, signed areas added, their size; another way to the same meaning, on the very lines `flatten` made. DejaVu Sans' Latin letters and digits at 9 and 16 px in all four phases, some at 33.3 and 100 px, and a slanted edge across bands, each pixel within one level of it (crossings rounded to subpixels move an edge by under 1/256 px).
+- **The cache:** a miss then a hit giving the rasterizer's own bytes; size and phase drawn as the key says (10.5 px, half a pixel right); each part of the key its own entry; the least recently used out first, two at once where one would do; the budget never passed over 338 DejaVu glyphs; Ahem's glyph 0 kept at exactly 256 px tall and not at 257; masks past the budget drawn, not kept; refusals kept empty; `clear`, `setBudget`, and a bad phase or em refused. FNV-1a against its authors' test vectors (`tests/hash_test.cpp`).

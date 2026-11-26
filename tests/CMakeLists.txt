@@ -82,6 +82,8 @@ add_executable(tests
     flatten_test.cpp
     rasterizer_test.cpp
     exact_coverage.cpp
+    hash_test.cpp
+    glyph_cache_test.cpp
     ${CMAKE_BINARY_DIR}/generated/tests/unicode_test_values.cpp
     ${THIRD_PARTY}/font_dumps/ahem.txt
     ${THIRD_PARTY}/font_dumps/dejavu_sans.txt

@@ -8,6 +8,7 @@ add_library(app STATIC
 target_link_libraries(app PUBLIC
     core
     platform
+    text
 PRIVATE
     image
 )

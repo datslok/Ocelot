@@ -4,6 +4,7 @@
 #include "core/settings_visitor.h"
 #include "platform/command_pipe.h"
 #include "platform/window.h"
+#include "text/text_settings.h"
 
 namespace app {
 
@@ -12,6 +13,7 @@ struct BrowserSettings {
     platform::CommandPipeSettings commands;
     platform::WindowSettings window;
     AppearanceSettings appearance;
+    text::TextSettings text;
 };
 
 // The walk over the settings, which must outlive it.

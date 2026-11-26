@@ -67,7 +67,7 @@ Milestone: a paragraph in a system font, crisp at any size.
 - [ ] Glyph rasterizer with anti-aliasing (quadratic outlines, coverage), glyph cache: `glyph-rasterizer`, [plan](docs/research/RASTERIZER.md)
   - [x] 1. Curves to lines in fixed point, each within 1/16 px of its curve (FreeType's rule); the error bounded in tests
   - [x] 2. Lines to an A8 mask: signed areas, a running sum, bands of 64 rows; checked against an exact area oracle
-  - [ ] 3. The glyph cache: face, size, glyph, 4 phases; a 2 MiB budget, least recently used out, counters
+  - [x] 3. The glyph cache: face, size, glyph, 4 phases; a 2 MiB budget, least recently used out, counters
   - [ ] 4. Blending: sRGB tables, Skia's gamma and contrast table as settings; text drawn in dark and light, references
   - [ ] 5. Hot files at `-O2` in debug; microseconds a glyph measured
 - [ ] Latin shaping (kerning), line breaking (UAX 14): one derived class a character, measured against four lookups

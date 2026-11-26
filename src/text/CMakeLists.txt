@@ -16,7 +16,10 @@ add_library(text STATIC
     kerning.cpp
     flatten.cpp
     rasterizer.cpp
+    text_settings.cpp
+    glyph_cache.cpp
 )
 target_link_libraries(text PUBLIC
     base
+    core
 )

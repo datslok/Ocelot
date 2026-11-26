@@ -2,7 +2,7 @@
 
 Covers: `src/base/`
 
-The lowest layer (`docs/LAYOUT.md`): small pieces every other folder may use, with no dependencies of its own. So far: UTF-8, rects, damage, the pixel buffer, CRC-32 and byte views.
+The lowest layer (`docs/LAYOUT.md`): small pieces every other folder may use, with no dependencies of its own. So far: UTF-8, rects, damage, the pixel buffer, CRC-32, byte views and hashing.
 
 ## UTF-8 (`base/utf8.h`)
 
@@ -65,3 +65,7 @@ The picture the engine draws into: rows top-down with no padding, one `Pixel` (`
 - **Slice, then read freely:** a format slices each structure out at the size it needs, then reads inside. A read past the view's end is then a bug in our reading code, not in the input: it throws `std::out_of_range` rather than read memory the view does not own.
 - **The bytes must outlive the view.**
 - Tests (`tests/byte_view_test.cpp`): byte order, signs, slices inside and out (wrapping numbers included), reads past the end throwing, a slice's own bounds.
+
+## Hashing (`base/hash.h`)
+
+`Fnv1aHash`: FNV-1a, 64-bit, from GameEngine's core hash header; each byte mixed in by exclusive or, then multiplied by the FNV prime. For cache keys (the glyph cache), as it gives the same hash on every run, unlike an address; not for security, as collisions are easy to make on purpose. `add` hashes a number by its exact bits; structs go field by field, since padding bytes hold anything.
