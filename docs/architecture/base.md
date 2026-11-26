@@ -47,6 +47,7 @@ The picture the engine draws into: rows top-down with no padding, one `Pixel` (`
 |---|---|
 | `PixelBuffer(width, height)`, `resize` | Black and wholly damaged; a side below 0 or past `maxPixelBufferSide` (16384) throws `std::invalid_argument` |
 | `fill(rect, color)` | Fills the part inside the buffer and records that part as damage |
+| `changeRow(x, y, width)` | Those pixels of a row to change, recorded as damage first, so no change goes unshown; outside the buffer throws `std::out_of_range`, as callers clip |
 | `pixel(x, y)`, `row(y)` | Reading; outside the buffer throws `std::out_of_range` |
 | `takeDamage()` | The changed rects since the last call |
 

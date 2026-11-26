@@ -57,4 +57,13 @@ void PixelBuffer::fill(Rect rect, Pixel color) {
     damage.add(inside);
 }
 
+std::span<Pixel> PixelBuffer::changeRow(int x, int y, int width) {
+    if (x < 0 || y < 0 || width < 0 || y >= bufferHeight || width > bufferWidth - x) {
+        throw std::out_of_range("pixels " + std::to_string(x) + " to " + std::to_string(x) + " + " +
+                                std::to_string(width) + " of row " + std::to_string(y) + " are outside the buffer");
+    }
+    damage.add(Rect{.x = x, .y = y, .width = width, .height = 1});
+    return std::span(pixels).subspan(indexOf(x, y, bufferWidth), static_cast<std::size_t>(width));
+}
+
 } // namespace base

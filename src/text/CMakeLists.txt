@@ -19,6 +19,7 @@ add_library(text STATIC
     text_settings.cpp
     glyph_cache.cpp
     mask_gamma.cpp
+    draw_glyph.cpp
 )
 target_link_libraries(text PUBLIC
     base
