@@ -11,13 +11,13 @@ Every doc, one line each.
 | `docs/buildlog/phase-00.md` | The build log: planning and phase 0 |
 | `docs/buildlog/phase-01.md` | The build log: phase 1 |
 | `docs/architecture/testing.md` | The test framework, `tests.exe` and its options, the progress bar, the visible runner |
-| `docs/architecture/base.md` | `src/base/`: UTF-8 decoding and encoding, rects, damage, the pixel buffer, CRC-32, byte views |
+| `docs/architecture/base.md` | `src/base/`: UTF-8 decoding and encoding, rects, damage, the pixel buffer, CRC-32, byte views, hashing |
 | `docs/architecture/compression.md` | `src/compression/`: zlib streams of stored blocks, Adler-32 |
 | `docs/architecture/image.md` | `src/image/`: the PNG writer |
 | `docs/architecture/unicode.md` | Character data from the UCD: the code point trie, its tests |
 | `docs/architecture/text.md` | `src/text/`: opening a font, the table directory, the small tables, characters to glyphs (cmap), glyph outlines and metrics, system fonts and mapped font files, their tests, the font dumps they compare against |
 | `docs/architecture/kerning.md` | `src/text/`'s kerning: Coverage and ClassDef, GDEF and the glyphs lookups skip, GPOS's lists, pair lookups, the `kern` table, kerning a run, their tests |
-| `docs/architecture/rasterizer.md` | `src/text/`'s glyph rasterizer: subpixels, curves to lines, their tests |
+| `docs/architecture/rasterizer.md` | `src/text/`'s glyph rasterizer: subpixels, curves to lines, coverage, the glyph cache, their tests |
 | `docs/architecture/window.md` | The SDL3 window: starting without idle wake-ups, waiting, waking, showing changed pixels, repainting while resized, input, screenshots, the picture, the main loop |
 | `docs/architecture/build.md` | CMake, the presets, compiler flags, `src/app/`, the code style file |
 | `docs/architecture/settings-and-commands.md` | `src/core/`, the command pipe, `src/app/`: settings, `settings.cfg`, commands, the pipe, launch options |
