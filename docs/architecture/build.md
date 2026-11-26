@@ -31,7 +31,7 @@ GCC from MSYS2's UCRT64 environment (`C:\msys64\ucrt64\bin`; `gcc` for others' C
 - **Includes from `src/`:** `#include "base/utf8.h"` from any folder (rule 6).
 - **Programs at the top of the build folder:** `build/release/ocelot.exe`, `build/release/tests.exe`.
 
-Each folder has its own `CMakeLists.txt` that only lists its target, its files one per line and its dependencies (rule 5): `src/base/`, `src/core/`, `src/unicode/`, `src/compression/`, `src/image/`, `src/platform/` and `src/app/` are the static libraries `base`, `core`, `unicode`, `compression`, `image`, `platform` (which links Windows' `advapi32` for the pipe's security) and `app`; `src/app/` also makes the program `ocelot`, and `tests/` the program `tests`, which links them all. `src/unicode/` and `tests/` also call `tools/generate_unicode.py` at build time for the Unicode tables (`docs/architecture/unicode.md`), the logic in Python as rule 5 asks.
+Each folder has its own `CMakeLists.txt` that only lists its target, its files one per line and its dependencies (rule 5): `src/base/`, `src/core/`, `src/unicode/`, `src/text/`, `src/compression/`, `src/image/`, `src/platform/` and `src/app/` are the static libraries `base`, `core`, `unicode`, `text`, `compression`, `image`, `platform` (which links Windows' `advapi32` for the pipe's security) and `app`; `src/app/` also makes the program `ocelot`, and `tests/` the program `tests`, which links them all. `src/unicode/` and `tests/` also call `tools/generate_unicode.py` at build time for the Unicode tables (`docs/architecture/unicode.md`), and `tests/` calls `tools/dump_font.py` for the font dumps (`docs/architecture/text.md`), the logic in Python as rule 5 asks.
 
 ## `third_party/`: others' code
 
