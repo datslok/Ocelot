@@ -22,7 +22,7 @@ From PowerShell, prefix build commands with `$env:PATH = "C:\msys64\ucrt64\bin;C
 ## Hard rules
 
 1. **IMPORTANT: close every browser copy you start, in the same step** (`--send quit`, then `Get-Process ocelot`). Never end a turn with one running; never touch the user's copy. How: `drive-browser` skill.
-2. **IMPORTANT: research before building anything new:** how shipped browsers (Chromium, Firefox, WebKit, Ladybird, Servo) and the specs do it, with sources and numbers, saved in `docs/research/` when substantial; explain the plan; build after the user's go. New work goes on `ROADMAP.md` before any code.
+2. **IMPORTANT: research before building anything new:** how shipped browsers (Chromium, Firefox, WebKit, Ladybird, Servo) and the specs do it, with sources and numbers, saved in `docs/research/` when substantial; explain the plan; build after the user's go. New work goes on `ROADMAP.md` before any code, a step split into pieces midway too: its pieces go under it first.
 3. **Tests first, and each seen to fail:** plant a bug in the code it guards, watch the test catch it, undo the bug. Run the suite only before committing finished work. While iterating, build debug and release. Never `-DNDEBUG` or `-ffast-math`.
 4. **Follow the spec to the letter:** spec algorithms are written in its order, its step numbers and section links in comments. Where we differ from the spec, say why in a comment.
 5. **CMake files only list:** targets, their files and their dependencies, one `CMakeLists.txt` per folder, files named one per line. Any logic (generating code, fetching) is a Python script in `tools/` that CMake calls.

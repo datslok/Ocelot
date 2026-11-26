@@ -154,6 +154,26 @@ class MainBranch(unittest.TestCase):
         self.assertIsNone(claude_hooks.main_branch_problem("git merge main", "claude-hooks", False))
 
 
+class RoadmapLine(unittest.TestCase):
+    # Each step's commit ticks or rewrites its roadmap line (CLAUDE.md, Docs): code changed without it is blocked.
+    def test_code_without_the_roadmap_is_blocked(self):
+        for changed in [["tools/generate_unicode.py"], ["src/unicode/code_point_trie.h", "docs/BUILDLOG.md"],
+                        ["tests/CMakeLists.txt"], ["CMakeLists.txt"]]:
+            self.assertIsNotNone(claude_hooks.roadmap_problem(changed, "unicode-data", False), changed)
+
+    def test_code_with_the_roadmap_passes(self):
+        self.assertIsNone(claude_hooks.roadmap_problem(["tools/x.py", "ROADMAP.md"], "unicode-data", False))
+
+    # Research and docs alone are not a step's code.
+    def test_docs_alone_pass(self):
+        self.assertIsNone(claude_hooks.roadmap_problem(["docs/research/UNICODE.md"], "unicode-data", False))
+
+    # A merge commit brings others' commits, each of which passed; main has its own check (MainBranch).
+    def test_merges_and_main_pass(self):
+        self.assertIsNone(claude_hooks.roadmap_problem(["tools/x.py"], "unicode-data", True))
+        self.assertIsNone(claude_hooks.roadmap_problem(["tools/x.py"], "main", False))
+
+
 class VanishedFacts(unittest.TestCase):
     # A doc's facts: backticked names, link targets, numbers with a decimal, two digits or a unit (with it); not bare
     # one-digit counts, and a number inside backticks only as the name it is part of.
