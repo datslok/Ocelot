@@ -6,6 +6,8 @@
 #include "text/character_map.h"
 #include "text/font.h"
 #include "text/glyph_data.h"
+#include "text/shaper.h"
+#include "text/table_directory.h"
 
 #include <cstdint>
 #include <utility>
@@ -14,16 +16,21 @@
 namespace test {
 
 // A font opened for drawing: its bytes, which the rest views, its glyphs and characters. A font that does not open
-// throws std::bad_expected_access, failing the test.
+// throws std::bad_expected_access, failing the test (value(), not *, which would read an error as a value).
 struct OpenedFont {
     explicit OpenedFont(const TestFont& testFont) : OpenedFont(readFontBytes(testFont)) {}
 
     explicit OpenedFont(std::vector<std::uint8_t> fileBytes, std::uint32_t faceIndex = 0)
-        : bytes(std::move(fileBytes)), font(*text::openFont(base::ByteView(bytes), faceIndex)),
-          glyphs(*text::GlyphData::read(font)), map(*text::readCharacterMap(font)) {}
+        : bytes(std::move(fileBytes)), font(text::openFont(base::ByteView(bytes), faceIndex).value()),
+          glyphs(text::GlyphData::read(font).value()), map(text::readCharacterMap(font).value()) {}
 
     std::uint16_t glyph(char32_t character) const {
         return map.glyphFor(character);
+    }
+
+    // A shaper for Latin text, viewing these bytes, so it must not outlive this font.
+    text::Shaper latinShaper() const {
+        return text::Shaper::read(font, text::tagOf("latn")).value();
     }
 
     std::uint16_t unitsPerEm() const {

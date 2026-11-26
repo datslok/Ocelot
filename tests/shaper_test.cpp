@@ -18,19 +18,12 @@
 #include <span>
 #include <string>
 #include <string_view>
-#include <utility>
 #include <vector>
 
 // The shaper: each edge case on its own, then every glyph of a set of texts matching HarfBuzz's, kerning its only
 // feature, in the test fonts and in every face on this machine.
 
 namespace {
-
-text::Shaper latinShaper(const text::Font& font) {
-    auto shaper = text::Shaper::read(font, text::tagOf("latn"));
-    REQUIRE(shaper.has_value());
-    return std::move(*shaper);
-}
 
 std::vector<text::ShapedGlyph> shaped(text::Shaper& shaper, std::span<const char16_t> run) {
     std::vector<text::ShapedGlyph> glyphs;
@@ -100,7 +93,7 @@ const std::vector<std::string_view> knownDifferent = {"ebrima.ttf", "ebrimabd.tt
 
 TEST(shaperEmptyRunHasNoGlyphs) {
     const test::OpenedFont ahem(test::ahem);
-    text::Shaper shaper = latinShaper(ahem.font);
+    text::Shaper shaper = ahem.latinShaper();
     std::vector<text::ShapedGlyph> glyphs = {{.glyph = 5}};
     shaper.shape(std::u16string_view(), glyphs);
     CHECK(glyphs.empty());
@@ -109,7 +102,7 @@ TEST(shaperEmptyRunHasNoGlyphs) {
 // One glyph a character, its cluster where it starts, its advance hmtx's (Ahem's are all 1000), the list replaced.
 TEST(shaperMapsCharactersToGlyphs) {
     const test::OpenedFont ahem(test::ahem);
-    text::Shaper shaper = latinShaper(ahem.font);
+    text::Shaper shaper = ahem.latinShaper();
     std::vector<text::ShapedGlyph> glyphs;
     shaper.shape(std::u16string_view(u"xyz"), glyphs);
     shaper.shape(std::u16string_view(u"AB"), glyphs);
@@ -121,7 +114,7 @@ TEST(shaperMapsCharactersToGlyphs) {
 // A character past the BMP is one glyph whose cluster counts both code units; one Ahem lacks is .notdef.
 TEST(shaperReadsSurrogatePairs) {
     const test::OpenedFont ahem(test::ahem);
-    text::Shaper shaper = latinShaper(ahem.font);
+    text::Shaper shaper = ahem.latinShaper();
     const auto glyphs = shaped(shaper, std::u16string_view(u"A\U0001F600B"));
     CHECK_EQUAL(glyphs.size(), 3u);
     CHECK_EQUAL(glyphs[1].glyph, 0);
@@ -135,7 +128,7 @@ TEST(shaperReplacesLoneSurrogates) {
     const test::OpenedFont dejaVu(test::dejaVuSans);
     const std::uint16_t replacement = dejaVu.glyph(0xFFFD);
     REQUIRE(replacement != 0);
-    text::Shaper shaper = latinShaper(dejaVu.font);
+    text::Shaper shaper = dejaVu.latinShaper();
     const auto high = shaped(shaper, loneHigh);
     CHECK_EQUAL(high.size(), 3u);
     CHECK_EQUAL(high[1].glyph, replacement);
@@ -147,7 +140,7 @@ TEST(shaperReplacesLoneSurrogates) {
 // DejaVu Sans kerns A against V by GPOS: A's advance shortened.
 TEST(shaperKernsByGpos) {
     const test::OpenedFont dejaVu(test::dejaVuSans);
-    text::Shaper shaper = latinShaper(dejaVu.font);
+    text::Shaper shaper = dejaVu.latinShaper();
     const auto glyphs = shaped(shaper, std::u16string_view(u"AV"));
     CHECK(glyphs[0].xAdvance < dejaVu.glyphs.metrics(glyphs[0].glyph).advanceWidth);
 }
@@ -158,7 +151,7 @@ TEST(shaperKernsByKernTable) {
     const auto bytes =
         test::fontFile(test::withoutTable(test::tablesOf(test::readFontBytes(test::dejaVuSans)), "GPOS"));
     const test::OpenedFont dejaVu(bytes);
-    text::Shaper shaper = latinShaper(dejaVu.font);
+    text::Shaper shaper = dejaVu.latinShaper();
     const auto glyphs = shaped(shaper, std::u16string_view(u"AV"));
     CHECK(glyphs[1].xOffset != 0);
     CHECK_EQUAL(differenceInFont(dejaVu.bytes, 0, shaper), "");
@@ -180,7 +173,7 @@ TEST(shaperPlacementsBecomeOffsets) {
                              test::layoutTable({{.tag = "latn", .defaultFeatures = {{0}}}},
                                                {{.tag = "kern", .lookups = {0}}}, {{.type = 2, .subtables = {pairs}}}));
     const test::OpenedFont font(test::fontFile(tables));
-    text::Shaper shaper = latinShaper(font.font);
+    text::Shaper shaper = font.latinShaper();
     const auto glyphs = shaped(shaper, std::u16string_view(u"AB"));
     REQUIRE(glyphs.size() == 2);
     CHECK(glyphs[0] == (text::ShapedGlyph{.glyph = 1, .cluster = 0, .xAdvance = 91, .xOffset = 5, .yOffset = 30}));
@@ -199,7 +192,7 @@ TEST(shaperRefusesFontWithoutCmap) {
 TEST(shaperMatchesHarfBuzzInTestFonts) {
     for (const test::TestFont* testFont : {&test::ahem, &test::dejaVuSans}) {
         const test::OpenedFont opened(*testFont);
-        text::Shaper shaper = latinShaper(opened.font);
+        text::Shaper shaper = opened.latinShaper();
         CHECK_EQUAL(differenceInFont(opened.bytes, 0, shaper), "");
     }
 }

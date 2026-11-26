@@ -89,7 +89,7 @@ Milestone: a paragraph in a system font, crisp at any size.
   - [ ] 1. HarfBuzz as the tests' oracle; a run of text to glyphs, advances and kerning
     - [x] 1a. HarfBuzz 15.2.0 fetched by SHA-256, built from its one-file source as a library only the tests link
     - [x] 1b. `text::Shaper`: UTF-16 to glyphs, clusters, advances, kerning; symbol fonts' cmap; HarfBuzz's in every font
-    - [ ] 1c. The tests' text lines drawn shaped; their reference pictures saved again on the user's go
+    - [x] 1c. The tests' text lines drawn shaped; their reference pictures saved again on the user's go
     - [ ] 1d. HarfBuzz's fallbacks: spaces a font lacks drawn as its space, sized from the em; default-ignorables hidden
   - [ ] 2. Glyph classes from General_Category when a font has no GDEF's, marks' advances zeroed, as HarfBuzz
   - [ ] 3. GSUB single, multiple and ligature substitutions: `ccmp`, `locl`, `rlig`, `liga`, `clig`

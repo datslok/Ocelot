@@ -99,6 +99,7 @@ add_executable(tests
     reference_picture.cpp
     reference_picture_test.cpp
     text_line.cpp
+    text_line_test.cpp
     reference_text_test.cpp
     test_settings.cpp
     eye_text_test.cpp

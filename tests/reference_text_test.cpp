@@ -7,12 +7,14 @@
 #include "base/pixel_buffer.h"
 #include "text/glyph_cache.h"
 #include "text/mask_gamma.h"
+#include "text/shaper.h"
 
 #include <cstdint>
 
 // Reference pictures of text in DejaVu Sans, the same font file on every machine: a line at 9, 12, 16 and 24 px,
-// light on dark and dark on light, drawn through the glyph cache and Chromium on Windows' gamma and contrast. They
-// change only when the rasterizer or its blending does; then the new pictures are looked at and saved again.
+// light on dark and dark on light, shaped, drawn through the glyph cache and Chromium on Windows' gamma and contrast.
+// They change only when the shaper, the rasterizer or its blending does; then the new pictures are looked at and saved
+// again.
 
 namespace {
 
@@ -34,11 +36,12 @@ base::PixelBuffer textPicture(base::Pixel background, base::Pixel color) {
     const test::OpenedFont dejaVu(test::dejaVuSans);
     text::GlyphCache cache(1 << 20);
     const text::MaskGamma gamma(0, 1);
+    text::Shaper shaper = dejaVu.latinShaper();
     base::PixelBuffer picture(pictureWidth, pictureHeight);
     picture.fill(picture.bounds(), background);
     for (const Line& line : lines) {
-        test::drawTextLine(picture, dejaVu, 0, U"Hamburgefonstiv 0123", {.pixels = line.pixels, .color = color}, left,
-                           line.baseline, cache, gamma);
+        test::drawTextLine(picture, dejaVu, shaper, 0, u"Hamburgefonstiv 0123", {.pixels = line.pixels, .color = color},
+                           left, line.baseline, cache, gamma);
     }
     return picture;
 }
