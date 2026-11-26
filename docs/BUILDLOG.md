@@ -123,3 +123,8 @@ When a roadmap item is ticked off, add its story here in the same branch (at mos
 
 - On `unicode-data`, substep 2 was split into 2a and 2b and substep 3 into 3a and 3b only in chat, and the 3a commit changed code without touching `ROADMAP.md`; the user found the pieces missing. Rule 2 already said new work goes on the roadmap first, but nothing checked it.
 - Now the `commands` hook blocks a commit on a feature branch that changes code but not `ROADMAP.md`, and rule 2 names a step split midway. The hook cannot see a split announced only in chat; the rule covers that moment. 4 tests; a planted bug (the roadmap's own change ignored) was caught.
+
+### `truetype` (Nov 26, 2026)
+
+- Researched first (`docs/research/FONTS.md`): every shipped engine but Ladybird reads fonts through a library, and Ladybird dropped its own in 2024; the design worth taking is read-fonts' (bounds-checked views read on demand). All 166 faces on this Windows machine use `glyf` outlines, none CFF; Latin kerning in Segoe UI and Arial is one GPOS pair lookup. The user's picks: DirectWrite lists system fonts (only to find files), fontTools dumps are the tests' answers.
+- fontTools reaches the build as its pure-Python wheel fetched by PyPI's checksum (the user's pick over the machine's own install, which `-I` hides and whose version drifts). Ahem is pinned by WPT commit, as WPT makes no releases. 9 dump tests and 2 new fetch tests; 11 of 11 plants caught.

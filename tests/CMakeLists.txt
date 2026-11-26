@@ -15,6 +15,23 @@ add_custom_command(
         ${CMAKE_CURRENT_SOURCE_DIR}/data/unicode_test_values.txt
 )
 
+# What fontTools reads in each test font, the answers the font tests compare against (tools/dump_font.py).
+set(THIRD_PARTY ${CMAKE_SOURCE_DIR}/build/third_party)
+set(FONT_DUMPER ${CMAKE_SOURCE_DIR}/tools/dump_font.py)
+add_custom_command(
+    OUTPUT ${CMAKE_BINARY_DIR}/generated/fonts/ahem.txt
+    COMMAND ${Python3_EXECUTABLE} -I ${FONT_DUMPER} ${THIRD_PARTY}/fonttools
+        ${THIRD_PARTY}/fonts/Ahem/Ahem.ttf ${CMAKE_BINARY_DIR}/generated/fonts/ahem.txt
+    DEPENDS ${FONT_DUMPER} ${THIRD_PARTY}/fonts/Ahem/Ahem.ttf
+)
+add_custom_command(
+    OUTPUT ${CMAKE_BINARY_DIR}/generated/fonts/dejavu_sans.txt
+    COMMAND ${Python3_EXECUTABLE} -I ${FONT_DUMPER} ${THIRD_PARTY}/fonttools
+        ${THIRD_PARTY}/fonts/DejaVu/dejavu-sans-ttf-2.37/ttf/DejaVuSans.ttf
+        ${CMAKE_BINARY_DIR}/generated/fonts/dejavu_sans.txt
+    DEPENDS ${FONT_DUMPER} ${THIRD_PARTY}/fonts/DejaVu/dejavu-sans-ttf-2.37/ttf/DejaVuSans.ttf
+)
+
 add_executable(tests
     test.cpp
     progress.cpp
@@ -44,6 +61,8 @@ add_executable(tests
     code_point_trie_test.cpp
     unicode_properties_test.cpp
     ${CMAKE_BINARY_DIR}/generated/tests/unicode_test_values.cpp
+    ${CMAKE_BINARY_DIR}/generated/fonts/ahem.txt
+    ${CMAKE_BINARY_DIR}/generated/fonts/dejavu_sans.txt
 )
 target_link_libraries(tests PRIVATE
     base
