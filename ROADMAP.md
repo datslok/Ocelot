@@ -62,6 +62,8 @@ Milestone: a paragraph in a system font, crisp at any size.
     - [x] 5d. Kerning over a run: the script's lookups (else `DFLT`), in order; glyphs skipped by GDEF as flags say
     - [x] 5e. `kern` format 0, both headers, when `GPOS` has no `kern` feature for the script; every DejaVu pair checked
   - [ ] 6. `platform/`: system fonts listed by DirectWrite, files mapped read-only; Windows' own fonts read in a test
+    - [x] 6a. `MappedFile`: a file mapped read-only, its bytes a view; errors for a missing, empty or unreadable file
+    - [ ] 6b. DirectWrite's system font set as `{path, faceIndex}`, sorted; every face on the machine opened and read
 - [ ] Glyph rasterizer with anti-aliasing (quadratic outlines, coverage), glyph cache; hot files at `-O2` in debug
 - [ ] Latin shaping (kerning), line breaking (UAX 14): one derived class a character, measured against four lookups
   - [ ] Glyph classes from General_Category when a font has no GDEF's, as HarfBuzz, so kerning skips marks

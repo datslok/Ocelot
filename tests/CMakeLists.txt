@@ -53,6 +53,7 @@ add_executable(tests
     command_pipe_test.cpp
     window_test.cpp
     input_test.cpp
+    mapped_file_test.cpp
     picture_test.cpp
     appearance_test.cpp
     screenshot_command_test.cpp
