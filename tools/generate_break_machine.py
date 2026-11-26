@@ -27,6 +27,8 @@ MANDATORY = "Mandatory"
 # Bytes in the tables: one value is kept for "none", so at most 255 states, symbols and lookaheads.
 NO_TRANSITION = 0xFF
 NO_LOOKAHEAD = 0xFF
+# Lookahead slots a breaker keeps: BreakMachine::maxLookaheads, which the generated source asserts is this.
+MAX_LOOKAHEADS = 4
 # The Accepting values, as src/unicode/break_machine.h numbers them.
 NO, YES, LOOKAHEAD = 0, 1, 2
 ACCEPTING_NAMES = {NO: "No", YES: "Yes", LOOKAHEAD: "Lookahead"}
@@ -374,8 +376,10 @@ def read_states(text, source):
 def check_states(states, lookaheads, source):
     if not any(state.name == START for state in states):
         raise MachineError(f"{source}: no {START} state")
-    if len(states) > NO_TRANSITION or len(lookaheads) > NO_LOOKAHEAD:
-        raise MachineError(f"{source}: more states or lookaheads than a byte holds")
+    if len(states) > NO_TRANSITION:
+        raise MachineError(f"{source}: more states than a byte holds")
+    if len(lookaheads) > MAX_LOOKAHEADS:
+        raise MachineError(f"{source}: {len(lookaheads)} lookaheads, more than a breaker keeps")
     for number, name in enumerate(lookaheads):
         if not any(state.lookahead == number for state in states):
             raise MachineError(f"{source}: lookahead {name!r} is never recorded")
@@ -455,6 +459,8 @@ namespace unicode {{
 namespace {{
 
 {generate_unicode.trie_arrays(trie)}
+
+static_assert(BreakMachine::maxLookaheads == {MAX_LOOKAHEADS});
 
 constexpr {generate_unicode.trie_definition("symbolTrie", trie)}
 

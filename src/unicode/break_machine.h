@@ -2,6 +2,7 @@
 
 #include "unicode/code_point_trie.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <span>
 #include <string_view>
@@ -26,6 +27,8 @@ struct BreakState {
 // trie, then one byte a transition, indexed state * symbols + symbol. Names are kept for tests and debugging.
 struct BreakMachine {
     static constexpr std::uint8_t noTransition = 0xFF;
+    // Lookahead slots a breaker keeps, without allocating; the generator refuses a machine needing more.
+    static constexpr std::size_t maxLookaheads = 4;
 
     const CodePointTrie& symbols;
     std::span<const std::uint8_t> transitions;

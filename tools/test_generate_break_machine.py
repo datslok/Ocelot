@@ -240,6 +240,14 @@ class StatesRefused(unittest.TestCase):
     def test_too_few_fields(self):
         self.assert_refused(STATES + "MORE ; Yes\n")
 
+    # A breaker keeps its lookahead slots without allocating: a machine needing more is refused.
+    def test_too_many_lookaheads(self):
+        # STATES has one already.
+        lines = "".join(f"R{n} ; No ; L{n} ;\nA{n} ; L{n} ;  ;\n" for n in range(machine.MAX_LOOKAHEADS - 1))
+        machine.read_states(STATES + lines, "states.txt")
+        lines += "R9 ; No ; L9 ;\nA9 ; L9 ;  ;\n"
+        self.assert_refused(STATES + lines)
+
 
 TRANSITIONS = """# a comment
 START ; AL ; AL

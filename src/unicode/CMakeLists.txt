@@ -60,5 +60,6 @@ add_library(unicode STATIC
     ${GENERATED}/general_category.cpp
     ${GENERATED}/extended_pictographic.cpp
     ${GENERATED}/line_break_machine.cpp
+    line_breaker.cpp
 )
 target_include_directories(unicode PUBLIC ${CMAKE_BINARY_DIR}/generated)
