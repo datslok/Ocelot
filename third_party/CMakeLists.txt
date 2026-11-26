@@ -20,4 +20,9 @@ execute_process(
     COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_SOURCE_DIR}/tools/fetch_fonts.py ${CMAKE_SOURCE_DIR}/build/third_party
     COMMAND_ERROR_IS_FATAL ANY
 )
+# Unicode's state machines for breaking text: data the line breaker's tables are generated from.
+execute_process(
+    COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_SOURCE_DIR}/tools/fetch_break_machines.py ${CMAKE_SOURCE_DIR}/build/third_party
+    COMMAND_ERROR_IS_FATAL ANY
+)
 add_subdirectory(${CMAKE_SOURCE_DIR}/build/third_party/SDL ${CMAKE_BINARY_DIR}/SDL EXCLUDE_FROM_ALL SYSTEM)

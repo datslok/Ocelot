@@ -1,6 +1,7 @@
 """Downloading others' pinned releases, checking them and unpacking them once for every build folder.
 
-Used by tools/fetch_sdl.py, fetch_ucd.py, fetch_fonttools.py and fetch_fonts.py, which CMake runs at configure time
+Used by tools/fetch_sdl.py, fetch_ucd.py, fetch_fonttools.py, fetch_fonts.py and fetch_break_machines.py, which CMake
+runs at configure time
 (third_party/CMakeLists.txt).
 Each release lands in its folder with a stamp naming its version; a later run with the same version does nothing.
 Downloads are untrusted until their SHA-256 matches the pinned one (docs/architecture/build.md).
@@ -12,6 +13,7 @@ import sys
 import tarfile
 import urllib.request
 import zipfile
+from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
 STAMP = "ocelot-version.txt"
@@ -119,6 +121,23 @@ def fetch(name, version, url, sha256, target, unpack):
     finally:
         archive.unlink(missing_ok=True)
     return 0
+
+
+@dataclass(frozen=True)
+class Download:
+    """One pinned file of a list (fetch_fonts.py, fetch_break_machines.py): folder is its own, under the list's."""
+    name: str
+    version: str
+    url: str
+    sha256: str
+    folder: str
+    unpack: object
+
+
+def fetch_all(downloads, folder):
+    """Each download into folder / its folder; the exit code for main, 1 if any failed."""
+    return max(fetch(download.name, download.version, download.url, download.sha256, folder / download.folder,
+                     download.unpack) for download in downloads)
 
 
 def folder_argument(arguments, script):

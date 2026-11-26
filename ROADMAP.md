@@ -81,7 +81,7 @@ Milestone: a paragraph in a system font, crisp at any size.
     - [x] 5a. `benchmarks/glyph_benchmark`: microseconds a glyph (flatten, fill, blend, cache hit), median of rounds
     - [x] 5b. `-O2` in debug not needed: a debug first paint of 300 glyphs takes about 4 ms
 - [ ] Line breaking (UAX 14) by Unicode's state machine: `line-breaking`, [plan](docs/research/LINE_BREAKING.md)
-  - [ ] 1. The PRI #555 draft files fetched by SHA-256 beside the UCD
+  - [x] 1. The PRI #555 draft files fetched by SHA-256 beside the UCD
   - [ ] 2. Generated tables: a code point trie of the machine's symbols (their set expressions over the UCD), its transitions
   - [ ] 3. The breaker: each break, allowed or mandatory, over code points; all of `LineBreakTest.txt` passing
   - [ ] 4. Speed: one symbol a character measured against four property lookups
