@@ -102,7 +102,7 @@ Milestone: a saved page, styled and scrollable; Acid1.
 - [ ] Paint into a display list, CPU rasterizer, reference pages (shared across machines, checked by the suite)
 - [ ] `--dump layout` and `--dump png`, 800 by 600 by default, as Chrome and Ladybird
 - [ ] F4 overlay: each frame's style, layout, paint and raster times
-- [ ] A first browser UI (address bar, scrolling), drawn directly
+- [ ] A first browser UI (address bar, scrolling), drawn directly, designed from [the UI research](docs/research/BROWSER_UI.md)
 - [ ] A benchmark: RAM and idle CPU over saved pages, tracked in the build log
 
 ## Phase 4: Network and navigation
