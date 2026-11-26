@@ -11,6 +11,7 @@ add_library(text STATIC
     class_def.cpp
     glyph_classes.cpp
     layout_table.cpp
+    pair_lookup.cpp
 )
 target_link_libraries(text PUBLIC
     base

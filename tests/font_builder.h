@@ -180,6 +180,43 @@ FontTable layoutTable(const std::vector<LayoutScript>& scripts, const std::vecto
 std::vector<std::uint8_t> extensionSubtable(std::uint16_t extensionLookupType,
                                             const std::vector<std::uint8_t>& subtable);
 
+// A ValueRecord's numbers (https://learn.microsoft.com/en-us/typography/opentype/spec/gpos#value-record): a pair
+// subtable writes those its value format names, in the spec's order, and a null offset for each device bit.
+struct PairValue {
+    std::int16_t xPlacement = 0;
+    std::int16_t yPlacement = 0;
+    std::int16_t xAdvance = 0;
+    std::int16_t yAdvance = 0;
+};
+
+// A PairValueRecord of format 1: the second glyph and both glyphs' values.
+struct PairRecord {
+    std::uint16_t secondGlyph = 0;
+    PairValue first = {};
+    PairValue second = {};
+};
+
+// Pair adjustment format 1: the header and its PairSet offsets, the Coverage after them, then each PairSet, its
+// records as given (not sorted, so a test can break the order).
+std::vector<std::uint8_t> pairPosFormat1(std::uint16_t valueFormat1, std::uint16_t valueFormat2,
+                                         const std::vector<std::uint8_t>& coverage,
+                                         const std::vector<std::vector<PairRecord>>& pairSets);
+
+// Pair adjustment format 2: the header and the class1Count by class2Count matrix (row by row, each cell the first
+// glyph's value then the second's), then the Coverage and the two ClassDefs.
+struct PairPosFormat2 {
+    std::uint16_t valueFormat1 = 0x0004;
+    std::uint16_t valueFormat2 = 0;
+    std::vector<std::uint8_t> coverage = {};
+    std::vector<std::uint8_t> classDef1 = {};
+    std::vector<std::uint8_t> classDef2 = {};
+    std::uint16_t class1Count = 0;
+    std::uint16_t class2Count = 0;
+    std::vector<std::array<PairValue, 2>> matrix = {};
+};
+
+std::vector<std::uint8_t> pairPosFormat2(const PairPosFormat2& fields);
+
 // The least a font needs to open: head, hhea and maxp, sorted by tag.
 std::vector<FontTable> minimalFont();
 

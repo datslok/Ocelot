@@ -73,6 +73,7 @@ add_executable(tests
     coverage_test.cpp
     class_def_test.cpp
     layout_table_test.cpp
+    pair_lookup_test.cpp
     kerning_test.cpp
     ${CMAKE_BINARY_DIR}/generated/tests/unicode_test_values.cpp
     ${THIRD_PARTY}/font_dumps/ahem.txt

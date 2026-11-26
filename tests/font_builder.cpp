@@ -533,6 +533,76 @@ std::vector<std::uint8_t> extensionSubtable(std::uint16_t extensionLookupType,
     return writer.bytes;
 }
 
+namespace {
+
+// The value's fields its format names, in the spec's order: x and y placement, x and y advance, then the four device
+// offsets, written null.
+void writeValue(ByteWriter& writer, std::uint16_t valueFormat, const PairValue& value) {
+    const std::int16_t fields[] = {value.xPlacement, value.yPlacement, value.xAdvance, value.yAdvance};
+    for (std::size_t bit = 0; bit < 4; ++bit) {
+        if ((valueFormat & (1u << bit)) != 0) {
+            writer.i16(fields[bit]);
+        }
+    }
+    for (std::size_t bit = 4; bit < 8; ++bit) {
+        if ((valueFormat & (1u << bit)) != 0) {
+            writer.u16(0);
+        }
+    }
+}
+
+} // namespace
+
+// https://learn.microsoft.com/en-us/typography/opentype/spec/gpos#pair-adjustment-positioning-format-1-adjustments-for-glyph-pairs
+std::vector<std::uint8_t> pairPosFormat1(std::uint16_t valueFormat1, std::uint16_t valueFormat2,
+                                         const std::vector<std::uint8_t>& coverage,
+                                         const std::vector<std::vector<PairRecord>>& pairSets) {
+    std::vector<std::uint8_t> pairSetBytes;
+    std::vector<std::size_t> pairSetOffsets;
+    const std::size_t headerSize = 10 + 2 * pairSets.size();
+    for (const auto& pairSet : pairSets) {
+        pairSetOffsets.push_back(headerSize + coverage.size() + pairSetBytes.size());
+        ByteWriter writer;
+        writer.u16(static_cast<std::uint16_t>(pairSet.size()));
+        for (const PairRecord& record : pairSet) {
+            writer.u16(record.secondGlyph);
+            writeValue(writer, valueFormat1, record.first);
+            writeValue(writer, valueFormat2, record.second);
+        }
+        append(pairSetBytes, writer.bytes);
+    }
+    ByteWriter writer;
+    writer.u16(1).u16(static_cast<std::uint16_t>(headerSize)).u16(valueFormat1).u16(valueFormat2);
+    writer.u16(static_cast<std::uint16_t>(pairSets.size()));
+    for (std::size_t offset : pairSetOffsets) {
+        writer.u16(static_cast<std::uint16_t>(offset));
+    }
+    append(writer.bytes, coverage);
+    append(writer.bytes, pairSetBytes);
+    return writer.bytes;
+}
+
+// https://learn.microsoft.com/en-us/typography/opentype/spec/gpos#pair-adjustment-positioning-format-2-class-pair-adjustment
+std::vector<std::uint8_t> pairPosFormat2(const PairPosFormat2& fields) {
+    ByteWriter matrix;
+    for (const auto& [first, second] : fields.matrix) {
+        writeValue(matrix, fields.valueFormat1, first);
+        writeValue(matrix, fields.valueFormat2, second);
+    }
+    const std::size_t coverageOffset = 16 + matrix.bytes.size();
+    const std::size_t classDef1Offset = coverageOffset + fields.coverage.size();
+    const std::size_t classDef2Offset = classDef1Offset + fields.classDef1.size();
+    ByteWriter writer;
+    writer.u16(2).u16(static_cast<std::uint16_t>(coverageOffset)).u16(fields.valueFormat1).u16(fields.valueFormat2);
+    writer.u16(static_cast<std::uint16_t>(classDef1Offset)).u16(static_cast<std::uint16_t>(classDef2Offset));
+    writer.u16(fields.class1Count).u16(fields.class2Count);
+    append(writer.bytes, matrix.bytes);
+    append(writer.bytes, fields.coverage);
+    append(writer.bytes, fields.classDef1);
+    append(writer.bytes, fields.classDef2);
+    return writer.bytes;
+}
+
 std::vector<FontTable> minimalFont() {
     return {headTable(), hheaTable(), maxpTable()};
 }
