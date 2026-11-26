@@ -75,6 +75,10 @@ FontDump::FontDump(std::string_view text) {
             continue;
         }
         const std::vector<std::string_view> words = wordsOf(line);
+        if (line.starts_with("cmap-")) {
+            parseCmapLine(words);
+            continue;
+        }
         if (words.size() < 3 || words.size() % 2 == 0) {
             throw std::runtime_error("font dump: cannot read \"" + std::string(line) + "\"");
         }
@@ -98,6 +102,43 @@ bool FontDump::has(std::string_view table, std::string_view field) const {
 
 const std::vector<DumpedTable>& FontDump::tables() const {
     return tableRecords;
+}
+
+// "cmap-subtable platform 3 encoding 1 format 4", then "cmap-map 3 1 0041 36" a character, the code in hex.
+void FontDump::parseCmapLine(const std::vector<std::string_view>& words) {
+    if (words.size() == 7 && words[0] == "cmap-subtable" && words[1] == "platform" && words[3] == "encoding" &&
+        words[5] == "format") {
+        const DumpedSubtable subtable{
+            .platformID = static_cast<std::uint16_t>(parseNumber(words[2])),
+            .encodingID = static_cast<std::uint16_t>(parseNumber(words[4])),
+            .format = static_cast<std::uint16_t>(parseNumber(words[6])),
+        };
+        subtables.push_back(subtable);
+        mappings[{subtable.platformID, subtable.encodingID}];
+        return;
+    }
+    if (words.size() == 5 && words[0] == "cmap-map") {
+        const auto platformID = static_cast<std::uint16_t>(parseNumber(words[1]));
+        const auto encodingID = static_cast<std::uint16_t>(parseNumber(words[2]));
+        mappings[{platformID, encodingID}].push_back({
+            .codePoint = static_cast<char32_t>(parseNumber("0x" + std::string(words[3]))),
+            .glyph = static_cast<std::uint16_t>(parseNumber(words[4])),
+        });
+        return;
+    }
+    throw std::runtime_error("font dump: cannot read a cmap line starting \"" + std::string(words.at(0)) + "\"");
+}
+
+const std::vector<DumpedSubtable>& FontDump::cmapSubtables() const {
+    return subtables;
+}
+
+const std::vector<DumpedMapping>& FontDump::cmapMappings(std::uint16_t platformID, std::uint16_t encodingID) const {
+    const auto found = mappings.find({platformID, encodingID});
+    if (found == mappings.end()) {
+        throw std::runtime_error(std::format("font dump: no cmap subtable {} {}", platformID, encodingID));
+    }
+    return found->second;
 }
 
 std::vector<std::uint8_t> readFontBytes(const TestFont& font) {

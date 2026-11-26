@@ -5,7 +5,8 @@ The build runs it for each test font (tests/CMakeLists.txt):
     python -I tools/dump_font.py <fontTools folder> <font> <out.txt>
 The fontTools folder is the one tools/fetch_fonttools.py fills. Each line is "<table> <field> <value>", fields named
 as the spec names them; a table's records are 'table "<tag>" checksum 0x... offset ... length ...', the tag quoted
-since tags may end in spaces ("cvt ").
+since tags may end in spaces ("cvt "). The cmap has lines of its own: "cmap-subtable platform 3 encoding 1 format 4"
+a subtable, then "cmap-map 3 1 0041 36" a character it maps, the code in hex, the glyph by number.
 """
 
 import sys
@@ -69,6 +70,18 @@ def os2_lines(font):
     return [f"OS/2 version {os2.version}"] + [f"OS/2 {field} {getattr(os2, field)}" for field in fields]
 
 
+def cmap_lines(font):
+    """Every subtable, of any format, then its characters: the tests check each subtable of a format they read, not
+    only the one a font would pick."""
+    lines = []
+    for subtable in font["cmap"].tables:
+        platform, encoding = subtable.platformID, subtable.platEncID
+        lines.append(f"cmap-subtable platform {platform} encoding {encoding} format {subtable.format}")
+        for code, glyph_name in subtable.cmap.items():
+            lines.append(f"cmap-map {platform} {encoding} {code:04X} {font.getGlyphID(glyph_name)}")
+    return lines
+
+
 def dump_lines(path):
     from fontTools import version
     from fontTools.ttLib import TTFont
@@ -76,7 +89,7 @@ def dump_lines(path):
     lines = [f"# {Path(path).name}, read by fontTools {version}"]
     # Lazy: a table is read when asked for, so the file stays open until the with ends.
     with TTFont(str(path), lazy=True) as font:
-        for part in (directory_lines, head_lines, hhea_lines, maxp_lines, os2_lines):
+        for part in (directory_lines, head_lines, hhea_lines, maxp_lines, os2_lines, cmap_lines):
             lines += part(font)
     return lines
 

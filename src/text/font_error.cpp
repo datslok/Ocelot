@@ -26,6 +26,10 @@ std::string_view nameOf(FontError error) {
         return "BadMaxp";
     case FontError::BadHhea:
         return "BadHhea";
+    case FontError::BadCmap:
+        return "BadCmap";
+    case FontError::NoUsableCmap:
+        return "NoUsableCmap";
     }
     return "unknown FontError";
 }

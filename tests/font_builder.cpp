@@ -152,6 +152,74 @@ FontTable os2Table(const Os2Fields& fields) {
     return {.tag = "OS/2", .bytes = sized(writer, fields.size)};
 }
 
+// https://learn.microsoft.com/en-us/typography/opentype/spec/cmap#format-4-segment-mapping-to-delta-values
+std::vector<std::uint8_t> format4Subtable(const std::vector<Format4Segment>& segments) {
+    const auto segCount = static_cast<std::uint16_t>(segments.size());
+    std::size_t glyphCount = 0;
+    for (const Format4Segment& segment : segments) {
+        glyphCount += segment.glyphs.size();
+    }
+    std::uint16_t entrySelector = 0;
+    while ((2u << entrySelector) <= segCount) {
+        ++entrySelector;
+    }
+    const auto searchRange = static_cast<std::uint16_t>(2u << entrySelector);
+    ByteWriter writer;
+    writer.u16(4).u16(static_cast<std::uint16_t>(16 + 8 * segCount + 2 * glyphCount)).u16(0);
+    writer.u16(static_cast<std::uint16_t>(2 * segCount)).u16(searchRange).u16(entrySelector);
+    writer.u16(static_cast<std::uint16_t>(2 * segCount - searchRange));
+    for (const Format4Segment& segment : segments) {
+        writer.u16(segment.endCode);
+    }
+    writer.u16(0);
+    for (const Format4Segment& segment : segments) {
+        writer.u16(segment.startCode);
+    }
+    for (const Format4Segment& segment : segments) {
+        writer.i16(segment.idDelta);
+    }
+    // From each idRangeOffset entry to its segment's first glyph: past the rest of the entries, then past the glyphs
+    // of the segments before.
+    std::size_t glyphsBefore = 0;
+    for (std::size_t index = 0; index < segments.size(); ++index) {
+        const bool usesGlyphs = !segments[index].glyphs.empty();
+        writer.u16(usesGlyphs ? static_cast<std::uint16_t>(2 * (segCount - index) + 2 * glyphsBefore) : 0);
+        glyphsBefore += segments[index].glyphs.size();
+    }
+    for (const Format4Segment& segment : segments) {
+        for (std::uint16_t glyph : segment.glyphs) {
+            writer.u16(glyph);
+        }
+    }
+    return writer.bytes;
+}
+
+// https://learn.microsoft.com/en-us/typography/opentype/spec/cmap#format-12-segmented-coverage
+std::vector<std::uint8_t> format12Subtable(const std::vector<Format12Group>& groups) {
+    ByteWriter writer;
+    writer.u16(12).u16(0).u32(static_cast<std::uint32_t>(16 + 12 * groups.size())).u32(0);
+    writer.u32(static_cast<std::uint32_t>(groups.size()));
+    for (const Format12Group& group : groups) {
+        writer.u32(group.startCharCode).u32(group.endCharCode).u32(group.startGlyphID);
+    }
+    return writer.bytes;
+}
+
+// https://learn.microsoft.com/en-us/typography/opentype/spec/cmap#cmap-header
+FontTable cmapTable(const std::vector<CmapRecord>& records) {
+    ByteWriter writer;
+    writer.u16(0).u16(static_cast<std::uint16_t>(records.size()));
+    std::size_t subtableOffset = 4 + 8 * records.size();
+    for (const CmapRecord& record : records) {
+        writer.u16(record.platformID).u16(record.encodingID).u32(static_cast<std::uint32_t>(subtableOffset));
+        subtableOffset += record.subtable.size();
+    }
+    for (const CmapRecord& record : records) {
+        writer.bytes.insert(writer.bytes.end(), record.subtable.begin(), record.subtable.end());
+    }
+    return {.tag = "cmap", .bytes = writer.bytes};
+}
+
 std::vector<FontTable> minimalFont() {
     return {headTable(), hheaTable(), maxpTable()};
 }

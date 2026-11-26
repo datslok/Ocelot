@@ -17,6 +17,17 @@ struct DumpedTable {
     std::uint32_t length = 0;
 };
 
+struct DumpedSubtable {
+    std::uint16_t platformID = 0;
+    std::uint16_t encodingID = 0;
+    std::uint16_t format = 0;
+};
+
+struct DumpedMapping {
+    char32_t codePoint = 0;
+    std::uint16_t glyph = 0;
+};
+
 class FontDump {
 public:
     // Lines "<table> <name> <value> [<name> <value>...]", values decimal or 0x hex; 'table "<tag>" ...' lines for
@@ -27,10 +38,18 @@ public:
     std::int64_t number(std::string_view table, std::string_view field) const;
     bool has(std::string_view table, std::string_view field) const;
     const std::vector<DumpedTable>& tables() const;
+    // Every cmap subtable, any format, in the file's order.
+    const std::vector<DumpedSubtable>& cmapSubtables() const;
+    // The characters the subtable of this platform and encoding maps.
+    const std::vector<DumpedMapping>& cmapMappings(std::uint16_t platformID, std::uint16_t encodingID) const;
 
 private:
+    void parseCmapLine(const std::vector<std::string_view>& words);
+
     std::map<std::string, std::int64_t, std::less<>> values;
     std::vector<DumpedTable> tableRecords;
+    std::vector<DumpedSubtable> subtables;
+    std::map<std::pair<std::uint16_t, std::uint16_t>, std::vector<DumpedMapping>> mappings;
 };
 
 // A font test's font and its dump, by name: "Ahem", "DejaVu Sans".

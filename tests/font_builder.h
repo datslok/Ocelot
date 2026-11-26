@@ -66,6 +66,34 @@ FontTable hheaTable(const HheaFields& fields = {});
 FontTable maxpTable(const MaxpFields& fields = {});
 FontTable os2Table(const Os2Fields& fields = {});
 
+// A format 4 segment: startCode to endCode, each plus idDelta; with glyphs (one a character), idRangeOffset points
+// at them instead, as the spec's second form.
+struct Format4Segment {
+    std::uint16_t startCode = 0;
+    std::uint16_t endCode = 0;
+    std::int16_t idDelta = 0;
+    std::vector<std::uint16_t> glyphs = {};
+};
+
+struct Format12Group {
+    std::uint32_t startCharCode = 0;
+    std::uint32_t endCharCode = 0;
+    std::uint32_t startGlyphID = 0;
+};
+
+// The segments as given, not sorted or completed with 0xFFFF, so a test can break either.
+std::vector<std::uint8_t> format4Subtable(const std::vector<Format4Segment>& segments);
+std::vector<std::uint8_t> format12Subtable(const std::vector<Format12Group>& groups);
+
+struct CmapRecord {
+    std::uint16_t platformID = 3;
+    std::uint16_t encodingID = 1;
+    std::vector<std::uint8_t> subtable;
+};
+
+// A cmap of the records in the order given, each subtable after the records.
+FontTable cmapTable(const std::vector<CmapRecord>& records);
+
 // The least a font needs to open: head, hhea and maxp, sorted by tag.
 std::vector<FontTable> minimalFont();
 

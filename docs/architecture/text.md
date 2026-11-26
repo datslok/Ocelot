@@ -38,11 +38,23 @@ Fonts and text: the font parser, its tests' answers. Why our own parser, and how
 
 `maxp`'s maxima are the font's own claims; later steps check glyphs against limits of ours.
 
+## Characters to glyphs (`text/character_map.h`)
+
+`readCharacterMap(font)` gives the `CharacterMap` of the subtable the spec prefers; `glyphFor(codePoint)` its glyph, 0 (`.notdef`) for none. Read when text first needs it, not by `openFont` (OpenType, [cmap](https://learn.microsoft.com/en-us/typography/opentype/spec/cmap)).
+
+- **Which subtable:** "if a font has both 16-bit and 32-bit Unicode subtables, the 32-bit encoding should be used": (3, 10), (0, 6), (0, 4), then (3, 1), (0, 3) and the Unicode platform's deprecated encodings, the symbol encoding (3, 0) last, looked up as is. A record counts only when its subtable is format 4 or 12, whatever its encoding usually holds; none gives `NoUsableCmap`. `readCmapSubtable(font, platform, encoding)` reads any one, for tests.
+- **Checked whole once (the user's pick over checking along each lookup), `BadCmap` when broken:** every record's subtable inside the table; each subtable inside its own `length`. Format 4: an even, non-zero `segCountX2`; segments sorted and apart, each start at most its end, the last ending at 0xFFFF; each `idRangeOffset` reaching only glyphs inside the subtable. Format 12: groups sorted and apart, each start at most its end, which is at most U+10FFFF. All 279 format 4 and 56 format 12 subtables on Windows keep these.
+- **Format 4's lookup:** a binary search for "the first endCode that is greater than or equal to" the code; then `idDelta` added modulo 65536, or through `idRangeOffset` from the entry's own address, `idDelta` added unless the glyph read is 0. Past U+FFFF, no glyph.
+- **Format 12's lookup:** a binary search for the first group ending at or past the code; its start glyph plus the distance, in 64 bits.
+- **A glyph past `numGlyphs` is 0:** later tables are read by glyph number.
+- **Cost:** a view of the subtable, no copy; reading checks each segment or group once; a lookup is a binary search, about 10 reads for Latin fonts. In release, all four DejaVu Sans subtables at every code point (4.5 million lookups) take 0.13 s with the test's own map.
+
 ## Tests
 
 - **Against fontTools:** `tests/font_directory_test.cpp` and `font_header_tables_test.cpp` open Ahem and DejaVu Sans and compare every record and field with their dumps (`tests/font_dump.h` reads them back).
 - **Broken files by hand:** `tests/font_builder.h` writes fonts byte by byte (`ByteWriter`, `fontFile`, `collectionFile`, each small table from a few designated fields); a test per refusal above, at both sides of each limit.
-- **Never throws:** every cut of Ahem, and 4000 single-byte changes to its directory and small tables, by a fixed sequence.
+- **Never throws:** every cut of Ahem, and 4000 single-byte changes to its directory and small tables, by a fixed sequence; 4000 to its cmap, of which 1396 still read and are looked up.
+- **Every code point:** `tests/character_map_test.cpp` reads each format 4 and 12 subtable of both fonts (Ahem's two, DejaVu's four) and checks U+0000 to U+10FFFF against the dump, 0 where it maps nothing; by hand, each lookup path, the preference, each refusal (`format4Subtable`, `format12Subtable`, `cmapTable` in the builder).
 
 ## The tests' answers: font dumps
 
@@ -50,7 +62,7 @@ The font tests check our parser against fontTools, which reads fonts for the typ
 
 - **The fonts:** Ahem and DejaVu Sans, fetched by checksum into `build/third_party/fonts` (`build.md`); never in the repo.
 - **The dump:** `tools/dump_font.py <fontTools folder> <font> <out.txt>` writes what fontTools reads, one fact a line, `<table> <field> <value>`, fields named as the spec names them (hhea's `ascender`, where fontTools says `ascent`). The table directory is `sfnt version 0x00010000 tables 11`, then `table "<tag>" checksum 0x... offset ... length ...` a table, sorted by tag; tags are quoted, since some end in spaces (`"cvt "`).
-- **What it holds so far:** the directory, `head`, `hhea`, `maxp` (the maxima only for version 1.0), OS/2 (`sxHeight` and `sCapHeight` from version 2). Each substep adds the lines it tests.
+- **What it holds so far:** the directory, `head`, `hhea`, `maxp` (the maxima only for version 1.0), OS/2 (`sxHeight` and `sCapHeight` from version 2), and every cmap subtable of any format: `cmap-subtable platform 3 encoding 1 format 4`, then `cmap-map 3 1 0041 36` a character, the code in hex, the glyph by number (DejaVu Sans: 22859 lines). Each substep adds the lines it tests.
 - **Built, not committed:** `tests/CMakeLists.txt` runs it for each font into `build/third_party/font_dumps/` (`ahem.txt`, `dejavu_sans.txt`), beside the fonts and shared by every build folder, so tests read them by path from the repo; rerun when the script or the font changes. The first line names the font file and fontTools' version, no folder.
 - **fontTools from its own folder:** `use_fonttools` puts `build/third_party/fonttools` first on the import path, so `-I` stays on and every machine dumps with the same version.
 - **Its tests:** `python -I tools/test_dump_font.py` (also run by `visible_tests.ps1`, after a configure) builds two-glyph fonts with fontTools' `FontBuilder`, each field a distinct value, and checks the lines; the directory against the file's bytes read with `struct`, not through fontTools.

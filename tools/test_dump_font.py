@@ -26,12 +26,12 @@ from fontTools.pens.ttGlyphPen import TTGlyphPen  # noqa: E402
 from fontTools.ttLib import newTable  # noqa: E402
 
 
-def build_font(path, os2_version=4, maxp_version=0x00010000):
+def build_font(path, os2_version=4, maxp_version=0x00010000, characters=None):
     """A two-glyph TrueType font at path, its values chosen so no two fields share one; with a "cvt " table, whose tag
-    ends in a space."""
+    ends in a space. characters maps code points to "A"; past U+FFFF, fontTools adds a format 12 subtable."""
     builder = FontBuilder(1000, isTTF=True)
     builder.setupGlyphOrder([".notdef", "A"])
-    builder.setupCharacterMap({0x41: "A"})
+    builder.setupCharacterMap(characters or {0x41: "A"})
     pen = TTGlyphPen(None)
     pen.moveTo((10, 0))
     pen.lineTo((510, 0))
@@ -138,6 +138,22 @@ class FixedTables(DumpTest):
         lines = self.dump(os2_version=1)
         self.assertIn("OS/2 version 1", lines)
         self.assertFalse(any(line.startswith("OS/2 sxHeight") for line in lines))
+
+
+class CharacterMaps(DumpTest):
+    # Each subtable named once, then a line a character it maps, its glyph by number, codes in hex as U+ writes them.
+    def test_format_4(self):
+        lines = self.dump(characters={0x41: "A", 0xE9: "A"})
+        self.assertIn("cmap-subtable platform 3 encoding 1 format 4", lines)
+        self.assertIn("cmap-map 3 1 0041 1", lines)
+        self.assertIn("cmap-map 3 1 00E9 1", lines)
+
+    # Past U+FFFF, the 32-bit subtable (3, 10), format 12, with codes of five hex digits.
+    def test_format_12(self):
+        lines = self.dump(characters={0x41: "A", 0x1F643: "A"})
+        self.assertIn("cmap-subtable platform 3 encoding 10 format 12", lines)
+        self.assertIn("cmap-map 3 10 1F643 1", lines)
+        self.assertIn("cmap-map 3 10 0041 1", lines)
 
 
 class Writing(DumpTest):

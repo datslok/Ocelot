@@ -25,6 +25,10 @@ enum class FontError {
     BadHead,
     BadMaxp,
     BadHhea,
+    // The cmap or the subtable read breaks a rule of its structure.
+    BadCmap,
+    // No cmap subtable of a format we read (4, 12), or none of the encoding asked for.
+    NoUsableCmap,
 };
 
 // The error's name as written above, for messages and tests.
