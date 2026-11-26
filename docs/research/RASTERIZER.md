@@ -96,4 +96,4 @@ No font engine or anti-aliased rasterizer: its CPU triangle filler (`src/render/
 - **Blending as Skia:** a table bending coverage by the text's luminance, gamma and contrast in the text settings, tuned by eye against Chrome in dark and light.
 - **A cache as Skia's:** keyed by face, size, glyph and phase; A8 masks; least recently used out first, at least 25% at a time; a 2 MiB budget as a setting; glyphs past 256 px not cached; dropped when hidden.
 - **From GameEngine:** `srgb` with tables, `image_compare`, FNV-1a, and `-O2` on the rasterizer's files in debug (a source file's `COMPILE_OPTIONS`).
-- **Tests:** an exact per-pixel area oracle in `tools/` (each pixel clipped against the polygon), Ahem's squares at fractional offsets, total coverage equal to the outline's area.
+- **Tests:** an exact per-pixel area oracle in the tests (each contour clipped against each pixel, on the lines `flatten` made, so no second flattening), Ahem's squares at fractional offsets, total coverage equal to the outline's area.

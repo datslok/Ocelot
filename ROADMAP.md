@@ -66,7 +66,7 @@ Milestone: a paragraph in a system font, crisp at any size.
     - [x] 6b. DirectWrite's system font set as `{path, faceIndex}`, sorted; every face on the machine opened and read
 - [ ] Glyph rasterizer with anti-aliasing (quadratic outlines, coverage), glyph cache: `glyph-rasterizer`, [plan](docs/research/RASTERIZER.md)
   - [x] 1. Curves to lines in fixed point, each within 1/16 px of its curve (FreeType's rule); the error bounded in tests
-  - [ ] 2. Lines to an A8 mask: signed areas, one running sum; checked against an exact per-pixel area oracle in `tools/`
+  - [x] 2. Lines to an A8 mask: signed areas, a running sum, bands of 64 rows; checked against an exact area oracle
   - [ ] 3. The glyph cache: face, size, glyph, 4 phases; a 2 MiB budget, least recently used out, counters
   - [ ] 4. Blending: sRGB tables, Skia's gamma and contrast table as settings; text drawn in dark and light, references
   - [ ] 5. Hot files at `-O2` in debug; microseconds a glyph measured

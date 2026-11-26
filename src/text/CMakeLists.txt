@@ -15,6 +15,7 @@ add_library(text STATIC
     kern_table.cpp
     kerning.cpp
     flatten.cpp
+    rasterizer.cpp
 )
 target_link_libraries(text PUBLIC
     base

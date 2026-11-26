@@ -80,6 +80,8 @@ add_executable(tests
     kern_table_test.cpp
     kerning_test.cpp
     flatten_test.cpp
+    rasterizer_test.cpp
+    exact_coverage.cpp
     ${CMAKE_BINARY_DIR}/generated/tests/unicode_test_values.cpp
     ${THIRD_PARTY}/font_dumps/ahem.txt
     ${THIRD_PARTY}/font_dumps/dejavu_sans.txt
