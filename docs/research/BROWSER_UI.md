@@ -58,6 +58,12 @@ The browser's own UI ([WCAG 2.2](https://www.w3.org/TR/WCAG22/)): 1.4.3 text con
 - **Space:** one combined row saves about 40 px of Chrome's 85 to 90; auto-hide a setting, not the default; no rearranging.
 - **Dark chrome:** for comfort and glare in a dim room, not speed; a humanist typeface (Segoe UI), generous contrast, no tiny text; pages not darkened by force.
 
+## The user's picks
+
+- **Layout A by default** (Nov 26, 2026): two rows, the tab strip flush with the top edge, Back in the top-left corner, close in the top-right, the menu at the right edge of the address row.
+- **Vertical tabs as an option:** layout C's side list, with its tab search, switched on in the settings for many tabs.
+- Mock-ups of all five layouts: a design canvas in the user's claude.ai artifacts ("Ocelot UI: designs from the research").
+
 ## Open questions
 
 Testable alone with timed trials (randomized order, practice first, the engine's clock, medians with 95% intervals; 50 to 100 trials a condition for effects of 5 to 15%): horizontal against vertical tabs at 5, 20 and 50 tabs; an edge-flush against an inset tab strip at your mouse's sensitivity; one row against two; dark against light chrome before and after a game; palette, menu and shortcut use over a week. Needing many users: whether tab groups help; whether URL display reduces phishing.
