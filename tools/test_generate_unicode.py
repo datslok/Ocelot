@@ -70,6 +70,7 @@ class Header(unittest.TestCase):
         self.assertIn("enum class LineBreak : std::uint8_t {\n    XX,\n    AL,\n    ZWJ,\n};", header)
         self.assertIn("inline LineBreak lineBreak(char32_t codePoint) {", header)
         self.assertIn('lineBreakNames{"XX", "AL", "ZWJ"}', header)
+        self.assertIn("inline std::string_view nameOf(LineBreak value) {", header)
 
     def test_binary(self):
         header = generate_unicode.write_header("extended_pictographic", ["No", "Yes"], "emoji-data.txt", binary=True)

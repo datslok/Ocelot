@@ -40,11 +40,14 @@ add_executable(tests
     screenshot_command_test.cpp
     launch_options_test.cpp
     browser_settings_test.cpp
+    unicode_checks.cpp
     code_point_trie_test.cpp
+    unicode_properties_test.cpp
     ${CMAKE_BINARY_DIR}/generated/tests/unicode_test_values.cpp
 )
 target_link_libraries(tests PRIVATE
     base
+    unicode
     compression
     image
     core

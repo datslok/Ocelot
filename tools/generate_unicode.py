@@ -143,6 +143,10 @@ extern const CodePointTrie {variable}Trie;
 
 inline {enum_name} {variable}(char32_t codePoint) {{
     return static_cast<{enum_name}>({variable}Trie.get(codePoint));
+}}
+
+inline std::string_view nameOf({enum_name} value) {{
+    return {variable}Names[static_cast<std::uint8_t>(value)];
 }}"""
 
 

@@ -116,6 +116,8 @@ When a roadmap item is ticked off, add its story here in the same branch (at mos
 - A planted bug the first C++ test data missed: the ASCII shortcut widened to U+00FF still passed, because the blocks after ASCII happened to be stored in code point order. The test file now repeats a block (U+00C0 as U+0080) so the order breaks, and the bug is caught.
 - Tests read data files by their path from the repo, `OCELOT_SOURCE_DIR` given by CMake (the user's pick over running from the repo root or the generator writing its own expected values, which would check itself).
 - The real tables came out at 81346 bytes for the four, about twice ICU4X's, against the plan's 5 to 20 KB a property (taken from ICU4X, whose small layout reads four arrays in most of the BMP). Measured by a prototype: ICU's compaction (a block found at any offset, overlapping the end) saves 13%, blocks of 16 above the BMP 12% more. The user's pick: the compaction only, as it leaves the lookup unchanged; 70814 bytes.
+- The four tables (`src/unicode/`) are checked at every code point against the UCD files, read again by the tests' own reader (`tests/unicode_checks.h`). Planted bugs: the generator ignoring `LineBreak.txt`'s @missing line (755534 code points wrong) and taking Emoji lines as Extended_Pictographic (43 wrong, from `#`) were caught; a first plant matching property names by prefix changed nothing, since no other property starts the same, and was replaced. `#` joined the spot checks, which had missed it.
+- The generator writes `nameOf(value)` too: the test framework cannot print an enum, so a failed check said "(no printable form)"; now it says "CM" != "XX".
 
 ### `roadmap-check` (Nov 26, 2026)
 

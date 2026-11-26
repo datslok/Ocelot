@@ -42,14 +42,14 @@ Milestone: a paragraph in a system font, crisp at any size.
 
 - [x] UTF-8 decoding and encoding to the Encoding spec (U+FFFD per broken sequence): `repo-setup`
 - [x] Hook: a code commit on a feature branch changes `ROADMAP.md`; rule 2 names steps split midway: `roadmap-check`
-- [ ] Unicode data generated from the UCD: `unicode-data`, [plan](docs/research/UNICODE.md)
+- [x] Unicode data generated from the UCD: `unicode-data`, [plan](docs/research/UNICODE.md)
   - [x] 1. `tools/fetch_ucd.py`: Unicode 18.0's `UCD.zip`, SHA-256 checked, unpacked beside SDL
   - [x] 2. `tools/generate_unicode.py`: code point tries (10:6 over the BMP, blocks shared) as C++, at build time
     - [x] 2a. `tools/code_point_trie.py`: the trie builder, every code point read back
     - [x] 2b. The C++ writer and reader `unicode/code_point_trie.h`, tests reading `tests/data/` files
-  - [ ] 3. `unicode/`: Line_Break, East_Asian_Width, General_Category, Extended_Pictographic; every code point checked
+  - [x] 3. `unicode/`: Line_Break, East_Asian_Width, General_Category, Extended_Pictographic; every code point checked
     - [x] 3a. The generator: ICU's block compaction, files listing every code point, one binary property, typed lookups
-    - [ ] 3b. The four tables built into `unicode/`, every code point checked against the UCD files
+    - [x] 3b. The four tables built into `unicode/`, every code point checked against the UCD files
 - [ ] TrueType/OpenType parser (`cmap`, `glyf`, `loca`, `hmtx`, `kern`, `GPOS` pairs)
 - [ ] Glyph rasterizer with anti-aliasing (quadratic outlines, coverage), glyph cache; hot files at `-O2` in debug
 - [ ] Latin shaping (kerning), line breaking (UAX 14): one derived class a character, measured against four lookups

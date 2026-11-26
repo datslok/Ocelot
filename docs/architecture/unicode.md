@@ -27,12 +27,26 @@ Character data generated from the Unicode Character Database, which `tools/fetch
 
 - **Defaults:** the `# @missing:` lines (UAX #44 §4.2.10) apply first, in file order, the first covering 0000..10FFFF; data lines override them. A file without them, as `DerivedGeneralCategory.txt`, must list every code point.
 - **One binary property** of a file naming several (`--binary Extended_Pictographic` over `emoji-data.txt`): the lines naming it are `Yes`, every other code point `No`, as the file says of each property.
-- **Names,** in namespace `unicode`: `line_break` gives `enum class LineBreak`, its enumerators spelt as the file spells its values (`LineBreak::AL`, rule 4) and numbered in the order first named, `lineBreakNames`, `lineBreakTrie` and the lookup `lineBreak(codePoint)`. A binary property gives `isExtendedPictographic(codePoint)`, a `bool`.
+- **Names,** in namespace `unicode`: `line_break` gives `enum class LineBreak`, its enumerators spelt as the file spells its values (`LineBreak::AL`, rule 4) and numbered in the order first named, `lineBreakNames`, `lineBreakTrie`, the lookup `lineBreak(codePoint)` and `nameOf(LineBreak)`, the value as text. A binary property gives `isExtendedPictographic(codePoint)`, a `bool`.
 - **Kept in step:** the generated `.cpp` asserts the C++ reader's block and chunk shifts are the ones the trie was built for.
 - **Refused:** lines that are not `code points ; value`, code points not in upper-case hex or past U+10FFFF, backwards ranges, values that are not C++ names, a first `@missing` line not over everything, a file without one that leaves a code point out, a binary property the file never names, more than 256 values (`GenerateError`, `TrieError`; the build stops).
 
+## The tables
+
+`src/unicode/CMakeLists.txt` generates them at build time into the `unicode` library (headers in build/<preset>/generated/unicode, included as "unicode/line_break.h"), from the files `tools/fetch_ucd.py` unpacked into `build/third_party/UCD`. A file changed, or the generator, regenerates its table.
+
+| Lookup | From | Values | Bytes |
+|---|---|---|---|
+| `lineBreak(c)` | `LineBreak.txt` | 49 (UAX #14's classes: `AL`, `ID`, `HH`...) | 26883 |
+| `eastAsianWidth(c)` | `EastAsianWidth.txt` | 6 (`N`, `Na`, `A`, `W`, `F`, `H`) | 9137 |
+| `generalCategory(c)` | `DerivedGeneralCategory.txt` | 30 (`Lu`, `Cn`...) | 29879 |
+| `isExtendedPictographic(c)` | `emoji-data.txt` | yes or no | 4915 |
+
+- **General_Category from the derived file,** the user's pick: the same format as the others, every code point listed, made by Unicode from `UnicodeData.txt`, whose own layout (15 fields, ranges as First and Last lines) would need a reader of its own, wanted later for case mapping.
+- **Cost:** 70814 bytes of read-only data in the program, paged in only where text touches it; nothing at idle.
 ## Tests
 
 - **`tools/test_code_point_trie.py`** reads back every code point, and numbers past U+10FFFF, for one value, ranges across each boundary the lookup changes at, and random runs. It checks that blocks and chunks are shared, that a block overlaps the end of the data and is found at any offset, that ASCII is direct, and that values past a byte or data past 16-bit offsets are refused.
 - **`tools/test_generate_unicode.py`** checks the reading of range files (defaults, files listing every code point, one binary property of several), the C++ names written, and what is refused.
 - **`tests/code_point_trie_test.cpp`** checks the C++ reader on a trie generated from `tests/data/unicode_test_values.txt`: every code point against its own reading of the file, numbers past U+10FFFF, the value names, and that every offset stays inside its array. The file's ranges sit on each side of the lookup's boundaries, and one block repeats another so that data past ASCII is out of code point order.
+- **`tests/unicode_properties_test.cpp`** checks each of the four tables at every code point against its UCD file, read again by `tests/unicode_checks.h` (which also checks every offset stays inside its array), that `DerivedGeneralCategory.txt` leaves no code point out, and characters whose values the specs name, Unicode 18.0's moves of SOFT HYPHEN and EN DASH among them.
