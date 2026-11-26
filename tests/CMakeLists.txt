@@ -84,6 +84,7 @@ add_executable(tests
     kerning_test.cpp
     harfbuzz_shaper.cpp
     harfbuzz_shaper_test.cpp
+    grapheme_clusters_test.cpp
     shaper_test.cpp
     flatten_test.cpp
     rasterizer_test.cpp

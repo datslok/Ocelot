@@ -1,11 +1,11 @@
 #include "text/shaper.h"
 
 #include "base/utf16.h"
+#include "text/grapheme_clusters.h"
 #include "unicode/default_ignorable_code_point.h"
 
 #include <cstddef>
 #include <limits>
-#include <optional>
 #include <stdexcept>
 #include <utility>
 
@@ -104,11 +104,21 @@ void Shaper::shape(std::span<const char16_t> run, std::vector<ShapedGlyph>& out)
     }
     out.clear();
     glyphsToKern.clear();
+    // Each character's cluster is where its grapheme cluster starts (grapheme_clusters.h).
+    std::uint32_t cluster = 0;
+    char32_t previous = 0;
+    bool previousContinues = false;
     for (std::size_t position = 0; position < run.size();) {
         const base::CodePointRead read = base::codePointAt(run, position);
         const char32_t codePoint = base::isSurrogate(read.codePoint) ? replacementCharacter : read.codePoint;
-        out.push_back(glyphFor(codePoint, static_cast<std::uint32_t>(position)));
+        const bool continues = position != 0 && continuesCluster(codePoint, previous, previousContinues);
+        if (!continues) {
+            cluster = static_cast<std::uint32_t>(position);
+        }
+        out.push_back(glyphFor(codePoint, cluster));
         glyphsToKern.push_back({.glyph = out.back().glyph, .defaultIgnorable = isHiddenWhenShaped(codePoint)});
+        previous = codePoint;
+        previousContinues = continues;
         position += read.length;
     }
 
@@ -177,18 +187,15 @@ std::int32_t Shaper::firstAdvanceOf(std::initializer_list<char32_t> characters, 
 
 // After kerning, as HarfBuzz (hb_ot_zero_width_default_ignorables, then hb_ot_hide_default_ignorables in
 // hb-ot-shape.cc): a default-ignorable keeps no advance or x offset and is drawn as the font's space, or is left out
-// when the font has none. The y offset stays, as HarfBuzz zeroes only the offset along the line. Ones left out before
-// any glyph kept give the first kept glyph their cluster, so the run still starts at cluster 0; later ones just go,
-// their character joining the cluster before (delete_glyphs_inplace in hb-buffer.cc, its clusters in order).
+// when the font has none. The y offset stays, as HarfBuzz zeroes only the offset along the line.
 void Shaper::hideDefaultIgnorables(std::vector<ShapedGlyph>& out) const {
     std::size_t kept = 0;
-    std::optional<std::uint32_t> leadingCluster;
     for (std::size_t index = 0; index < out.size(); ++index) {
         ShapedGlyph glyph = out[index];
         if (glyphsToKern[index].defaultIgnorable) {
             if (spaceGlyph == 0) {
-                if (kept == 0 && !leadingCluster) {
-                    leadingCluster = glyph.cluster;
+                if (kept == 0) {
+                    giveClusterForward(out, index);
                 }
                 continue;
             }
@@ -196,12 +203,23 @@ void Shaper::hideDefaultIgnorables(std::vector<ShapedGlyph>& out) const {
             glyph.xAdvance = 0;
             glyph.xOffset = 0;
         }
-        if (kept == 0 && leadingCluster) {
-            glyph.cluster = *leadingCluster;
-        }
         out[kept++] = glyph;
     }
     out.resize(kept);
+}
+
+// A glyph left out before any kept, as HarfBuzz's delete_glyphs_inplace (hb-buffer.cc): the next glyph's whole
+// cluster takes its cluster, so the run still starts at its first character. Later ones just go, their character in
+// the cluster before, as clusters only grow left to right here.
+void Shaper::giveClusterForward(std::vector<ShapedGlyph>& out, std::size_t leftOut) {
+    const std::size_t next = leftOut + 1;
+    if (next == out.size()) {
+        return;
+    }
+    const std::uint32_t nextCluster = out[next].cluster;
+    for (std::size_t index = next; index < out.size() && out[index].cluster == nextCluster; ++index) {
+        out[index].cluster = out[leftOut].cluster;
+    }
 }
 
 } // namespace text

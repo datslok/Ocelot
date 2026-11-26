@@ -52,6 +52,7 @@ private:
     std::int32_t fallbackSpaceAdvance(char32_t space) const;
     std::int32_t firstAdvanceOf(std::initializer_list<char32_t> characters, std::int32_t fallback) const;
     void hideDefaultIgnorables(std::vector<ShapedGlyph>& out) const;
+    static void giveClusterForward(std::vector<ShapedGlyph>& out, std::size_t leftOut);
 
     CharacterMap map;
     GlyphData glyphs;

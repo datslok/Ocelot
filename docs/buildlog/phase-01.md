@@ -1,12 +1,5 @@
-# Build log: phase 1
-
-## Phase 1: Text
-
-### `unicode-data` (Nov 25, 2026)
-
-- Researched first (`docs/research/UNICODE.md`): Unicode 18.0 is out while Chromium and SpiderMonkey sit on 17 through ICU; phase 1's line breaking needs four properties; ICU's two-stage trie holds one in 5 to 20 KB. The user's picks: Unicode 18.0, its files downloaded by pinned checksum at configure time (not committed).
-- `tools/fetch.py` now holds what SDL's script had (download, checksum, stamp, `.tar.gz`) and unpacks `.zip`; `fetch_sdl.py` and `fetch_ucd.py` keep only their version, checksum and URL. Unicode publishes no checksum: the pinned one is the first download's, its 5657953 bytes matching the research agent's separate download.
-- 7 tests, 5 of 6 plants caught. A zip name with a backslash looked untested: Python's `ZipInfo` turns `\` into `/` on Windows, both when a test writes a name and when a zip is read, so the code's own backslash handling guarded nothing and was removed. The escape tests now keep stray files in their own temporary folder (one had left `escaped.txt` in the user's Temp).
+- Substep 2a: grapheme clusters as HarfBuzz forms them (`text/grapheme_clusters`), done before mark classes by the user's pick, as HarfBuzz's clusters for marks must match first. Compared with HarfBuzz by glyph count and clusters only, since marks' advances are zeroed in 2b. Segoe UI Emoji drew U+2764 U+FE0F as one glyph by its format 14 cmap: the variation selector left the compared texts and variation sequences went on the roadmap as piece 7. With clusters merged, HarfBuzz's rule for a leading default-ignorable left out gives its cluster to the next cluster whole. 12 plants, all caught; three more would not change behaviour (HarfBuzz's ASCII and letter fast paths, a redundant same-cluster check, which was removed).
+ tests, 5 of 6 plants caught. A zip name with a backslash looked untested: Python's `ZipInfo` turns `\` into `/` on Windows, both when a test writes a name and when a zip is read, so the code's own backslash handling guarded nothing and was removed. The escape tests now keep stray files in their own temporary folder (one had left `escaped.txt` in the user's Temp).
 
 - How line breakers read characters, researched before building (`docs/research/UNICODE.md`): ICU4C, ICU4X and Blink each read one class derived ahead of time a character, never several properties; nobody publishes the cost. So the builder takes any value a code point, and the line breaker gets its own trie of classes later, measured against four reads.
 - The trie (`tools/code_point_trie.py`): UCPTrie's fast BMP layout, but above the BMP one stage of 4096-code-point chunks instead of UCPTrie's three, for simplicity. Random runs of up to 100 over the whole range overflow its 16-bit offsets (805376 values of data), which real properties never come near; the test keeps them below U+4000.

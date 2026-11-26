@@ -92,12 +92,13 @@ Milestone: a paragraph in a system font, crisp at any size.
     - [x] 1c. The tests' text lines drawn shaped; their reference pictures saved again on the user's go
     - [x] 1d. HarfBuzz's fallbacks: missing spaces as the font's space, sized from the em; U+2011 as U+2010; ignorables hidden
   - [ ] 2. Marks as HarfBuzz treats them
-    - [ ] 2a. Glyph classes from General_Category when a font has no GDEF's, marks' advances zeroed
-    - [ ] 2b. Grapheme clusters: marks, ZWJ, variation selectors and tags merged into the cluster before
+    - [x] 2a. Grapheme clusters: marks, ZWJ sequences, emoji modifiers, flag pairs, tags merged into the cluster before
+    - [ ] 2b. Glyph classes from General_Category when a font has no GDEF's, marks' advances zeroed
   - [ ] 3. GSUB single, multiple and ligature substitutions: `ccmp`, `locl`, `rlig`, `liga`, `clig`
   - [ ] 4. GSUB contextual and chained contextual substitutions: `calt`, the rest of `ccmp`
   - [ ] 5. GPOS mark attachment (`mark`, `mkmk`), HarfBuzz's fallback placement, composing marks the font has
   - [ ] 6. A word cache per font, as Firefox's: words up to 32 characters, a budget in the settings
+  - [ ] 7. Variation sequences: a base and its variation selector as one glyph by cmap format 14, as HarfBuzz
 
 ## Phase 2: HTML
 
