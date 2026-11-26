@@ -134,6 +134,52 @@ FontTable locaTable(const std::vector<std::uint32_t>& offsets, std::int16_t inde
 std::vector<FontTable> fontWithGlyphs(const std::vector<std::vector<std::uint8_t>>& glyphs,
                                       std::int16_t indexToLocFormat = 1, std::uint16_t metricsCount = 0);
 
+// A range of glyphs, startGlyphID to endGlyphID, and the number that goes with it: Coverage format 2's
+// startCoverageIndex or ClassDef format 2's class.
+struct GlyphRange {
+    std::uint16_t startGlyph = 0;
+    std::uint16_t endGlyph = 0;
+    std::uint16_t value = 0;
+};
+
+// Coverage and ClassDef tables of the entries as given, not sorted, so a test can break the order.
+std::vector<std::uint8_t> coverageFormat1(const std::vector<std::uint16_t>& glyphs);
+std::vector<std::uint8_t> coverageFormat2(const std::vector<GlyphRange>& ranges);
+std::vector<std::uint8_t> classDefFormat1(std::uint16_t startGlyph, const std::vector<std::uint16_t>& classes);
+std::vector<std::uint8_t> classDefFormat2(const std::vector<GlyphRange>& ranges);
+
+// GDEF version 1.0 (or majorVersion given), its glyph class definition right after the 12-byte header, or a null
+// offset without one.
+FontTable gdefTable(const std::vector<std::uint8_t>& glyphClassDef, std::uint16_t majorVersion = 1);
+
+// A script of a GPOS or GSUB table: its tag and its default language system's feature indices, or none.
+struct LayoutScript {
+    std::string tag;
+    std::optional<std::vector<std::uint16_t>> defaultFeatures = std::nullopt;
+};
+
+struct LayoutFeature {
+    std::string tag;
+    std::vector<std::uint16_t> lookups = {};
+};
+
+// A lookup: its subtables written after its header in order; a markFilteringSet is written whatever the flag says.
+struct LayoutLookup {
+    std::uint16_t type = 2;
+    std::uint16_t flag = 0;
+    std::vector<std::vector<std::uint8_t>> subtables = {};
+    std::optional<std::uint16_t> markFilteringSet = std::nullopt;
+};
+
+// A GPOS (or GSUB, by tag) version 1.0: the header, then the ScriptList, FeatureList and LookupList one after the
+// other, each table after its list's records.
+FontTable layoutTable(const std::vector<LayoutScript>& scripts, const std::vector<LayoutFeature>& features,
+                      const std::vector<LayoutLookup>& lookups, std::string tag = "GPOS");
+
+// An Extension subtable, format 1, pointing at the subtable right after its 8 bytes.
+std::vector<std::uint8_t> extensionSubtable(std::uint16_t extensionLookupType,
+                                            const std::vector<std::uint8_t>& subtable);
+
 // The least a font needs to open: head, hhea and maxp, sorted by tag.
 std::vector<FontTable> minimalFont();
 

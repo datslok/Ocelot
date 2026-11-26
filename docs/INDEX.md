@@ -30,6 +30,7 @@ Every doc, one line each.
 | `docs/research/COLOR_SCHEME.md` | Dark and light: the specs' colour schemes, the canvas colours Chromium, Firefox and WebKit use; what Ocelot takes |
 | `docs/research/UNICODE.md` | Unicode data: the UCD (18.0), what each feature needs, where engines get theirs, tries and their sizes; what Ocelot takes |
 | `docs/research/FONTS.md` | Reading TrueType and OpenType: how engines do it, the tables, the fonts on Windows measured, parser bugs and limits, finding system fonts, test fonts; what Ocelot takes |
+| `docs/research/KERNING.md` | Kerning: GPOS pair lookups and the kern table, how HarfBuzz picks, Windows' kerning measured; what Ocelot takes |
 | `docs/research/WINDOW.md` | Waiting with no CPU, presenting CPU pixels, high DPI and input with SDL3, how SDL3 is built; what Ocelot takes |
 | `.claude/skills/compact-docs/SKILL.md` | Shrinking a doc under its budget without losing a fact |
 | `.claude/skills/drive-browser/SKILL.md` | Driving the user's copy or a hidden copy of Claude's own, and closing it in the same step |

@@ -7,6 +7,10 @@ add_library(text STATIC
     glyph_outline.cpp
     simple_glyph.cpp
     glyph_data.cpp
+    coverage.cpp
+    class_def.cpp
+    glyph_classes.cpp
+    layout_table.cpp
 )
 target_link_libraries(text PUBLIC
     base

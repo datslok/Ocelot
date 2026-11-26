@@ -70,6 +70,9 @@ add_executable(tests
     glyph_paths.cpp
     glyph_outline_test.cpp
     glyph_data_test.cpp
+    coverage_test.cpp
+    class_def_test.cpp
+    layout_table_test.cpp
     kerning_test.cpp
     ${CMAKE_BINARY_DIR}/generated/tests/unicode_test_values.cpp
     ${THIRD_PARTY}/font_dumps/ahem.txt

@@ -38,6 +38,16 @@ std::string_view nameOf(FontError error) {
         return "BadGlyph";
     case FontError::GlyphTooComplex:
         return "GlyphTooComplex";
+    case FontError::BadCoverage:
+        return "BadCoverage";
+    case FontError::BadClassDef:
+        return "BadClassDef";
+    case FontError::BadGdef:
+        return "BadGdef";
+    case FontError::BadLayoutTable:
+        return "BadLayoutTable";
+    case FontError::BadLookup:
+        return "BadLookup";
     }
     return "unknown FontError";
 }

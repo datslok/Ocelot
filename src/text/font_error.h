@@ -37,6 +37,16 @@ enum class FontError {
     BadGlyph,
     // One glyph needs more components or points than our limits allow.
     GlyphTooComplex,
+    // A Coverage table of GPOS or GDEF breaks a rule of its format: the lookup reading it is dropped.
+    BadCoverage,
+    // A ClassDef table breaks a rule of its format.
+    BadClassDef,
+    // GDEF's header is cut short or of a major version we do not read.
+    BadGdef,
+    // GPOS or GSUB's header, script, feature or lookup list breaks a rule: the table is not used.
+    BadLayoutTable,
+    // One lookup's header or subtable offsets break a rule: that lookup alone is dropped.
+    BadLookup,
 };
 
 // The error's name as written above, for messages and tests.

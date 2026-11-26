@@ -57,7 +57,7 @@ Milestone: a paragraph in a system font, crisp at any size.
   - [x] 4. `loca`, `glyf`, `hmtx`: simple and composite glyphs as quadratic outlines, with limits; every glyph checked
   - [ ] 5. Kerning: `GPOS` pairs (Coverage, ClassDef, extension, GDEF marks), else `kern` format 0; every pair checked
     - [x] 5a. The dump: the script's kern lookups, every pair each one kerns, GDEF's glyph classes, `kern` pairs
-    - [ ] 5b. `GPOS`'s lists to the script's kern lookups; Coverage, ClassDef and GDEF's classes, each checked whole
+    - [x] 5b. `GPOS`'s lists to the script's kern lookups; Coverage, ClassDef and GDEF's classes, each checked whole
     - [ ] 5c. Pair lookups, formats 1 and 2, behind extensions or not, marks skipped; every DejaVu pair checked
     - [ ] 5d. `kern` format 0, both headers, when `GPOS` has no kerning for the script; every DejaVu pair checked
   - [ ] 6. `platform/`: system fonts listed by DirectWrite, files mapped read-only; Windows' own fonts read in a test

@@ -375,6 +375,164 @@ std::vector<FontTable> fontWithGlyphs(const std::vector<std::vector<std::uint8_t
     return withTable(tables, {.tag = "hmtx", .bytes = hmtx.bytes});
 }
 
+// https://learn.microsoft.com/en-us/typography/opentype/spec/chapter2#coverage-table
+std::vector<std::uint8_t> coverageFormat1(const std::vector<std::uint16_t>& glyphs) {
+    ByteWriter writer;
+    writer.u16(1).u16(static_cast<std::uint16_t>(glyphs.size()));
+    for (std::uint16_t glyph : glyphs) {
+        writer.u16(glyph);
+    }
+    return writer.bytes;
+}
+
+namespace {
+
+std::vector<std::uint8_t> rangeTable(std::uint16_t format, const std::vector<GlyphRange>& ranges) {
+    ByteWriter writer;
+    writer.u16(format).u16(static_cast<std::uint16_t>(ranges.size()));
+    for (const GlyphRange& range : ranges) {
+        writer.u16(range.startGlyph).u16(range.endGlyph).u16(range.value);
+    }
+    return writer.bytes;
+}
+
+} // namespace
+
+std::vector<std::uint8_t> coverageFormat2(const std::vector<GlyphRange>& ranges) {
+    return rangeTable(2, ranges);
+}
+
+// https://learn.microsoft.com/en-us/typography/opentype/spec/chapter2#class-definition-table
+std::vector<std::uint8_t> classDefFormat1(std::uint16_t startGlyph, const std::vector<std::uint16_t>& classes) {
+    ByteWriter writer;
+    writer.u16(1).u16(startGlyph).u16(static_cast<std::uint16_t>(classes.size()));
+    for (std::uint16_t value : classes) {
+        writer.u16(value);
+    }
+    return writer.bytes;
+}
+
+std::vector<std::uint8_t> classDefFormat2(const std::vector<GlyphRange>& ranges) {
+    return rangeTable(2, ranges);
+}
+
+// https://learn.microsoft.com/en-us/typography/opentype/spec/gdef#gdef-header-version-10
+FontTable gdefTable(const std::vector<std::uint8_t>& glyphClassDef, std::uint16_t majorVersion) {
+    ByteWriter writer;
+    writer.u16(majorVersion).u16(0).u16(glyphClassDef.empty() ? 0 : 12).zeros(6);
+    writer.bytes.insert(writer.bytes.end(), glyphClassDef.begin(), glyphClassDef.end());
+    return {.tag = "GDEF", .bytes = writer.bytes};
+}
+
+namespace {
+
+void append(std::vector<std::uint8_t>& bytes, const std::vector<std::uint8_t>& more) {
+    bytes.insert(bytes.end(), more.begin(), more.end());
+}
+
+// A list of records {tag, Offset16} (tag empty for a LookupList's bare offsets), each table after the records.
+std::vector<std::uint8_t> listOf(const std::vector<std::string>& tags,
+                                 const std::vector<std::vector<std::uint8_t>>& tables) {
+    const bool tagged = !tags.empty();
+    ByteWriter writer;
+    writer.u16(static_cast<std::uint16_t>(tables.size()));
+    std::size_t offset = 2 + (tagged ? 6 : 2) * tables.size();
+    for (std::size_t index = 0; index < tables.size(); ++index) {
+        if (tagged) {
+            writer.tag(tags[index]);
+        }
+        writer.u16(static_cast<std::uint16_t>(offset));
+        offset += tables[index].size();
+    }
+    for (const auto& table : tables) {
+        append(writer.bytes, table);
+    }
+    return writer.bytes;
+}
+
+std::vector<std::uint8_t> scriptTable(const LayoutScript& script) {
+    ByteWriter writer;
+    // defaultLangSysOffset, langSysCount 0; the LangSys right after: lookupOrderOffset, requiredFeatureIndex none.
+    writer.u16(script.defaultFeatures ? 4 : 0).u16(0);
+    if (script.defaultFeatures) {
+        writer.u16(0).u16(0xFFFF).u16(static_cast<std::uint16_t>(script.defaultFeatures->size()));
+        for (std::uint16_t feature : *script.defaultFeatures) {
+            writer.u16(feature);
+        }
+    }
+    return writer.bytes;
+}
+
+std::vector<std::uint8_t> featureTable(const LayoutFeature& feature) {
+    ByteWriter writer;
+    writer.u16(0).u16(static_cast<std::uint16_t>(feature.lookups.size()));
+    for (std::uint16_t lookup : feature.lookups) {
+        writer.u16(lookup);
+    }
+    return writer.bytes;
+}
+
+std::vector<std::uint8_t> lookupTable(const LayoutLookup& lookup) {
+    ByteWriter writer;
+    writer.u16(lookup.type).u16(lookup.flag).u16(static_cast<std::uint16_t>(lookup.subtables.size()));
+    std::size_t offset = 6 + 2 * lookup.subtables.size() + (lookup.markFilteringSet ? 2 : 0);
+    for (const auto& subtable : lookup.subtables) {
+        writer.u16(static_cast<std::uint16_t>(offset));
+        offset += subtable.size();
+    }
+    if (lookup.markFilteringSet) {
+        writer.u16(*lookup.markFilteringSet);
+    }
+    for (const auto& subtable : lookup.subtables) {
+        append(writer.bytes, subtable);
+    }
+    return writer.bytes;
+}
+
+} // namespace
+
+// https://learn.microsoft.com/en-us/typography/opentype/spec/chapter2
+FontTable layoutTable(const std::vector<LayoutScript>& scripts, const std::vector<LayoutFeature>& features,
+                      const std::vector<LayoutLookup>& lookups, std::string tag) {
+    std::vector<std::string> scriptTags;
+    std::vector<std::vector<std::uint8_t>> scriptTables;
+    for (const LayoutScript& script : scripts) {
+        scriptTags.push_back(script.tag);
+        scriptTables.push_back(scriptTable(script));
+    }
+    std::vector<std::string> featureTags;
+    std::vector<std::vector<std::uint8_t>> featureTables;
+    for (const LayoutFeature& feature : features) {
+        featureTags.push_back(feature.tag);
+        featureTables.push_back(featureTable(feature));
+    }
+    std::vector<std::vector<std::uint8_t>> lookupTables;
+    for (const LayoutLookup& lookup : lookups) {
+        lookupTables.push_back(lookupTable(lookup));
+    }
+    // An empty tag list makes the bare offsets of a LookupList; a ScriptList or FeatureList with no records is
+    // the same two bytes either way.
+    const auto scriptList = listOf(scriptTags, scriptTables);
+    const auto featureList = listOf(featureTags, featureTables);
+    const auto lookupList = listOf({}, lookupTables);
+    ByteWriter writer;
+    writer.u16(1).u16(0).u16(10);
+    writer.u16(static_cast<std::uint16_t>(10 + scriptList.size()));
+    writer.u16(static_cast<std::uint16_t>(10 + scriptList.size() + featureList.size()));
+    append(writer.bytes, scriptList);
+    append(writer.bytes, featureList);
+    append(writer.bytes, lookupList);
+    return {.tag = std::move(tag), .bytes = writer.bytes};
+}
+
+std::vector<std::uint8_t> extensionSubtable(std::uint16_t extensionLookupType,
+                                            const std::vector<std::uint8_t>& subtable) {
+    ByteWriter writer;
+    writer.u16(1).u16(extensionLookupType).u32(8);
+    append(writer.bytes, subtable);
+    return writer.bytes;
+}
+
 std::vector<FontTable> minimalFont() {
     return {headTable(), hheaTable(), maxpTable()};
 }
