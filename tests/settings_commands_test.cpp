@@ -1,3 +1,4 @@
+#include "temp_folder.h"
 #include "test.h"
 
 #include "core/settings_commands.h"
@@ -34,24 +35,17 @@ void visit(Example& example, core::SettingsVisitor& visitor) {
 // A browser's settings and the registry its commands live in, saved to a temp folder of its own.
 struct Fixture {
     explicit Fixture(const char* name)
-        : folder(std::filesystem::temp_directory_path() / name),
-          saved(folder / "settings.cfg", [this](core::SettingsVisitor& visitor) { visit(example, visitor); }) {
-        std::filesystem::remove_all(folder);
-        std::filesystem::create_directories(folder);
+        : folder(name),
+          saved(folder.path / "settings.cfg", [this](core::SettingsVisitor& visitor) { visit(example, visitor); }) {
         saved.load({});
         core::addSettingsCommands(registry, saved);
-    }
-
-    ~Fixture() {
-        std::error_code ignored;
-        std::filesystem::remove_all(folder, ignored);
     }
 
     core::CommandReply run(const char* line) {
         return registry.execute(line);
     }
 
-    std::filesystem::path folder;
+    test::TempFolder folder;
     Example example;
     core::SavedSettings saved;
     core::CommandRegistry registry;
@@ -163,7 +157,7 @@ TEST(saveSettingsWritesTheChangedValues) {
     const core::CommandReply reply = fixture.run("save-settings");
     CHECK(reply.ok);
     CHECK_EQUAL(reply.text, "Saved to settings.cfg");
-    const std::string text = core::readTextFile(fixture.folder / "settings.cfg").value_or("");
+    const std::string text = core::readTextFile(fixture.folder.path / "settings.cfg").value_or("");
     CHECK(text.find("window.tabs = 8\n") != std::string::npos);
     CHECK(text.find("sound") == std::string::npos);
     CHECK(!fixture.run("save-settings now").ok);

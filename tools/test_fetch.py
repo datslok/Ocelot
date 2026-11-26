@@ -1,4 +1,5 @@
-"""Tests of tools/fetch.py, which checks and unpacks the pinned releases tools/fetch_sdl.py and fetch_ucd.py download.
+"""Tests of tools/fetch.py, which checks and unpacks the pinned releases tools/fetch_sdl.py, fetch_ucd.py,
+fetch_fonttools.py and fetch_fonts.py download.
 
 Run from the repo root: python -I tools/test_fetch.py (docs/architecture/build.md)
 """
@@ -16,6 +17,8 @@ TOOLS_FOLDER = Path(__file__).resolve().parent
 sys.path.insert(0, str(TOOLS_FOLDER))
 
 import fetch  # noqa: E402
+import fetch_fonts  # noqa: E402
+import fetch_fonttools  # noqa: E402
 import fetch_sdl  # noqa: E402
 import fetch_ucd  # noqa: E402
 
@@ -57,11 +60,19 @@ class Checksum(FetchTest):
         with self.assertRaises(fetch.FetchError):
             fetch.check_sha256(archive, "0" * 64)
 
-    # Each script pins a version, a 64-digit checksum and the URL of that version.
+    # Each script pins a version, a 64-digit checksum and the URL of that version; fetch_fonts.py one of each a font.
     def test_each_release_is_pinned(self):
-        for script in (fetch_sdl, fetch_ucd):
+        for script in (fetch_sdl, fetch_ucd, fetch_fonttools):
             self.assertEqual(len(script.SHA256), 64, script.__name__)
             self.assertIn(script.VERSION, script.URL, script.__name__)
+        for font in fetch_fonts.FONTS:
+            self.assertEqual(len(font.sha256), 64, font.name)
+            self.assertIn(font.version, font.url, font.name)
+
+    # Each font lands in a folder of its own, since each folder holds one stamp.
+    def test_each_font_has_its_own_folder(self):
+        folders = [font.folder for font in fetch_fonts.FONTS]
+        self.assertEqual(len(folders), len(set(folders)))
 
 
 class UnpackTar(FetchTest):
@@ -113,6 +124,27 @@ class UnpackZip(FetchTest):
                 fetch.unpack_zip(self.archive, self.target, "18.0.0")
             self.assertFalse(self.target.exists(), name)
         self.assertEqual(list(self.root.rglob("escaped.txt")), [])
+
+
+class UnpackFile(FetchTest):
+    # A download that is no archive (Ahem.ttf) is copied into the target as it is, under its own name, with the stamp.
+    def test_copies_into_target(self):
+        archive = self.folder / "Ahem.ttf"
+        archive.write_bytes(b"font bytes")
+        target = self.folder / "fonts" / "Ahem"
+        fetch.unpack_file(archive, target, "abc123")
+        self.assertEqual((target / "Ahem.ttf").read_bytes(), b"font bytes")
+        self.assertTrue(fetch.is_current(target, "abc123"))
+
+    # A target left from an earlier version is replaced, not added to.
+    def test_replaces_old_target(self):
+        archive = self.folder / "Ahem.ttf"
+        archive.write_bytes(b"new")
+        target = self.folder / "Ahem"
+        target.mkdir()
+        (target / "old.ttf").write_bytes(b"old")
+        fetch.unpack_file(archive, target, "abc123")
+        self.assertEqual(sorted(path.name for path in target.iterdir()), ["Ahem.ttf", fetch.STAMP])
 
 
 if __name__ == "__main__":

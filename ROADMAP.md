@@ -50,9 +50,23 @@ Milestone: a paragraph in a system font, crisp at any size.
   - [x] 3. `unicode/`: Line_Break, East_Asian_Width, General_Category, Extended_Pictographic; every code point checked
     - [x] 3a. The generator: ICU's block compaction, files listing every code point, one binary property, typed lookups
     - [x] 3b. The four tables built into `unicode/`, every code point checked against the UCD files
-- [ ] TrueType/OpenType parser (`cmap`, `glyf`, `loca`, `hmtx`, `kern`, `GPOS` pairs)
+- [x] TrueType/OpenType parser (`cmap`, `glyf`, `loca`, `hmtx`, `kern`, `GPOS` pairs): `truetype`, [plan](docs/research/FONTS.md)
+  - [x] 1. Test fonts: Ahem and DejaVu Sans fetched by SHA-256; `tools/dump_font.py` writes fontTools' values as test data
+  - [x] 2. `text/`: a bounds-checked big-endian reader, the table directory, collections; `head`, `hhea`, `maxp`, `OS/2`
+  - [x] 3. `cmap` formats 4 and 12, the subtable picked in the spec's order; every mapping checked against fontTools
+  - [x] 4. `loca`, `glyf`, `hmtx`: simple and composite glyphs as quadratic outlines, with limits; every glyph checked
+  - [x] 5. Kerning: `GPOS` pairs (Coverage, ClassDef, extension, GDEF marks), else `kern` format 0; every pair checked
+    - [x] 5a. The dump: the script's kern lookups, every pair each one kerns, GDEF's glyph classes, `kern` pairs
+    - [x] 5b. `GPOS`'s lists to the script's kern lookups; Coverage, ClassDef and GDEF's classes, each checked whole
+    - [x] 5c. Pair lookups, formats 1 and 2, behind extensions or not, each checked whole; every DejaVu pair checked
+    - [x] 5d. Kerning over a run: the script's lookups (else `DFLT`), in order; glyphs skipped by GDEF as flags say
+    - [x] 5e. `kern` format 0, both headers, when `GPOS` has no `kern` feature for the script; every DejaVu pair checked
+  - [x] 6. `platform/`: system fonts listed by DirectWrite, files mapped read-only; Windows' own fonts read in a test
+    - [x] 6a. `MappedFile`: a file mapped read-only, its bytes a view; errors for a missing, empty or unreadable file
+    - [x] 6b. DirectWrite's system font set as `{path, faceIndex}`, sorted; every face on the machine opened and read
 - [ ] Glyph rasterizer with anti-aliasing (quadratic outlines, coverage), glyph cache; hot files at `-O2` in debug
 - [ ] Latin shaping (kerning), line breaking (UAX 14): one derived class a character, measured against four lookups
+  - [ ] Glyph classes from General_Category when a font has no GDEF's, as HarfBuzz, so kerning skips marks
 
 ## Phase 2: HTML
 

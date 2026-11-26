@@ -11,4 +11,13 @@ execute_process(
     COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_SOURCE_DIR}/tools/fetch_ucd.py ${CMAKE_SOURCE_DIR}/build/third_party
     COMMAND_ERROR_IS_FATAL ANY
 )
+# fontTools and the fonts the font tests read: tools/dump_font.py turns each font into the tests' answers.
+execute_process(
+    COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_SOURCE_DIR}/tools/fetch_fonttools.py ${CMAKE_SOURCE_DIR}/build/third_party
+    COMMAND_ERROR_IS_FATAL ANY
+)
+execute_process(
+    COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_SOURCE_DIR}/tools/fetch_fonts.py ${CMAKE_SOURCE_DIR}/build/third_party
+    COMMAND_ERROR_IS_FATAL ANY
+)
 add_subdirectory(${CMAKE_SOURCE_DIR}/build/third_party/SDL ${CMAKE_BINARY_DIR}/SDL EXCLUDE_FROM_ALL SYSTEM)

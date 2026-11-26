@@ -19,7 +19,8 @@ TEST(eachLengthDecodesAtItsEdges) {
 - **`REQUIRE`, `REQUIRE_EQUAL`** stop the test on failure, for checks later lines depend on (a size before indexing).
 - **Failure messages** give the file, line, the check as written and both values. Integers of mixed signs compare by value, C strings as text, characters as `U+00E9`, code-point strings as `[U+0061 U+FFFD]` so a run of U+FFFD can be counted.
 - **An exception** thrown out of a test is a failure, not a crash.
-- **Data files** live in `tests/data/`. `test::readSourceFile("tests/data/x.txt")` reads one by its path from the repo root, wherever `tests.exe` was started: `tests/CMakeLists.txt` names the repo folder in `OCELOT_SOURCE_DIR`, the one value there past a plain list (rule 5). A file it cannot read fails the test. Downloaded data is read the same way, as the UCD from `build/third_party/UCD` (`docs/architecture/unicode.md`).
+- **Data files** live in `tests/data/`. `test::readSourceFile("tests/data/x.txt")` reads one by its path from the repo root, wherever `tests.exe` was started: `tests/CMakeLists.txt` names the repo folder in `OCELOT_SOURCE_DIR`, the one value there past a plain list (rule 5). A file it cannot read fails the test. Downloaded data is read the same way, as the UCD from `build/third_party/UCD` (`docs/architecture/unicode.md`). Data made at build time from downloads lands beside them, shared by every build folder, as the font dumps `tests/CMakeLists.txt` writes into `build/third_party/font_dumps` (`docs/architecture/text.md`).
+- **Files a test writes** go in a `test::TempFolder` (`tests/temp_folder.h`): a folder of its own under the system's temp folder, emptied first and removed when the test ends.
 
 Each test is written first and seen to fail, then a planted bug in the code it guards must be caught (CLAUDE.md rule 3).
 
@@ -50,7 +51,7 @@ Tests run sorted by file and line, the same order every run.
 
 ## The visible runner
 
-`tools/visible_tests.ps1` builds `tests.exe`, then starts itself in a new window (`-InWindow`), where `tests.exe` runs with its output going to `%TEMP%\ocelot_tests.log`, then into the same log the docs check and its tests (`docs/architecture/docs-check.md`), the format check and its tests (`docs/architecture/format-check.md`), the personal check's tests (`docs/architecture/personal-check.md`) and the hooks' tests (`docs/architecture/hooks.md`). Any of them failing fails the run.
+`tools/visible_tests.ps1` builds `tests.exe`, then starts itself in a new window (`-InWindow`), where `tests.exe` runs with its output going to `%TEMP%\ocelot_tests.log`, then into the same log the docs check and its tests (`docs/architecture/docs-check.md`), the format check and its tests (`docs/architecture/format-check.md`), the personal check's tests (`docs/architecture/personal-check.md`), the fetch scripts' (`docs/architecture/build.md`), the Unicode generator's (`docs/architecture/unicode.md`), the font dump's (`docs/architecture/text.md`) and the hooks' tests (`docs/architecture/hooks.md`). Any of them failing fails the run.
 
 - **On success** the window closes as soon as the run ends.
 - **On failure** the window shows the log and stays open until its close button is clicked or 60 s pass (`$failureSeconds`). No key closes it: the window takes the keyboard when it opens, and typing meant elsewhere closed it at once. Never open forever, as a run an AI started would hang.

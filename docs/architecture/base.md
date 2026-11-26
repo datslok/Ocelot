@@ -2,7 +2,7 @@
 
 Covers: `src/base/`
 
-The lowest layer (`docs/LAYOUT.md`): small pieces every other folder may use, with no dependencies of its own. So far: UTF-8, rects, damage, the pixel buffer and CRC-32.
+The lowest layer (`docs/LAYOUT.md`): small pieces every other folder may use, with no dependencies of its own. So far: UTF-8, rects, damage, the pixel buffer, CRC-32 and byte views.
 
 ## UTF-8 (`base/utf8.h`)
 
@@ -56,3 +56,12 @@ The picture the engine draws into: rows top-down with no padding, one `Pixel` (`
 
 `crc32(bytes, crc)`: the checksum ending every PNG chunk (and gzip's and ZIP's): the reflected polynomial `0xEDB88320`, starting from all ones and inverted at the end; pass a previous result to continue over more bytes. One look-up per byte in a 256-entry table made at compile time. Tests (`tests/checksum_test.cpp`): `"123456789"` gives the standard check value `0xCBF43926`, `"IEND"` the CRC every PNG ends with, and two pieces give the whole.
 
+
+## Byte views (`base/byte_view.h`)
+
+`ByteView`: bytes someone else owns (a `std::span`, no copy), read as big-endian numbers, as fonts and PNG store them: `u8`, `u16`, `i16` (two's complement, by `std::bit_cast`), `u32`, each built from single bytes, never a cast pointer (unaligned reads are undefined in C++).
+
+- **One check bad input can fail:** `slice(offset, length)` and `sliceFrom(offset)` give nothing when any byte lies outside. Both are 64-bit, and the offset is compared first, so an offset and length from a file cannot wrap around when added.
+- **Slice, then read freely:** a format slices each structure out at the size it needs, then reads inside. A read past the view's end is then a bug in our reading code, not in the input: it throws `std::out_of_range` rather than read memory the view does not own.
+- **The bytes must outlive the view.**
+- Tests (`tests/byte_view_test.cpp`): byte order, signs, slices inside and out (wrapping numbers included), reads past the end throwing, a slice's own bounds.

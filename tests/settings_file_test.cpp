@@ -1,3 +1,4 @@
+#include "temp_folder.h"
 #include "test.h"
 
 #include "core/settings_file.h"
@@ -62,22 +63,6 @@ bool sameEntries(const std::vector<core::SettingEntry>& actual, const std::vecto
     }
     return true;
 }
-
-// A folder of its own under the system's temp folder, emptied first and removed at the end of the test.
-class TempFolder {
-public:
-    explicit TempFolder(const char* name) : path(std::filesystem::temp_directory_path() / name) {
-        std::filesystem::remove_all(path);
-        std::filesystem::create_directories(path);
-    }
-
-    ~TempFolder() {
-        std::error_code ignored;
-        std::filesystem::remove_all(path, ignored);
-    }
-
-    const std::filesystem::path path;
-};
 
 void writeFile(const std::filesystem::path& path, const std::string& text) {
     std::ofstream file(path, std::ios::binary);
@@ -263,13 +248,13 @@ TEST(setOptionsNeedAKeyAndAValue) {
 }
 
 TEST(aMissingFileReadsAsNothing) {
-    const TempFolder folder("ocelot_settings_missing");
+    const test::TempFolder folder("ocelot_settings_missing");
     CHECK(!core::readTextFile(folder.path / "settings.cfg").has_value());
 }
 
 // The temp file is renamed over the old one, and none is left behind.
 TEST(anAtomicWriteReplacesTheFileAndLeavesNoTempFile) {
-    const TempFolder folder("ocelot_settings_atomic");
+    const test::TempFolder folder("ocelot_settings_atomic");
     const std::filesystem::path path = folder.path / "settings.cfg";
     core::writeTextFileAtomically(path, "first\n");
     core::writeTextFileAtomically(path, "second\n");
@@ -282,7 +267,7 @@ TEST(anAtomicWriteReplacesTheFileAndLeavesNoTempFile) {
 }
 
 TEST(anAtomicWriteIntoAMissingFolderThrows) {
-    const TempFolder folder("ocelot_settings_no_folder");
+    const test::TempFolder folder("ocelot_settings_no_folder");
     bool threw = false;
     try {
         core::writeTextFileAtomically(folder.path / "missing" / "settings.cfg", "x\n");
@@ -294,7 +279,7 @@ TEST(anAtomicWriteIntoAMissingFolderThrows) {
 
 // Defaults, then the file, then --set: the command line wins.
 TEST(loadingLayersTheFileThenSetOptionsOverTheDefaults) {
-    const TempFolder folder("ocelot_settings_load");
+    const test::TempFolder folder("ocelot_settings_load");
     const std::filesystem::path path = folder.path / "settings.cfg";
     writeFile(path, "window.tabs = 7\nsound = false\npipe = \"saved\"\nbroken line\n");
     Example example;
@@ -310,7 +295,7 @@ TEST(loadingLayersTheFileThenSetOptionsOverTheDefaults) {
 }
 
 TEST(aSetOptionNotUsedExactlyAsGivenStopsTheLoad) {
-    const TempFolder folder("ocelot_settings_bad_set");
+    const test::TempFolder folder("ocelot_settings_bad_set");
     for (const core::SettingEntry& option :
          std::vector<core::SettingEntry>{{"window.tabs", "500"}, {"sound", "maybe"}, {"no.such", "1"}}) {
         Example example;
@@ -327,7 +312,7 @@ TEST(aSetOptionNotUsedExactlyAsGivenStopsTheLoad) {
 
 // Saving writes the changes and whatever unknown lines the file holds at that moment, written by another copy too.
 TEST(savingWritesTheChangesAndKeepsTheFilesUnknownLines) {
-    const TempFolder folder("ocelot_settings_save");
+    const test::TempFolder folder("ocelot_settings_save");
     const std::filesystem::path path = folder.path / "settings.cfg";
     writeFile(path, "future.a = 1\n");
     Example example;
@@ -343,7 +328,7 @@ TEST(savingWritesTheChangesAndKeepsTheFilesUnknownLines) {
 // --set belongs to its launch, as Chromium's command line layer: saving keeps the file's value for it, unless the
 // setting was changed again since.
 TEST(savingLeavesOutWhatTheLaunchOptionsGave) {
-    const TempFolder folder("ocelot_settings_launch_not_saved");
+    const test::TempFolder folder("ocelot_settings_launch_not_saved");
     const std::filesystem::path path = folder.path / "settings.cfg";
     writeFile(path, "window.tabs = 7\n");
     Example example;
@@ -361,7 +346,7 @@ TEST(savingLeavesOutWhatTheLaunchOptionsGave) {
 
 // --set takes text as typed: --set pipe=claude, no quotes.
 TEST(setOptionsTakeTextAsTyped) {
-    const TempFolder folder("ocelot_settings_plain_set");
+    const test::TempFolder folder("ocelot_settings_plain_set");
     Example example;
     core::SavedSettings saved(folder.path / "settings.cfg", walkOf(example));
     saved.load({core::parseSetOption("pipe=claude"), core::parseSetOption("home=a \"b\"")});

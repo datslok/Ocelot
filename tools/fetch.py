@@ -1,6 +1,7 @@
 """Downloading others' pinned releases, checking them and unpacking them once for every build folder.
 
-Used by tools/fetch_sdl.py and tools/fetch_ucd.py, which CMake runs at configure time (third_party/CMakeLists.txt).
+Used by tools/fetch_sdl.py, fetch_ucd.py, fetch_fonttools.py and fetch_fonts.py, which CMake runs at configure time
+(third_party/CMakeLists.txt).
 Each release lands in its folder with a stamp naming its version; a later run with the same version does nothing.
 Downloads are untrusted until their SHA-256 matches the pinned one (docs/architecture/build.md).
 """
@@ -82,6 +83,16 @@ def unpack_zip(archive, target, version):
         if unsafe:
             raise FetchError(f"{archive.name}: names outside the folder: {unsafe[:3]}")
         zipped.extractall(target)
+    write_stamp(target, version)
+
+
+def unpack_file(archive, target, version):
+    """For a download that is no archive (a single font): copies it into target under its own name; the stamp last,
+    as unpack_tar."""
+    if target.exists():
+        shutil.rmtree(target)
+    target.mkdir(parents=True)
+    shutil.copyfile(archive, target / archive.name)
     write_stamp(target, version)
 
 

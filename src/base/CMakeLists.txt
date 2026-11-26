@@ -4,4 +4,5 @@ add_library(base STATIC
     damage.cpp
     pixel_buffer.cpp
     crc32.cpp
+    byte_view.cpp
 )

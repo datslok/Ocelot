@@ -15,6 +15,24 @@ add_custom_command(
         ${CMAKE_CURRENT_SOURCE_DIR}/data/unicode_test_values.txt
 )
 
+# What fontTools reads in each test font, the answers the font tests compare against (tools/dump_font.py): beside
+# the fonts, shared by every build folder, so tests read them by path from the repo as the UCD.
+set(THIRD_PARTY ${CMAKE_SOURCE_DIR}/build/third_party)
+set(FONT_DUMPER ${CMAKE_SOURCE_DIR}/tools/dump_font.py)
+add_custom_command(
+    OUTPUT ${THIRD_PARTY}/font_dumps/ahem.txt
+    COMMAND ${Python3_EXECUTABLE} -I ${FONT_DUMPER} ${THIRD_PARTY}/fonttools
+        ${THIRD_PARTY}/fonts/Ahem/Ahem.ttf ${THIRD_PARTY}/font_dumps/ahem.txt
+    DEPENDS ${FONT_DUMPER} ${THIRD_PARTY}/fonts/Ahem/Ahem.ttf
+)
+add_custom_command(
+    OUTPUT ${THIRD_PARTY}/font_dumps/dejavu_sans.txt
+    COMMAND ${Python3_EXECUTABLE} -I ${FONT_DUMPER} ${THIRD_PARTY}/fonttools
+        ${THIRD_PARTY}/fonts/DejaVu/dejavu-sans-ttf-2.37/ttf/DejaVuSans.ttf
+        ${THIRD_PARTY}/font_dumps/dejavu_sans.txt
+    DEPENDS ${FONT_DUMPER} ${THIRD_PARTY}/fonts/DejaVu/dejavu-sans-ttf-2.37/ttf/DejaVuSans.ttf
+)
+
 add_executable(tests
     test.cpp
     progress.cpp
@@ -35,6 +53,8 @@ add_executable(tests
     command_pipe_test.cpp
     window_test.cpp
     input_test.cpp
+    mapped_file_test.cpp
+    system_fonts_test.cpp
     picture_test.cpp
     appearance_test.cpp
     screenshot_command_test.cpp
@@ -43,11 +63,30 @@ add_executable(tests
     unicode_checks.cpp
     code_point_trie_test.cpp
     unicode_properties_test.cpp
+    byte_view_test.cpp
+    font_builder.cpp
+    font_dump.cpp
+    font_directory_test.cpp
+    font_header_tables_test.cpp
+    character_map_test.cpp
+    glyph_paths.cpp
+    glyph_outline_test.cpp
+    glyph_data_test.cpp
+    coverage_test.cpp
+    class_def_test.cpp
+    glyph_definitions_test.cpp
+    layout_table_test.cpp
+    pair_lookup_test.cpp
+    kern_table_test.cpp
+    kerning_test.cpp
     ${CMAKE_BINARY_DIR}/generated/tests/unicode_test_values.cpp
+    ${THIRD_PARTY}/font_dumps/ahem.txt
+    ${THIRD_PARTY}/font_dumps/dejavu_sans.txt
 )
 target_link_libraries(tests PRIVATE
     base
     unicode
+    text
     compression
     image
     core

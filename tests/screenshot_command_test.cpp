@@ -1,3 +1,4 @@
+#include "temp_folder.h"
 #include "test.h"
 
 #include "app/appearance.h"
@@ -30,17 +31,11 @@ struct Shooting {
     app::AppearanceSettings appearance;
     app::Picture picture{window, appearance};
     core::CommandRegistry registry;
-    std::filesystem::path folder = std::filesystem::temp_directory_path() / "ocelot-screenshot-test";
+    test::TempFolder folder{"ocelot-screenshot-test"};
 
     Shooting() {
-        std::filesystem::remove_all(folder);
-        std::filesystem::create_directories(folder);
         picture.showWhole();
         app::addScreenshotCommand(registry, picture);
-    }
-
-    ~Shooting() {
-        std::filesystem::remove_all(folder);
     }
 };
 
@@ -49,7 +44,7 @@ struct Shooting {
 // The file is the picture as a PNG: 320 by 200 in the header, and the dark canvas in the first pixel's bytes.
 TEST(screenshotSavesThePictureAsAPng) {
     Shooting shooting;
-    const std::string path = (shooting.folder / "shot.png").string();
+    const std::string path = (shooting.folder.path / "shot.png").string();
     const core::CommandReply reply = shooting.registry.execute("screenshot \"" + path + "\"");
     CHECK(reply.ok);
     CHECK_EQUAL(reply.text, "Saved 320x200 to " + path);
@@ -70,7 +65,7 @@ TEST(screenshotSavesThePictureAsAPng) {
 TEST(screenshotShowsChangesNotYetPainted) {
     Shooting shooting;
     shooting.appearance.colorScheme = app::ColorScheme::light;
-    const std::string path = (shooting.folder / "light.png").string();
+    const std::string path = (shooting.folder.path / "light.png").string();
     CHECK(shooting.registry.execute("screenshot \"" + path + "\"").ok);
     const std::vector<std::uint8_t> png = readFile(path);
     REQUIRE(png.size() > 60);
@@ -80,7 +75,7 @@ TEST(screenshotShowsChangesNotYetPainted) {
 TEST(screenshotRefusesBadUse) {
     Shooting shooting;
     CHECK_EQUAL(shooting.registry.execute("screenshot").text, "screenshot takes one file name");
-    const std::string nowhere = (shooting.folder / "missing" / "shot.png").string();
+    const std::string nowhere = (shooting.folder.path / "missing" / "shot.png").string();
     const core::CommandReply reply = shooting.registry.execute("screenshot \"" + nowhere + "\"");
     CHECK(!reply.ok);
     CHECK_EQUAL(reply.text, "Could not write " + nowhere);
