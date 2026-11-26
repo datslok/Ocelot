@@ -1,0 +1,64 @@
+# Latin shaping
+
+What a shaper must do for Latin text in shipped engines and in CSS, what the fonts on this Windows 11 machine ask of one, how browsers cache shaped text, and the options for Ocelot. Kerning's tables: `KERNING.md`. Read on Nov 26, 2026 (HarfBuzz `main`, Chromium `main`, gecko-dev `master`, WebKit `main`, Ladybird `master`, csswg-drafts). Marked **[inf]**: a reading of the cited source, not something it states.
+
+## What CSS requires
+
+- **Always on** ([CSS Fonts 4, default features](https://drafts.csswg.org/css-fonts-4/#default-features)): "Required ligatures, common ligatures and contextual forms must be enabled by default (OpenType features: rlig, liga, clig, calt), along with localized forms (locl), and features required for proper display of composed characters and marks (ccmp, mark, mkmk). These features must always be enabled, even when the value of the font-variant and font-feature-settings properties is normal."
+- **Kerning:** `font-kerning` starts as `auto`, "at the discretion of the user agent"; Blink adds nothing for `auto`, as "kern/vkrn are enabled by default in HarfBuzz" ([font_features.cc](https://github.com/chromium/chromium/blob/main/third_party/blink/renderer/platform/fonts/shaping/font_features.cc)).
+- **Letter spacing turns optional ligatures off** ([CSS Fonts 4 precedence, step 11](https://drafts.csswg.org/css-fonts-4/#feature-variation-precedence); [CSS Text 3](https://drafts.csswg.org/css-text-3/#letter-spacing-property)): "user agents should not apply optional ligatures", with `font-feature-settings` winning. Blink turns off `liga`, `clig`, `calt`; Gecko `liga`, `clig`, `dlig`, `hlig` ([gfxFont.cpp](https://github.com/mozilla/gecko-dev/blob/master/gfx/thebes/gfxFont.cpp)); Ladybird as Gecko, keeping `rlig` ([TextLayout.cpp](https://github.com/LadybirdBrowser/ladybird/blob/master/Libraries/LibGfx/TextLayout.cpp)).
+
+## HarfBuzz's default shaper, which Latin uses
+
+- **Features** ([hb-ot-shape.cc](https://github.com/harfbuzz/harfbuzz/blob/main/src/hb-ot-shape.cc)): `common_features` abvm, blwm, ccmp, locl, mark, mkmk, rlig; `horizontal_features` calt, clig, curs, dist, kern, liga, rclt; before them `rvrn` and a stage break, `ltra`/`ltrm` for left to right, `frac`/`numr`/`dnom` added off. A feature only picks lookups: within a stage they run in the font's lookup order [inf: hb-ot-map.cc not read].
+- **The shaper itself** ([hb-ot-shaper-default.cc](https://github.com/harfbuzz/harfbuzz/blob/main/src/hb-ot-shaper-default.cc)): no hooks; normalization "composed diacritics"; marks zeroed by GDEF after GPOS; fallback positioning on.
+- **The pipeline:** Unicode properties and clusters; normalize; map to glyphs; glyph classes (GDEF, or made up); GSUB; advances from `hmtx`; GPOS; marks' advances zeroed; fallback mark placement; default-ignorables (ZWJ, ZWNJ) hidden.
+- **Normalization** ([hb-ot-shape-normalize.cc](https://github.com/harfbuzz/harfbuzz/blob/main/src/hb-ot-shape-normalize.cc)): "decomposition and recomposition only happens if the font supports the resulting characters"; a one-character cluster the font draws is left alone; marks reordered by combining class (not past 32 marks); a mark composes with the starter before it only when the font has the composed character. So e + U+0301 becomes é only with a glyph for U+00E9.
+- **Marks without GPOS** ([hb-ot-shape-fallback.cc](https://github.com/harfbuzz/harfbuzz/blob/main/src/hb-ot-shape-fallback.cc)): placed from glyph boxes with a gap of 1/16 em: above and below marks centred on the base's advance (left, right and double kinds aligned accordingly), above marks set on the base's top, below marks under its bottom, several stacking; no boxes, "zero marks and go home".
+- **Glyph classes without GDEF** (`hb_synthesize_glyph_classes`): `klass = (gen_cat != NON_SPACING_MARK || is_default_ignorable) ? BASE_GLYPH : MARK`: only Mn marks, never default-ignorables ("COMBINING GRAPHEME JOINER"); no ligature classes.
+
+## What Windows' fonts ask (measured)
+
+All 166 faces in `C:\Windows\Fonts` and the user's fonts, read with fontTools; features of `latn`'s default language system, else `DFLT`'s, as HarfBuzz picks.
+
+| Feature | Faces | Lookups by GSUB type |
+|---|---|---|
+| `kern` | 97 | (GPOS, built) |
+| `ccmp` | 88 | 2 multiple 12, 4 ligature 128, 5 context 6, 6 chained context 137 |
+| `mark`, `mkmk` | 69, 49 | (GPOS mark attachment) |
+| `liga` | 47 | 4 ligature 49, 6 chained context 5 |
+| `calt` | 33 | 1 single 10, 6 chained context 110 |
+| `rlig`, `clig`, `locl`, `rclt` | 4, 2, 2, 3 | ligature, chained context, single |
+
+- **Ligatures from plain letters** (`liga`, `clig`, `rlig`): fi and fl in 42 faces, ff, ffi, ffl in 41, fj and others in 27, tt in 13; Calibri makes 20 (fb … tti).
+- **None in the main UI and web fonts:** Segoe UI, Arial, Times New Roman, Verdana, Georgia, Tahoma and Consolas make no ligature from plain letters; Segoe UI, Arial and Times kern and position marks. Cambria has `liga` but no plain-letter ligature in it [inf: its ligatures are of other glyphs].
+- **GDEF in 150 of 166 faces;** GSUB 154, GPOS 148.
+
+## Caching shaped text
+
+| Engine | What is kept | Limits | Source |
+|---|---|---|---|
+| Firefox | Each font's shaped words (`gfxShapedWord`), keyed by text, flags, script, language, scale | Words up to 32 characters, 10000 entries, all flushed when over; entries aged by a 60 s timer, gone after about 3 minutes unused [inf] | [gfxFont.h](https://github.com/mozilla/gecko-dev/blob/master/gfx/thebes/gfxFont.h), [StaticPrefList.yaml](https://github.com/mozilla/gecko-dev/blob/master/modules/libpref/init/StaticPrefList.yaml) |
+| Blink | Whole inline paragraphs shaped at once, unchanged items reused; a line's edges reshaped unless the break is safe to break (HarfBuzz's flag) | `NGShapeCache`: short whole text nodes (30 characters, 2048 entries, never evicted, cleared under memory pressure) | [shaping_line_breaker.h](https://github.com/chromium/chromium/blob/main/third_party/blink/renderer/platform/fonts/shaping/shaping_line_breaker.h), [ng_shape_cache.h](https://github.com/chromium/chromium/blob/main/third_party/blink/renderer/platform/fonts/shaping/ng_shape_cache.h) |
+| WebKit | Widths of short texts (`TextMeasurementCache`) | 64 characters, 20 MiB, cleared when full; "a cache hit pays for about 3 cache misses" | [TextMeasurementCache.h](https://github.com/WebKit/WebKit/blob/main/Source/WebCore/platform/graphics/TextMeasurementCache.h) |
+| Ladybird | Shaped texts per font | 16384 a font, 64 fonts, 4 MiB a thread | [text_layout.rs](https://github.com/LadybirdBrowser/ladybird/blob/master/Libraries/LibGfx/Rust/src/text_layout.rs) |
+
+- **Firefox splits words at spaces** (and no-break spaces), shapes the space alone, and skips the cache for a font whose GSUB or non-kern GPOS involves the space glyph; kerning against a space is dropped unless asked for.
+- **Hit rates** ([bug 846215](https://bugzilla.mozilla.org/show_bug.cgi?id=846215), 2013): pages 25.5 to 75.2%, the browser's own UI 78.6 to 90.7%.
+- **Costs measured by others:** in Blink kerning was "half of the shaping time" with Roboto, the OpenType path "about 10x" off a bare fast path ([2015](https://chromium.googlesource.com/experimental/website/+/15147f1fa514493d565ecbc160e339218fe5b95e/site/teams/layout-team/eliminating-simple-text.md)); no microseconds a word or glyph published for HarfBuzz.
+
+## Splitting text into runs
+
+- **Blink** (`RunSegmenter`): script, orientation, emoji and small caps together; font fallback inside shaping ([run_segmenter.h](https://github.com/chromium/chromium/blob/main/third_party/blink/renderer/platform/fonts/shaping/run_segmenter.h)). **Firefox** (`gfxFontGroup::InitTextRun`): by script first, then by font ([gfxTextRun.cpp](https://github.com/mozilla/gecko-dev/blob/master/gfx/thebes/gfxTextRun.cpp)).
+- **For Latin in one font** [inf]: one left-to-right run per font and style, spaces, digits and punctuation inside it; characters the font lacks show `.notdef` until font fallback.
+
+## Options for Ocelot
+
+- **How much of GSUB and GPOS:** kerning alone keeps Segoe UI, Arial and Times right, but CSS asks for `liga`, `calt`, `ccmp`, `mark` and `mkmk`, and 42 faces here make fi and fl. Single, multiple and ligature substitutions (types 1, 2, 4) are small; chained context (type 6) carries `calt` and most of `ccmp`; mark attachment is GPOS types 4 to 6. HarfBuzz arrives for complex scripts (phase 11), and would cover all of it.
+- **Caching:** Firefox's per-word cache grows with distinct words and is simple; Blink's whole-paragraph shaping needs safe-to-break flags to reshape line edges.
+
+## What Ocelot takes (the user's picks)
+
+- **Every feature CSS requires,** in pieces each standing alone: a run with kerning, glyph classes without GDEF, GSUB types 1, 2, 4, then 5 and 6, GPOS mark attachment with HarfBuzz's fallback and composition.
+- **HarfBuzz as the tests' oracle,** `uharfbuzz` fetched by SHA-256 as fontTools, beside hand-built fonts for edge cases; never in the engine.
+- **Firefox's word cache:** words up to 32 characters per font, its budget in the settings.
