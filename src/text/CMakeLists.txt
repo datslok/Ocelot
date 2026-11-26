@@ -9,9 +9,10 @@ add_library(text STATIC
     glyph_data.cpp
     coverage.cpp
     class_def.cpp
-    glyph_classes.cpp
+    glyph_definitions.cpp
     layout_table.cpp
     pair_lookup.cpp
+    kerning.cpp
 )
 target_link_libraries(text PUBLIC
     base

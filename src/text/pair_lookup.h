@@ -23,6 +23,14 @@ struct ValueRecord {
     std::int32_t yAdvance = 0;
 
     bool operator==(const ValueRecord&) const = default;
+
+    ValueRecord& operator+=(const ValueRecord& other) {
+        xPlacement += other.xPlacement;
+        yPlacement += other.yPlacement;
+        xAdvance += other.xAdvance;
+        yAdvance += other.yAdvance;
+        return *this;
+    }
 };
 
 // What a pair subtable does to a pair: the first glyph's value and the second's.
@@ -83,10 +91,16 @@ public:
         return lookupFlag;
     }
 
+    // GDEF's mark glyph set the flag's useMarkFilteringSet names; 0 when it does not.
+    std::uint16_t markFilteringSet() const {
+        return filteringSet;
+    }
+
 private:
-    PairLookup(std::uint16_t lookupFlag, std::vector<PairSubtable> subtables);
+    PairLookup(const Lookup& lookup, std::vector<PairSubtable> subtables);
 
     std::uint16_t lookupFlag = 0;
+    std::uint16_t filteringSet = 0;
     std::vector<PairSubtable> subtables;
 };
 

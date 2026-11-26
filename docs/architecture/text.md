@@ -2,7 +2,7 @@
 
 Covers: `src/text/`, `tools/dump_font.py`, `tools/test_dump_font.py`
 
-Fonts and text: the font parser, its tests' answers. Why our own parser, and how other engines read fonts: `docs/research/FONTS.md`.
+Fonts and text: the font parser, its tests' answers. Kerning (GPOS, GDEF, the tables they share): `kerning.md`. Why our own parser, and how other engines read fonts: `docs/research/FONTS.md`.
 
 ## Opening a font (`text/font.h`)
 
@@ -60,34 +60,6 @@ Fonts and text: the font parser, its tests' answers. Why our own parser, and how
 - **Segments:** `appendSegments(outline, segments)` gives moves, lines, quadratic curves and closes: a contour starts at its first on-curve point (of only off-curve points, midway between the last and the first), two off-curve points in a row have one on the curve midway, the closing line is left to Close; as fontTools draws contours, so its drawings check ours.
 - **Cost:** no allocation once the caller's vectors have grown; a glyph's bytes read once to learn its layout and once to decode. Reading and drawing all 6253 DejaVu Sans glyphs as text to compare takes 0.07 s in release.
 
-## Coverage, classes and GDEF (`text/coverage.h`, `text/class_def.h`, `text/glyph_classes.h`)
-
-The tables GPOS's lookups share ([common tables](https://learn.microsoft.com/en-us/typography/opentype/spec/chapter2)), each read from the offset to it and checked whole once (the user's pick, as cmap), so a lookup is a binary search with nothing left to check. Kerning's plan and Windows measured: `docs/research/KERNING.md`.
-
-- **`Coverage`:** `indexOf(glyph)` gives its Coverage Index or nothing; `size()` how many it covers. Format 1 glyphs strictly increasing; format 2 ranges sorted, apart, each start at most its end and each `startCoverageIndex` the count before it, so indices run from 0 without gaps. Else `BadCoverage`.
-- **`ClassDef`:** `classOf(glyph)`, 0 for any not listed; one made by default lists none. Format 1 its array inside the table; format 2 ranges as Coverage's. Else `BadClassDef`.
-- **`readGlyphClasses(font)`:** GDEF's glyph class definition (`GlyphClass`: base 1, ligature 2, mark 3, component 4), one listing none without GDEF or with a null offset; a header under version 1.0's 12 bytes or a major version but 1 is `BadGdef`.
-- **Cost:** views, no copy; reading checks each entry once; a lookup is a binary search over the entries.
-
-## GPOS's lists (`text/layout_table.h`)
-
-`readGpos(font)` gives a `LayoutTable`, the lists GPOS and later GSUB share: scripts to language systems to features, features to lookups ([common tables](https://learn.microsoft.com/en-us/typography/opentype/spec/chapter2)). `MissingTable` without GPOS. `LayoutTable::read(table, extensionType)` takes the Extension type, 9 in GPOS, 7 in GSUB.
-
-- **Checked when read, `BadLayoutTable` when broken:** the header (major version 1, any minor), each list's records inside the table, each Script table's 4-byte header, each default language system's feature indices inside the FeatureList, each feature's lookup indices inside the LookupList. A null list offset is an empty list, as HarfBuzz. Other language systems are not read yet, so not checked.
-- **`lookupIndices(script, feature)`:** the lookups the script's default language system runs for the feature, every feature of that tag joined, sorted and each once: LookupList order, the order lookups run in. The first record of a script's tag decides, by a linear search (a few dozen records). None for a script not listed or without a default language system; `Kerning` (5d) picks `latn`, else `DFLT`.
-- **`lookup(index)`, `BadLookup` when broken:** a `Lookup` of type, flag (`lookupFlag::ignoreMarks` and the rest), mark filtering set and subtables, each a view from its start to the table's end for its type's reader to check. Its header, offsets and the mark filtering set its flag promises must lie inside. An Extension's subtables are followed: format 1, not itself an extension, one type for all, its 32-bit offset inside; the lookup reads as that type. Checked when asked, so a broken lookup is dropped alone (the user's pick); an index past `lookupCount()` is the caller's bug and throws.
-- **Cost:** reading checks each script's default language system and each feature once, a few hundred bytes; `lookupIndices` allocates its one vector; `lookup` one vector of subtables.
-
-## Pair lookups (`text/pair_lookup.h`)
-
-`PairLookup::read(lookup)` reads a GPOS type 2 lookup ([pair adjustment](https://learn.microsoft.com/en-us/typography/opentype/spec/gpos#lookup-type-2-subtable-pair-adjustment-positioning)), an extension's already followed; any other type is the caller's bug and throws. Each `PairSubtable` is checked whole when read; the first broken one refuses the lookup with its error (`BadLookup`, `BadCoverage`, `BadClassDef`), so kerning drops that lookup alone.
-
-- **`adjustment(left, right)`:** a `PairAdjustment` (a `ValueRecord` of x and y placement and advance for each glyph, 32-bit so lookups add) from the first subtable that matches, or nothing. Device tables are skipped. `positionsSecond` when valueFormat2 names any field, as HarfBuzz, which then starts the next pair after the second glyph.
-- **Format 1:** the left glyph's PairSet by its Coverage Index, a binary search there for the right; matches only a listed right glyph. Checked: one PairSet for each covered glyph, each inside, its second glyphs strictly increasing.
-- **Format 2:** a covered left glyph matches any right, unlisted glyphs being class 0; the cell `class1 × class2Count + class2`. A class past the matrix matches nothing, as HarfBuzz, so the next subtable is asked. Checked: both ClassDefs, the matrix inside.
-- **Refused in both:** a format but 1 or 2, value format bits the spec reserves (above `0x00FF`), a null Coverage or ClassDef offset (the spec gives none; HarfBuzz reads one as empty).
-- **Cost:** views, no copy; a pair is a Coverage search, then a PairSet search or two class searches. DejaVu's two lookups over 3 million pairs take 0.13 s in release, dump reading included.
-
 ## Tests
 
 - **Against fontTools:** `tests/font_directory_test.cpp` and `font_header_tables_test.cpp` open Ahem and DejaVu Sans and compare every record and field with their dumps (`tests/font_dump.h` reads them back).
@@ -95,11 +67,6 @@ The tables GPOS's lookups share ([common tables](https://learn.microsoft.com/en-
 - **Never throws:** every cut of Ahem, and 4000 single-byte changes to its directory and small tables, by a fixed sequence; 4000 to its cmap, of which 1396 still read and are looked up.
 - **Every code point:** `tests/character_map_test.cpp` reads each format 4 and 12 subtable of both fonts (Ahem's two, DejaVu's four) and checks U+0000 to U+10FFFF against the dump, 0 where it maps nothing; by hand, each lookup path, the preference, each refusal (`format4Subtable`, `format12Subtable`, `cmapTable` in the builder).
 - **Every glyph:** `tests/glyph_data_test.cpp` reads each glyph of both fonts and compares its advance, side bearing, contours, points and path with the dump (Ahem's 278, DejaVu's 6253, composites four deep and 5524 matched points among them); by hand (`simpleGlyph`, `compositeGlyph`, `fontWithGlyphs`), each coordinate encoding, each placement and transform, each limit at both sides, each refusal, glyphs cut short at every byte; 4000 changed bytes in Ahem's glyphs and DejaVu's composites. `tests/glyph_outline_test.cpp` checks the segments on outlines written out, `tests/glyph_paths.h` writes paths as the dump does.
-
-- **Coverage and classes:** `tests/coverage_test.cpp` and `class_def_test.cpp` check each format's lookups at both sides of each range and glyph 65535, each refusal, every cut of a table (`coverageFormat1`, `classDefFormat2`, `gdefTable` in the builder); every DejaVu Sans glyph's GDEF class against the dump.
-- **GPOS's lists:** `tests/layout_table_test.cpp` checks every DejaVu Sans script's kern lookups and each lookup's type, flag and subtable count against the dump; by hand (`layoutTable`, `extensionSubtable` in the builder), features joined, the first script record deciding, extensions followed, each refusal, and every cut of a table never throwing.
-- **Pair lookups:** `tests/pair_lookup_test.cpp` checks both DejaVu Sans kern lookups against the dump, every left glyph it names with every right and every left with each right it names (a pair it omits must give nothing or zeros); by hand (`pairPosFormat1`, `pairPosFormat2` in the builder), each format, every value field with device offsets between, the first matching subtable deciding, an extension, each refusal, every cut never throwing.
-- **Kerning:** `tests/kerning_test.cpp` so far reads the dumps' kerning lines back (`FontDump::kernScripts`, `kernLookups`, `glyphClasses`, `kernSubtables`): DejaVu's 20 scripts, 2727 pairs each way, 6250 classes; none in Ahem.
 
 ## The tests' answers: font dumps
 

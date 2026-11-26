@@ -6,6 +6,7 @@
 
 #include <cstdint>
 #include <expected>
+#include <optional>
 #include <vector>
 
 namespace text {
@@ -44,6 +45,9 @@ public:
     // LookupList order, each once: the order the spec runs them in. None for a script the table does not list.
     std::vector<std::uint16_t> lookupIndices(std::uint32_t scriptTag, std::uint32_t featureTag) const;
 
+    // Whether the ScriptList has a record of the tag, whatever its features.
+    bool hasScript(std::uint32_t scriptTag) const;
+
     std::uint16_t lookupCount() const {
         return lookupTotal;
     }
@@ -55,6 +59,9 @@ public:
 private:
     LayoutTable(base::ByteView scriptList, base::ByteView featureList, base::ByteView lookupList,
                 std::uint16_t extensionType);
+
+    // The Script table of the tag's first record; nothing when none has the tag.
+    std::optional<base::ByteView> script(std::uint32_t scriptTag) const;
 
     base::ByteView scriptList;
     base::ByteView featureList;

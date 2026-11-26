@@ -146,31 +146,39 @@ std::expected<LayoutTable, FontError> LayoutTable::read(base::ByteView table, st
 }
 
 // The first ScriptRecord of the tag, as a linear search: the spec asks the records sorted by tag, but a few dozen at
-// most need no binary search, and an unsorted list still reads.
-std::vector<std::uint16_t> LayoutTable::lookupIndices(std::uint32_t scriptTag, std::uint32_t featureTag) const {
-    std::vector<std::uint16_t> indices;
+// most need no binary search, and an unsorted list still reads. Every Script table was checked when the table was
+// read.
+std::optional<base::ByteView> LayoutTable::script(std::uint32_t scriptTag) const {
     for (std::uint32_t index = 0; index < countOf(scriptList); ++index) {
         const std::uint64_t at = 2 + recordSize * index;
-        if (scriptList.u32(at) != scriptTag) {
+        if (scriptList.u32(at) == scriptTag) {
+            return *scriptList.sliceFrom(scriptList.u16(at + 4));
+        }
+    }
+    return std::nullopt;
+}
+
+bool LayoutTable::hasScript(std::uint32_t scriptTag) const {
+    return script(scriptTag).has_value();
+}
+
+std::vector<std::uint16_t> LayoutTable::lookupIndices(std::uint32_t scriptTag, std::uint32_t featureTag) const {
+    std::vector<std::uint16_t> indices;
+    const auto scriptTable = script(scriptTag);
+    const auto langSys = scriptTable ? defaultLangSys(*scriptTable) : std::nullopt;
+    if (!langSys) {
+        return indices;
+    }
+    // Every language system and Feature table was checked when the table was read.
+    for (std::uint32_t entry = 0; entry < langSys->u16(4); ++entry) {
+        const std::uint64_t featureAt = 2 + recordSize * langSys->u16(langSysHeaderSize + 2 * entry);
+        if (featureList.u32(featureAt) != featureTag) {
             continue;
         }
-        // Every Script table, language system and Feature table was checked when the table was read.
-        const base::ByteView script = *scriptList.sliceFrom(scriptList.u16(at + 4));
-        const auto langSys = defaultLangSys(script);
-        if (!langSys) {
-            return indices;
+        const base::ByteView feature = *featureList.sliceFrom(featureList.u16(featureAt + 4));
+        for (std::uint32_t lookup = 0; lookup < feature.u16(2); ++lookup) {
+            indices.push_back(feature.u16(featureHeaderSize + 2 * lookup));
         }
-        for (std::uint32_t entry = 0; entry < langSys->u16(4); ++entry) {
-            const std::uint64_t featureAt = 2 + recordSize * langSys->u16(langSysHeaderSize + 2 * entry);
-            if (featureList.u32(featureAt) != featureTag) {
-                continue;
-            }
-            const base::ByteView feature = *featureList.sliceFrom(featureList.u16(featureAt + 4));
-            for (std::uint32_t lookup = 0; lookup < feature.u16(2); ++lookup) {
-                indices.push_back(feature.u16(featureHeaderSize + 2 * lookup));
-            }
-        }
-        break;
     }
     std::ranges::sort(indices);
     const auto repeated = std::ranges::unique(indices);

@@ -416,11 +416,46 @@ std::vector<std::uint8_t> classDefFormat2(const std::vector<GlyphRange>& ranges)
     return rangeTable(2, ranges);
 }
 
-// https://learn.microsoft.com/en-us/typography/opentype/spec/gdef#gdef-header-version-10
-FontTable gdefTable(const std::vector<std::uint8_t>& glyphClassDef, std::uint16_t majorVersion) {
+namespace {
+
+// The MarkGlyphSets table (https://learn.microsoft.com/en-us/typography/opentype/spec/gdef#mark-glyph-sets-table):
+// format 1, the count, an Offset32 a set from the table's start, then each set's Coverage.
+std::vector<std::uint8_t> markGlyphSetsTable(const std::vector<std::vector<std::uint8_t>>& sets) {
     ByteWriter writer;
-    writer.u16(majorVersion).u16(0).u16(glyphClassDef.empty() ? 0 : 12).zeros(6);
-    writer.bytes.insert(writer.bytes.end(), glyphClassDef.begin(), glyphClassDef.end());
+    writer.u16(1).u16(static_cast<std::uint16_t>(sets.size()));
+    std::size_t offset = 4 + 4 * sets.size();
+    for (const auto& set : sets) {
+        writer.u32(static_cast<std::uint32_t>(offset));
+        offset += set.size();
+    }
+    for (const auto& set : sets) {
+        writer.bytes.insert(writer.bytes.end(), set.begin(), set.end());
+    }
+    return writer.bytes;
+}
+
+} // namespace
+
+// https://learn.microsoft.com/en-us/typography/opentype/spec/gdef#gdef-header
+FontTable gdefTable(const GdefFields& fields) {
+    const std::size_t headerSize = fields.minorVersion >= 3 ? 18 : fields.minorVersion == 2 ? 14 : 12;
+    const auto sets = fields.markGlyphSets ? markGlyphSetsTable(*fields.markGlyphSets) : std::vector<std::uint8_t>{};
+    const auto offsetOf = [](std::size_t at, bool present) { return static_cast<std::uint16_t>(present ? at : 0); };
+    const std::size_t attachAt = headerSize + fields.glyphClassDef.size();
+    const std::size_t setsAt = attachAt + fields.markAttachClassDef.size();
+    ByteWriter writer;
+    writer.u16(fields.majorVersion).u16(fields.minorVersion);
+    writer.u16(offsetOf(headerSize, !fields.glyphClassDef.empty())).zeros(4);
+    writer.u16(offsetOf(attachAt, !fields.markAttachClassDef.empty()));
+    if (headerSize >= 14) {
+        writer.u16(offsetOf(setsAt, fields.markGlyphSets.has_value()));
+    }
+    if (headerSize >= 18) {
+        writer.u32(0);
+    }
+    for (const auto* table : {&fields.glyphClassDef, &fields.markAttachClassDef, &sets}) {
+        writer.bytes.insert(writer.bytes.end(), table->begin(), table->end());
+    }
     return {.tag = "GDEF", .bytes = writer.bytes};
 }
 

@@ -1,20 +1,14 @@
 #include "font_builder.h"
-#include "font_dump.h"
 #include "test.h"
 
 #include "base/byte_view.h"
 #include "text/class_def.h"
-#include "text/font.h"
-#include "text/glyph_classes.h"
 
 #include <cstdint>
-#include <format>
-#include <stdexcept>
 #include <string_view>
 #include <vector>
 
-// Class definitions: each format's classes on both sides of every range, each refusal; GDEF's glyph classes, every
-// DejaVu Sans glyph against fontTools' dump.
+// Class definitions: each format's classes on both sides of every range, each refusal.
 
 namespace {
 
@@ -27,21 +21,6 @@ std::uint16_t classIn(const std::vector<std::uint8_t>& bytes, std::uint16_t glyp
     const auto classDef = text::ClassDef::read(base::ByteView(bytes));
     REQUIRE(classDef.has_value());
     return classDef->classOf(glyph);
-}
-
-text::Font openedFont(const std::vector<std::uint8_t>& bytes) {
-    const auto font = text::openFont(base::ByteView(bytes));
-    if (!font) {
-        throw std::runtime_error(std::format("font refused: {}", text::nameOf(font.error())));
-    }
-    return *font;
-}
-
-// The glyph's GDEF class in a minimal font holding this GDEF, or the error its classes were refused with.
-std::string glyphClassIn(const test::FontTable& gdef, std::uint16_t glyph) {
-    const auto bytes = test::fontFile(test::withTable(test::minimalFont(), gdef));
-    const auto classes = text::readGlyphClasses(openedFont(bytes));
-    return classes ? std::to_string(classes->classOf(glyph)) : std::string(text::nameOf(classes.error()));
 }
 
 } // namespace
@@ -117,53 +96,4 @@ TEST(classDefRefusesEveryCut) {
         }
         CHECK_EQUAL(refusalOf(table), "read");
     }
-}
-
-// GDEF's class definition read from the offset its header names.
-TEST(glyphClassesFromGdef) {
-    const auto gdef = test::gdefTable(test::classDefFormat1(1, {1, 3}));
-    CHECK_EQUAL(glyphClassIn(gdef, 0), "0");
-    CHECK_EQUAL(glyphClassIn(gdef, 1), "1");
-    CHECK_EQUAL(glyphClassIn(gdef, 2), "3");
-}
-
-// No GDEF, or a GDEF whose offset is null: every glyph class 0.
-TEST(glyphClassesWithoutGdef) {
-    const auto bytes = test::fontFile(test::minimalFont());
-    const auto classes = text::readGlyphClasses(openedFont(bytes));
-    REQUIRE(classes.has_value());
-    CHECK_EQUAL(classes->classOf(1), 0);
-    CHECK_EQUAL(glyphClassIn(test::gdefTable({}), 1), "0");
-}
-
-// A header cut short of version 1.0's 12 bytes, a major version but 1, or a class definition past the table.
-TEST(glyphClassesRefusals) {
-    auto cut = test::gdefTable({});
-    cut.bytes.resize(11);
-    CHECK_EQUAL(glyphClassIn(cut, 1), "BadGdef");
-    CHECK_EQUAL(glyphClassIn(test::gdefTable(test::classDefFormat1(1, {1}), 2), 1), "BadGdef");
-    auto past = test::gdefTable(test::classDefFormat1(1, {1}));
-    past.bytes.resize(13);
-    CHECK_EQUAL(glyphClassIn(past, 1), "BadClassDef");
-    auto offsetPastEnd = test::gdefTable({});
-    offsetPastEnd.bytes[5] = 40;
-    CHECK_EQUAL(glyphClassIn(offsetPastEnd, 1), "BadClassDef");
-}
-
-// Every DejaVu Sans glyph's class matches fontTools'; glyphs GDEF does not list are 0.
-TEST(glyphClassesDejaVuSansEveryGlyph) {
-    const auto bytes = test::readFontBytes(test::dejaVuSans);
-    const text::Font font = openedFont(bytes);
-    const auto classes = text::readGlyphClasses(font);
-    REQUIRE(classes.has_value());
-    const test::FontDump dump = test::readFontDump(test::dejaVuSans);
-    const auto& dumped = dump.glyphClasses();
-    std::size_t listed = 0;
-    for (std::uint32_t glyph = 0; glyph < font.maxp.numGlyphs; ++glyph) {
-        const auto found = dumped.find(static_cast<std::uint16_t>(glyph));
-        const std::uint16_t expected = found == dumped.end() ? 0 : found->second;
-        listed += expected != 0;
-        CHECK_EQUAL(classes->classOf(static_cast<std::uint16_t>(glyph)), expected);
-    }
-    CHECK_EQUAL(listed, 6250u);
 }

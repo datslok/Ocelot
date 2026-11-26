@@ -191,8 +191,8 @@ PairAdjustment PairSubtable::adjustmentAt(std::uint64_t at) const {
     };
 }
 
-PairLookup::PairLookup(std::uint16_t lookupFlag, std::vector<PairSubtable> subtables)
-    : lookupFlag(lookupFlag), subtables(std::move(subtables)) {}
+PairLookup::PairLookup(const Lookup& lookup, std::vector<PairSubtable> subtables)
+    : lookupFlag(lookup.flag), filteringSet(lookup.markFilteringSet), subtables(std::move(subtables)) {}
 
 std::expected<PairLookup, FontError> PairLookup::read(const Lookup& lookup) {
     // GPOS's lookup type 2, Pair Adjustment Positioning.
@@ -208,7 +208,7 @@ std::expected<PairLookup, FontError> PairLookup::read(const Lookup& lookup) {
         }
         subtables.push_back(std::move(*subtable));
     }
-    return PairLookup(lookup.flag, std::move(subtables));
+    return PairLookup(lookup, std::move(subtables));
 }
 
 std::optional<PairAdjustment> PairLookup::adjustment(std::uint16_t left, std::uint16_t right) const {

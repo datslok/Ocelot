@@ -148,9 +148,20 @@ std::vector<std::uint8_t> coverageFormat2(const std::vector<GlyphRange>& ranges)
 std::vector<std::uint8_t> classDefFormat1(std::uint16_t startGlyph, const std::vector<std::uint16_t>& classes);
 std::vector<std::uint8_t> classDefFormat2(const std::vector<GlyphRange>& ranges);
 
-// GDEF version 1.0 (or majorVersion given), its glyph class definition right after the 12-byte header, or a null
-// offset without one.
-FontTable gdefTable(const std::vector<std::uint8_t>& glyphClassDef, std::uint16_t majorVersion = 1);
+// GDEF's parts a test sets; an empty class definition is written as a null offset, as are mark glyph sets without a
+// value. The header is version 1.0's 12 bytes, 1.2's 14 or 1.3's 18 by minorVersion; markGlyphSets are written
+// whatever it says.
+struct GdefFields {
+    std::vector<std::uint8_t> glyphClassDef = {};
+    std::vector<std::uint8_t> markAttachClassDef = {};
+    // Each set's Coverage table, after the MarkGlyphSets header and its Offset32s.
+    std::optional<std::vector<std::vector<std::uint8_t>>> markGlyphSets = std::nullopt;
+    std::uint16_t majorVersion = 1;
+    std::uint16_t minorVersion = 0;
+};
+
+// GDEF of these fields, each table after the header in the order above.
+FontTable gdefTable(const GdefFields& fields);
 
 // A script of a GPOS or GSUB table: its tag and its default language system's feature indices, or none.
 struct LayoutScript {

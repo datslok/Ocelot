@@ -59,11 +59,12 @@ Milestone: a paragraph in a system font, crisp at any size.
     - [x] 5a. The dump: the script's kern lookups, every pair each one kerns, GDEF's glyph classes, `kern` pairs
     - [x] 5b. `GPOS`'s lists to the script's kern lookups; Coverage, ClassDef and GDEF's classes, each checked whole
     - [x] 5c. Pair lookups, formats 1 and 2, behind extensions or not, each checked whole; every DejaVu pair checked
-    - [ ] 5d. Kerning over a run of glyphs: the script's lookups (else `DFLT`) in order, marks skipped as flags say
+    - [x] 5d. Kerning over a run: the script's lookups (else `DFLT`), in order; glyphs skipped by GDEF as flags say
     - [ ] 5e. `kern` format 0, both headers, when `GPOS` has no kerning for the script; every DejaVu pair checked
   - [ ] 6. `platform/`: system fonts listed by DirectWrite, files mapped read-only; Windows' own fonts read in a test
 - [ ] Glyph rasterizer with anti-aliasing (quadratic outlines, coverage), glyph cache; hot files at `-O2` in debug
 - [ ] Latin shaping (kerning), line breaking (UAX 14): one derived class a character, measured against four lookups
+  - [ ] Glyph classes from General_Category when a font has no GDEF's, as HarfBuzz, so kerning skips marks
 
 ## Phase 2: HTML
 

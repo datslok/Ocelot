@@ -107,6 +107,17 @@ TEST(layoutTableJoinsFeatures) {
     CHECK_EQUAL(gpos.lookupCount(), 4);
 }
 
+// A script is listed whatever its features, even with no default language system.
+TEST(layoutTableHasScript) {
+    const GposFont font(
+        test::layoutTable({{.tag = "latn", .defaultFeatures = std::vector<std::uint16_t>{}}, {.tag = "cyrl"}}, {}, {}));
+    const text::LayoutTable gpos = font.read();
+    CHECK(gpos.hasScript(text::tagOf("latn")));
+    CHECK(gpos.hasScript(text::tagOf("cyrl")));
+    CHECK(!gpos.hasScript(text::tagOf("grek")));
+    CHECK(!gpos.hasScript(text::tagOf("DFLT")));
+}
+
 // The first record of a tag listed twice decides.
 TEST(layoutTableFirstScriptRecordWins) {
     const GposFont font(
