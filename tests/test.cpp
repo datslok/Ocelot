@@ -2,6 +2,7 @@
 
 #include "progress.h"
 #include "reference_picture.h"
+#include "test_settings.h"
 
 #include <algorithm>
 #include <chrono>
@@ -121,6 +122,23 @@ bool report(const test::Test& test, const test::Outcome& outcome) {
     return false;
 }
 
+// Each "--set key=value" taken out of the arguments, in order.
+std::vector<core::SettingEntry> takeSetOptions(std::vector<std::string_view>& arguments) {
+    std::vector<core::SettingEntry> entries;
+    for (auto at = arguments.begin(); at != arguments.end();) {
+        if (*at != "--set") {
+            ++at;
+            continue;
+        }
+        if (at + 1 == arguments.end()) {
+            throw std::invalid_argument("--set needs key=value");
+        }
+        entries.push_back(core::parseSetOption(*(at + 1)));
+        at = arguments.erase(at, at + 2);
+    }
+    return entries;
+}
+
 // The test runner's own clock: timing tests is not the engine, so rule 10's clock interface does not apply here.
 double secondsSince(std::chrono::steady_clock::time_point start) {
     return std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
@@ -128,13 +146,20 @@ double secondsSince(std::chrono::steady_clock::time_point start) {
 
 } // namespace
 
-// tests.exe [--times] [--save-references] [name...]: runs every test, or those whose names contain one of the given
-// parts, with the progress bar on the window. --times lists the slowest tests after; --save-references saves the
-// pictures reference checks see as their references (ninja reftest-save). Exit code 1 on failure.
+// tests.exe [--times] [--save-references] [--set key=value]... [name...]: runs every test, or those whose names
+// contain one of the given parts, with the progress bar on the window. --times lists the slowest tests after;
+// --save-references saves the pictures reference checks see as their references (ninja reftest-save); --set gives
+// tests drawing for the eye other settings. Exit code 1 on failure, or on a --set without key=value.
 int main(int argumentCount, char** arguments) {
     std::vector<std::string_view> wanted(arguments + 1, arguments + argumentCount);
     bool showTimes = std::erase(wanted, "--times") > 0;
     test::setSavingReferences(std::erase(wanted, "--save-references") > 0);
+    try {
+        test::setTestSettings(takeSetOptions(wanted));
+    } catch (const std::invalid_argument& error) {
+        test::print(std::format("{}\n", error.what()));
+        return 1;
+    }
 
     std::vector<test::Test> tests = selectTests(wanted);
     // A filter that matches nothing is a typo, not a pass.

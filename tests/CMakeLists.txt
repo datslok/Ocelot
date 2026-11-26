@@ -94,6 +94,8 @@ add_executable(tests
     reference_picture_test.cpp
     text_line.cpp
     reference_text_test.cpp
+    test_settings.cpp
+    eye_text_test.cpp
     ${CMAKE_BINARY_DIR}/generated/tests/unicode_test_values.cpp
     ${THIRD_PARTY}/font_dumps/ahem.txt
     ${THIRD_PARTY}/font_dumps/dejavu_sans.txt

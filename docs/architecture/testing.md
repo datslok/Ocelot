@@ -32,6 +32,7 @@ Each test is written first and seen to fail, then a planted bug in the code it g
 | `build/debug/tests.exe` | Every test; exit code 1 on any failure |
 | `tests.exe utf8 progress` | Only tests whose names contain one of the words; no match is a failure (a typo, not a pass) |
 | `tests.exe --times` | Afterwards, the 30 slowest tests with their share of the run |
+| `tests.exe --set text.gamma=1.2 eyeText` | Tests drawing for the eye with other settings (`--set key=value`, any number, as `ocelot.exe` takes it); checking tests never read them |
 | `ninja -C build/release reftest-save` | `tests.exe --save-references referenceText`: the reference pictures saved anew; the user's command only (a hook asks first) |
 | `powershell -File tools/visible_tests.ps1` | Builds release and runs every test in a window titled "Ocelot tests" (`-Build debug`, `-Arguments "--times utf8"`) |
 
@@ -44,6 +45,7 @@ Tests run sorted by file and line, the same order every run.
 - **Missing or different:** the test fails, naming the picture saved in `build/<preset>/reftest/<name>.png` and, when the sizes match, a heatmap beside it.
 - **Saving:** after looking at a new picture, `ninja -C build/release reftest-save` makes it the reference (`--save-references`, which makes every check save instead of compare). Only the user runs it.
 - **What is pictured** (`tests/reference_text_test.cpp`): "Hamburgefonstiv 0123" in DejaVu Sans at 9, 12, 16 and 24 px, `#E8E8E8` on `#121212` and black on white, through the glyph cache and Chromium on Windows' gamma and contrast. `test::drawTextLine` (`tests/text_line.h`) places each glyph by its advance, rounded to a quarter pixel, no kerning yet.
+- **For the eye, not references** (`tests/eye_text_test.cpp`): the sample sentence in Segoe UI at 12, 13, 14, 16, 20 and 24 px, light on dark and dark on light, saved as `build/<preset>/eye/segoe_ui_*.png`. Segoe UI differs between Windows versions, so nothing is compared; the test is skipped without it and found through the system font list. `tests/data/eye_text.html` shows Chrome the same words, sizes and colours, to open beside them at 100% zoom; gamma and contrast are tried with `--set`.
 - **The check's own tests** (`tests/reference_picture_test.cpp`) run in a temp folder: missing, saved then matching, differing with a heatmap, a size change.
 
 ## The progress bar
