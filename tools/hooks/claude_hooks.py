@@ -171,6 +171,19 @@ def main_branch_problem(command_line, branch, merging):
     return None
 
 
+# Why a commit on a feature branch skips the roadmap, or None. Each step's commit ticks or rewrites its line, and a
+# step split midway lists its pieces first (CLAUDE.md rule 2), so code changed without ROADMAP.md is blocked. Merges
+# bring commits that passed already; main has its own check (main_branch_problem).
+def roadmap_problem(changed, branch, merging):
+    if branch == "main" or merging or "ROADMAP.md" in changed:
+        return None
+    code = [path for path in changed if is_described_code(path, ())]
+    if not code:
+        return None
+    return (f"This commit changes code ({', '.join(code[:MOST_NAMED])}) but not ROADMAP.md: tick or rewrite the "
+            "step's line, or list the piece it finishes under its step first (CLAUDE.md rule 2).")
+
+
 # Runs git in the repo and returns its output, or "" when git fails.
 def git(*arguments):
     # UTF-8 as the docs are, not the Windows code page.
@@ -365,10 +378,13 @@ def check_copies(event):
 def check_commands(event):
     command_line = event.get("tool_input", {}).get("command", "")
     problem = forbidden_flags(command_line)
-    if problem is None and any(name in ("commit", "merge") for name, _ in git_subcommands(command_line)):
+    subcommands = [name for name, _ in git_subcommands(command_line)]
+    if problem is None and ("commit" in subcommands or "merge" in subcommands):
         branch = git("rev-parse", "--abbrev-ref", "HEAD")
         merging = git("rev-parse", "-q", "--verify", "MERGE_HEAD") != ""
         problem = main_branch_problem(command_line, branch, merging)
+        if problem is None and "commit" in subcommands:
+            problem = roadmap_problem(changed_paths(), branch, merging)
     if problem is not None:
         block(problem)
     question = slow_run(command_line)

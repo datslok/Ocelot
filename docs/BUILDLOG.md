@@ -105,3 +105,8 @@ When a roadmap item is ticked off, add its story here in the same branch (at mos
 - The user asked whether anything keeps the README true; nothing checked its content against the program. The user picked the docs check reading the program's own lists (option A) over a C++ test reading the README: options from `launch_options.cpp`'s printed list, keys from the settings-keys test.
 - 6 tests (62 for the docs check now), 4 of 5 plants caught; a guard skipping the check without the program's files was dead code (nothing to compare reports nothing anyway) and was removed. Planted in the real README, a missing `--hidden` row and a misspelt key were both named with their line.
 
+
+### `roadmap-check` (Nov 26, 2026)
+
+- On `unicode-data`, substep 2 was split into 2a and 2b and substep 3 into 3a and 3b only in chat, and the 3a commit changed code without touching `ROADMAP.md`; the user found the pieces missing. Rule 2 already said new work goes on the roadmap first, but nothing checked it.
+- Now the `commands` hook blocks a commit on a feature branch that changes code but not `ROADMAP.md`, and rule 2 names a step split midway. The hook cannot see a split announced only in chat; the rule covers that moment. 4 tests; a planted bug (the roadmap's own change ignored) was caught.
