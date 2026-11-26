@@ -1,5 +1,5 @@
-"""Tests of tools/generate_unicode.py's reading of UCD range files. What it writes is checked by the C++ test of the
-trie it makes, tests/code_point_trie_test.cpp, every code point.
+"""Tests of tools/generate_unicode.py's reading of UCD range files and the names it writes. The tries it makes are
+checked by the C++ tests, every code point: tests/code_point_trie_test.cpp and tests/unicode_properties_test.cpp.
 
 Run from the repo root: python -I tools/test_generate_unicode.py
 """
@@ -17,7 +17,11 @@ HEADER = "# @missing: 0000..10FFFF; Other\n"
 
 
 def parse(text):
-    return generate_unicode.parse_ranges(text, "test.txt")
+    return generate_unicode.enumerated_ranges(text, "test.txt")
+
+
+def parse_binary(text, property_name):
+    return generate_unicode.binary_ranges(text, "test.txt", property_name)
 
 
 class Reading(unittest.TestCase):
@@ -34,9 +38,43 @@ class Reading(unittest.TestCase):
         ranges = parse(HEADER + "0041 ; B\n0042 ; A\n0043 ; B\n")
         self.assertEqual(generate_unicode.value_names(ranges), ["Other", "B", "A"])
 
+    # A file without @missing lines, as DerivedGeneralCategory.txt, lists every code point itself.
+    def test_every_code_point_listed(self):
+        ranges = parse("0000..0040 ; Cc\n0041..10FFFF ; Lu\n")
+        self.assertEqual(generate_unicode.value_names(ranges), ["Cc", "Lu"])
+
     def test_camel_case(self):
         self.assertEqual(generate_unicode.camel_case("unicode_test_values", capitalize_first=True), "UnicodeTestValues")
         self.assertEqual(generate_unicode.camel_case("line_break", capitalize_first=False), "lineBreak")
+
+
+# One binary property out of a file naming several, as emoji-data.txt: its lines are Yes, every other code point No.
+class Binary(unittest.TestCase):
+    TEXT = "00A9 ; Extended_Pictographic # (c)\n0023 ; Emoji\n1F000..1F0FF ; Extended_Pictographic\n"
+
+    def test_only_that_property(self):
+        ranges = parse_binary(self.TEXT, "Extended_Pictographic")
+        self.assertEqual(ranges, [(0, 0x10FFFF, "No"), (0xA9, 0xA9, "Yes"), (0x1F000, 0x1F0FF, "Yes")])
+        self.assertEqual(generate_unicode.value_names(ranges), ["No", "Yes"])
+
+    # A misspelt property would give a table of No everywhere.
+    def test_property_not_in_the_file(self):
+        with self.assertRaises(GenerateError):
+            parse_binary(self.TEXT, "Extended_Pictograph")
+
+
+# The names the C++ uses: a function a property, the enumerators spelt as the file spells its values (rule 4).
+class Header(unittest.TestCase):
+    def test_enumerated(self):
+        header = generate_unicode.write_header("line_break", ["XX", "AL", "ZWJ"], "LineBreak.txt", binary=False)
+        self.assertIn("enum class LineBreak : std::uint8_t {\n    XX,\n    AL,\n    ZWJ,\n};", header)
+        self.assertIn("inline LineBreak lineBreak(char32_t codePoint) {", header)
+        self.assertIn('lineBreakNames{"XX", "AL", "ZWJ"}', header)
+
+    def test_binary(self):
+        header = generate_unicode.write_header("extended_pictographic", ["No", "Yes"], "emoji-data.txt", binary=True)
+        self.assertIn("inline bool isExtendedPictographic(char32_t codePoint) {", header)
+        self.assertNotIn("enum class", header)
 
 
 class Refused(unittest.TestCase):
@@ -44,8 +82,8 @@ class Refused(unittest.TestCase):
         with self.assertRaises(GenerateError):
             parse(text)
 
-    def test_no_missing_line(self):
-        self.assert_refused("0041 ; Upper\n")
+    def test_code_point_left_out(self):
+        self.assert_refused("0000..0040 ; Cc\n0042..10FFFF ; Lu\n")
 
     def test_missing_line_not_covering_everything(self):
         self.assert_refused("# @missing: 0000..FFFF; Other\n")
@@ -67,6 +105,10 @@ class Refused(unittest.TestCase):
 
     def test_extra_field(self):
         self.assert_refused(HEADER + "0041 ; Upper ; More\n")
+
+    # Values become C++ enumerators as written, so each must be a name.
+    def test_value_not_a_name(self):
+        self.assert_refused(HEADER + "0041 ; Upper Case\n")
 
 
 if __name__ == "__main__":

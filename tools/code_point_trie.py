@@ -58,19 +58,42 @@ def find_high_start(values):
     return high_start
 
 
+def _overlap(data, block):
+    """How many of block's first values equal data's last ones, short of the whole block."""
+    for length in range(len(block) - 1, 0, -1):
+        if data.endswith(block[:length]):
+            return length
+    return 0
+
+
 class _BlockStore:
-    """The data array, each distinct block of 64 values stored once."""
+    """The data array, compacted as ICU's builder does (umutablecptrie.cpp: a hash of every data offset, getOverlap):
+    a block already anywhere in the data, not only at a block boundary, is read from there; a new one starts inside
+    the end of the data where they match. The lookup reads offset + (c & 63) whatever the offset, so it is unchanged.
+    """
 
     def __init__(self):
-        self.data = []
+        self.data = bytearray()
+        # Blocks already placed, so a repeat skips the search.
         self.offsets = {}
 
     def add(self, block, share=True):
-        if share and block in self.offsets:
+        block = bytes(block)
+        if not share:
+            return self._append(block, 0)
+        if block in self.offsets:
             return self.offsets[block]
-        offset = len(self.data)
-        self.data.extend(block)
-        self.offsets.setdefault(block, offset)
+        found = self.data.find(block)
+        offset = found if found != -1 else self._append(block, _overlap(self.data, block))
+        self.offsets[block] = offset
+        return offset
+
+    def _append(self, block, overlap):
+        offset = len(self.data) - overlap
+        # Stops early: once past what 16-bit offsets reach, every later search would only grow slower.
+        if offset >= OFFSET_LIMIT:
+            raise TrieError(f"data passes {OFFSET_LIMIT} values: block offsets pass 16 bits")
+        self.data += block[overlap:]
         return offset
 
 
@@ -113,7 +136,8 @@ def build(values):
             index.extend(chunk)
         chunks.append(chunk_offsets[chunk])
 
-    trie = CodePointTrie(index=index, chunks=chunks, data=store.data, high_start=high_start, high_value=values[-1])
+    data = list(store.data)
+    trie = CodePointTrie(index=index, chunks=chunks, data=data, high_start=high_start, high_value=values[-1])
     _check_offsets(trie)
     return trie
 

@@ -75,7 +75,7 @@ class EveryCodePoint(TrieTest):
         self.assertEqual(trie.high_start, 0xE0000)
 
 
-class Layout(unittest.TestCase):
+class Layout(TrieTest):
     # Identical blocks are stored once: two far-apart copies of one pattern add one block, not two.
     def test_blocks_shared(self):
         pattern = list(range(64))
@@ -83,8 +83,20 @@ class Layout(unittest.TestCase):
         values[0x1000:0x1040] = pattern
         values[0x5000:0x5040] = pattern
         trie = code_point_trie.build(values)
-        # ASCII's two blocks, the zero block shared with them, and one copy of the pattern.
-        self.assertEqual(len(trie.data), 3 * 64)
+        # ASCII's two blocks of zeros, then the pattern once; its leading 0 overlaps the zeros before it.
+        self.assertEqual(len(trie.data), 128 + 63)
+
+    # As ICU's builder (umutablecptrie.cpp, getOverlap and its hash of every data offset): a new block starts inside
+    # the end of the data where they match, and a block already in the data anywhere, not only at a block boundary,
+    # is read from there.
+    def test_blocks_overlap_and_found_anywhere(self):
+        values = [0] * CODE_POINT_LIMIT
+        values[0x1000:0x1040] = [0] * 32 + [1] * 32
+        values[0x1040:0x1080] = [1] * 32 + [2] * 32
+        values[0x2000:0x2040] = [0] * 16 + [1] * 32 + [2] * 16
+        trie = self.assert_every_code_point(values)
+        # ASCII's 128 zeros, 32 ones overlapping them, 32 twos overlapping the ones; the block at U+2000 is inside.
+        self.assertEqual(len(trie.data), 128 + 32 + 32)
 
     # ASCII is read straight from data, even when its second block equals its first and could have been shared.
     def test_ascii_direct(self):
