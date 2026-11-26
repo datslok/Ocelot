@@ -1,6 +1,7 @@
 #include "test.h"
 
 #include "progress.h"
+#include "reference_picture.h"
 
 #include <algorithm>
 #include <chrono>
@@ -127,11 +128,13 @@ double secondsSince(std::chrono::steady_clock::time_point start) {
 
 } // namespace
 
-// tests.exe [--times] [name...]: runs every test, or those whose names contain one of the given parts, with the
-// progress bar on the window. --times lists the slowest tests after. Exit code 1 on failure.
+// tests.exe [--times] [--save-references] [name...]: runs every test, or those whose names contain one of the given
+// parts, with the progress bar on the window. --times lists the slowest tests after; --save-references saves the
+// pictures reference checks see as their references (ninja reftest-save). Exit code 1 on failure.
 int main(int argumentCount, char** arguments) {
     std::vector<std::string_view> wanted(arguments + 1, arguments + argumentCount);
     bool showTimes = std::erase(wanted, "--times") > 0;
+    test::setSavingReferences(std::erase(wanted, "--save-references") > 0);
 
     std::vector<test::Test> tests = selectTests(wanted);
     // A filter that matches nothing is a typo, not a pass.

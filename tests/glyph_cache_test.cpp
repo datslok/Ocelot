@@ -1,10 +1,8 @@
 #include "font_dump.h"
+#include "opened_font.h"
 #include "test.h"
 
-#include "base/byte_view.h"
-#include "text/character_map.h"
 #include "text/flatten.h"
-#include "text/font.h"
 #include "text/glyph_cache.h"
 #include "text/glyph_data.h"
 #include "text/glyph_outline.h"
@@ -19,32 +17,12 @@
 
 namespace {
 
-// A test font opened for the cache. Ahem's X is its em square, so at 10 px its mask is 10 by 10.
-struct OpenedFont {
-    explicit OpenedFont(const test::TestFont& testFont)
-        : bytes(test::readFontBytes(testFont)), font(*text::openFont(base::ByteView(bytes))),
-          glyphs(*text::GlyphData::read(font)), map(*text::readCharacterMap(font)) {}
-
-    std::uint16_t glyph(char32_t character) const {
-        return map.glyphFor(character);
-    }
-
-    std::uint16_t unitsPerEm() const {
-        return font.head.unitsPerEm;
-    }
-
-    std::vector<std::uint8_t> bytes;
-    text::Font font;
-    text::GlyphData glyphs;
-    text::CharacterMap map;
-};
-
 text::GlyphKey keyOf(std::uint16_t glyph, std::uint32_t pixels, std::uint8_t phase = 0, text::FaceId face = 0) {
     return {.face = face, .size = pixels * text::sizeUnitsPerPixel, .glyph = glyph, .phase = phase};
 }
 
 // The glyph drawn straight by flatten and the rasterizer, the cache's answer to compare against.
-text::GlyphMask drawnDirectly(const OpenedFont& font, std::uint16_t glyph, double pixels, std::int32_t phase) {
+text::GlyphMask drawnDirectly(const test::OpenedFont& font, std::uint16_t glyph, double pixels, std::int32_t phase) {
     text::GlyphOutline outline;
     if (!font.glyphs.outline(glyph, outline)) {
         test::recordFailure(__FILE__, __LINE__, "glyph refused");
@@ -69,10 +47,11 @@ bool sameMask(const text::GlyphMask& actual, const text::GlyphMask& expected) {
            actual.height == expected.height && actual.coverage == expected.coverage;
 }
 
-// Ahem's X at 10 px: 100 coverage bytes and the entry.
+// Ahem's X is its em square: at 10 px, 100 coverage bytes, and the entry.
 constexpr std::uint64_t tenPixelSquareCost = 100 + text::glyphEntryOverheadBytes;
 
-bool maskThrows(text::GlyphCache& cache, const text::GlyphKey& key, const OpenedFont& font, std::uint16_t unitsPerEm) {
+bool maskThrows(text::GlyphCache& cache, const text::GlyphKey& key, const test::OpenedFont& font,
+                std::uint16_t unitsPerEm) {
     try {
         cache.mask(key, font.glyphs, unitsPerEm);
     } catch (const std::invalid_argument&) {
@@ -84,7 +63,7 @@ bool maskThrows(text::GlyphCache& cache, const text::GlyphKey& key, const Opened
 } // namespace
 
 TEST(glyphCacheMissesThenHits) {
-    const OpenedFont ahem(test::ahem);
+    const test::OpenedFont ahem(test::ahem);
     text::GlyphCache cache(1 << 20);
     const std::uint16_t square = ahem.glyph(U'X');
     CHECK(sameMask(cache.mask(keyOf(square, 10), ahem.glyphs, ahem.unitsPerEm()), drawnDirectly(ahem, square, 10, 0)));
@@ -101,7 +80,7 @@ TEST(glyphCacheMissesThenHits) {
 
 // 10.5 px is 672 sixty-fourths; phase 2 is half a pixel right.
 TEST(glyphCacheDrawsTheKeysSizeAndPhase) {
-    const OpenedFont dejaVu(test::dejaVuSans);
+    const test::OpenedFont dejaVu(test::dejaVuSans);
     text::GlyphCache cache(1 << 20);
     const std::uint16_t letter = dejaVu.glyph(U'a');
     const text::GlyphKey key = {.face = 0, .size = 672, .glyph = letter, .phase = 2};
@@ -110,7 +89,7 @@ TEST(glyphCacheDrawsTheKeysSizeAndPhase) {
 }
 
 TEST(glyphCacheKeepsEachPartOfTheKeyApart) {
-    const OpenedFont ahem(test::ahem);
+    const test::OpenedFont ahem(test::ahem);
     text::GlyphCache cache(1 << 20);
     const std::uint16_t square = ahem.glyph(U'X');
     const std::vector<text::GlyphKey> keys = {keyOf(square, 10), keyOf(square, 10, 0, 1), keyOf(square, 11),
@@ -129,7 +108,7 @@ TEST(glyphCacheKeepsEachPartOfTheKeyApart) {
 // Room for four squares: faces 1 to 4 fill it, face 1 is used again, so face 5 pushes out 2 and 3, the least
 // recently used, two at once to free a quarter, though one would make room.
 TEST(glyphCacheDropsTheLeastRecentlyUsedAQuarterAtOnce) {
-    const OpenedFont ahem(test::ahem);
+    const test::OpenedFont ahem(test::ahem);
     text::GlyphCache cache(4 * tenPixelSquareCost);
     const std::uint16_t square = ahem.glyph(U'X');
     for (text::FaceId face = 1; face <= 4; ++face) {
@@ -152,7 +131,7 @@ TEST(glyphCacheDropsTheLeastRecentlyUsedAQuarterAtOnce) {
 }
 
 TEST(glyphCacheStaysWithinItsBudget) {
-    const OpenedFont dejaVu(test::dejaVuSans);
+    const test::OpenedFont dejaVu(test::dejaVuSans);
     constexpr std::uint64_t budget = 5000;
     text::GlyphCache cache(budget);
     bool within = true;
@@ -169,7 +148,7 @@ TEST(glyphCacheStaysWithinItsBudget) {
 
 // Ahem's glyph 0 is 750 by 800 units on the baseline: 240 by 256 px at 320 px, kept; at 321 px 257 tall, not.
 TEST(glyphCacheDrawsButDoesNotKeepBigGlyphs) {
-    const OpenedFont ahem(test::ahem);
+    const test::OpenedFont ahem(test::ahem);
     text::GlyphCache cache(1 << 20);
     const text::GlyphMask& tallest = cache.mask(keyOf(0, 320), ahem.glyphs, ahem.unitsPerEm());
     CHECK_EQUAL(tallest.height, text::maxCachedSide);
@@ -182,7 +161,7 @@ TEST(glyphCacheDrawsButDoesNotKeepBigGlyphs) {
 }
 
 TEST(glyphCacheDrawsButDoesNotKeepWhatOutgrowsTheBudget) {
-    const OpenedFont ahem(test::ahem);
+    const test::OpenedFont ahem(test::ahem);
     text::GlyphCache cache(tenPixelSquareCost - 1);
     const std::uint16_t square = ahem.glyph(U'X');
     CHECK(sameMask(cache.mask(keyOf(square, 10), ahem.glyphs, ahem.unitsPerEm()), drawnDirectly(ahem, square, 10, 0)));
@@ -192,7 +171,7 @@ TEST(glyphCacheDrawsButDoesNotKeepWhatOutgrowsTheBudget) {
 
 // A size of 67 million px puts points past the rasterizer's limit: nothing drawn, and kept so, not tried again.
 TEST(glyphCacheKeepsRefusalsEmpty) {
-    const OpenedFont ahem(test::ahem);
+    const test::OpenedFont ahem(test::ahem);
     text::GlyphCache cache(1 << 20);
     const std::uint16_t square = ahem.glyph(U'X');
     cache.mask(keyOf(square, 300), ahem.glyphs, ahem.unitsPerEm());
@@ -211,7 +190,7 @@ TEST(glyphCacheKeepsRefusalsEmpty) {
 }
 
 TEST(glyphCacheClearDropsEverything) {
-    const OpenedFont ahem(test::ahem);
+    const test::OpenedFont ahem(test::ahem);
     text::GlyphCache cache(1 << 20);
     const std::uint16_t square = ahem.glyph(U'X');
     cache.mask(keyOf(square, 10), ahem.glyphs, ahem.unitsPerEm());
@@ -225,7 +204,7 @@ TEST(glyphCacheClearDropsEverything) {
 
 // Four squares, 1168 bytes, into 600: down to 450 leaves one, the most recently used.
 TEST(glyphCacheSetBudgetDropsTheOldest) {
-    const OpenedFont ahem(test::ahem);
+    const test::OpenedFont ahem(test::ahem);
     text::GlyphCache cache(1 << 20);
     const std::uint16_t square = ahem.glyph(U'X');
     for (text::FaceId face = 1; face <= 4; ++face) {
@@ -241,7 +220,7 @@ TEST(glyphCacheSetBudgetDropsTheOldest) {
 }
 
 TEST(glyphCacheRefusesTheCallersMistakes) {
-    const OpenedFont ahem(test::ahem);
+    const test::OpenedFont ahem(test::ahem);
     text::GlyphCache cache(1 << 20);
     const std::uint16_t square = ahem.glyph(U'X');
     CHECK(maskThrows(cache, keyOf(square, 10, text::phaseCount), ahem, ahem.unitsPerEm()));
