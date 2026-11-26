@@ -50,7 +50,13 @@ Milestone: a paragraph in a system font, crisp at any size.
   - [x] 3. `unicode/`: Line_Break, East_Asian_Width, General_Category, Extended_Pictographic; every code point checked
     - [x] 3a. The generator: ICU's block compaction, files listing every code point, one binary property, typed lookups
     - [x] 3b. The four tables built into `unicode/`, every code point checked against the UCD files
-- [ ] TrueType/OpenType parser (`cmap`, `glyf`, `loca`, `hmtx`, `kern`, `GPOS` pairs)
+- [ ] TrueType/OpenType parser (`cmap`, `glyf`, `loca`, `hmtx`, `kern`, `GPOS` pairs): `truetype`, [plan](docs/research/FONTS.md)
+  - [ ] 1. Test fonts: Ahem and DejaVu Sans fetched by SHA-256; `tools/dump_font.py` writes fontTools' values as test data
+  - [ ] 2. `text/`: a bounds-checked big-endian reader, the table directory, collections; `head`, `hhea`, `maxp`, `OS/2`
+  - [ ] 3. `cmap` formats 4 and 12, the subtable picked in the spec's order; every mapping checked against fontTools
+  - [ ] 4. `loca`, `glyf`, `hmtx`: simple and composite glyphs as quadratic outlines, with limits; every glyph checked
+  - [ ] 5. Kerning: `GPOS` pairs (Coverage, ClassDef, extension, GDEF marks), else `kern` format 0; every pair checked
+  - [ ] 6. `platform/`: system fonts listed by DirectWrite, files mapped read-only; Windows' own fonts read in a test
 - [ ] Glyph rasterizer with anti-aliasing (quadratic outlines, coverage), glyph cache; hot files at `-O2` in debug
 - [ ] Latin shaping (kerning), line breaking (UAX 14): one derived class a character, measured against four lookups
 
