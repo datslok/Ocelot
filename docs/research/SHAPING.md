@@ -60,5 +60,5 @@ All 166 faces in `C:\Windows\Fonts` and the user's fonts, read with fontTools; f
 ## What Ocelot takes (the user's picks)
 
 - **Every feature CSS requires,** in pieces each standing alone: a run with kerning, glyph classes without GDEF, GSUB types 1, 2, 4, then 5 and 6, GPOS mark attachment with HarfBuzz's fallback and composition.
-- **HarfBuzz as the tests' oracle,** `uharfbuzz` fetched by SHA-256 as fontTools, beside hand-built fonts for edge cases; never in the engine.
+- **HarfBuzz as the tests' oracle,** beside hand-built fonts for edge cases; never in the engine. Its 15.2.0 release fetched by SHA-256 (GitHub's for the asset) and its one-file source `src/harfbuzz.cc` built as a library only the tests link: 23 s at `-O0`, no configuration needed. Not `uharfbuzz` as first planned: PyPI's Windows wheels load only in python.org's Python, not MSYS2's (`mingw_x86_64_ucrt_gnu`), and MSYS2's own package is not pinned.
 - **Firefox's word cache:** words up to 32 characters per font, its budget in the settings.

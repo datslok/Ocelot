@@ -81,6 +81,8 @@ add_executable(tests
     pair_lookup_test.cpp
     kern_table_test.cpp
     kerning_test.cpp
+    harfbuzz_shaper.cpp
+    harfbuzz_shaper_test.cpp
     flatten_test.cpp
     rasterizer_test.cpp
     exact_coverage.cpp
@@ -111,6 +113,7 @@ target_link_libraries(tests PRIVATE
     core
     platform
     app
+    harfbuzz
 )
 target_include_directories(tests PRIVATE ${CMAKE_BINARY_DIR}/generated)
 # The values past a plain list: where the repo is, so tests read their data files from wherever tests.exe starts

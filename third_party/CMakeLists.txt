@@ -25,4 +25,13 @@ execute_process(
     COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_SOURCE_DIR}/tools/fetch_break_machines.py ${CMAKE_SOURCE_DIR}/build/third_party
     COMMAND_ERROR_IS_FATAL ANY
 )
+# HarfBuzz, the shaping tests' oracle (docs/research/SHAPING.md): its one-file source, linked by the tests only.
+execute_process(
+    COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_SOURCE_DIR}/tools/fetch_harfbuzz.py ${CMAKE_SOURCE_DIR}/build/third_party
+    COMMAND_ERROR_IS_FATAL ANY
+)
 add_subdirectory(${CMAKE_SOURCE_DIR}/build/third_party/SDL ${CMAKE_BINARY_DIR}/SDL EXCLUDE_FROM_ALL SYSTEM)
+add_library(harfbuzz STATIC EXCLUDE_FROM_ALL
+    ${CMAKE_SOURCE_DIR}/build/third_party/harfbuzz/src/harfbuzz.cc
+)
+target_include_directories(harfbuzz SYSTEM PUBLIC ${CMAKE_SOURCE_DIR}/build/third_party/harfbuzz/src)

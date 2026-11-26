@@ -1,6 +1,6 @@
 # Build
 
-Covers: `CMakeLists.txt`, `CMakePresets.json`, `.clang-format`, `third_party/`, `tools/fetch.py`, `tools/fetch_sdl.py`, `tools/fetch_ucd.py`, `tools/fetch_fonttools.py`, `tools/fetch_fonts.py`, `tools/fetch_break_machines.py`, `tools/test_fetch.py`
+Covers: `CMakeLists.txt`, `CMakePresets.json`, `.clang-format`, `third_party/`, `tools/fetch.py`, `tools/fetch_sdl.py`, `tools/fetch_ucd.py`, `tools/fetch_fonttools.py`, `tools/fetch_fonts.py`, `tools/fetch_break_machines.py`, `tools/fetch_harfbuzz.py`, `tools/test_fetch.py`
 
 How the code becomes `ocelot.exe` and `tests.exe`. Commands: CLAUDE.md, "Build and test". Why CMake and Ninja over a makefile or Meson: `docs/BUILDLOG.md`, Planning.
 
@@ -44,12 +44,13 @@ Others' code and data come from pinned releases, not from MSYS2, so every machin
 | fontTools 4.69.1 (the pure-Python `.whl`, a zip), for the font tests only | `tools/fetch_fonttools.py` | `build/third_party/fonttools` | PyPI's, for the wheel | `docs/research/FONTS.md`; `docs/architecture/text.md` |
 | Ahem (WPT at a pinned commit, one `.ttf`) and DejaVu Sans 2.37 (`.zip`), test fonts | `tools/fetch_fonts.py` | `build/third_party/fonts/<font>` | Our first download: neither publishes one; each size matched the source's listing | `docs/research/FONTS.md`, "Fonts to test with" |
 | Unicode's line-breaking state machine, PRI #555's 18.0 draft (three `.txt`, data only) | `tools/fetch_break_machines.py` | `build/third_party/break_machines/<file>` | Our first download, identical to ICU4X's copies; a draft that changes fails it | `docs/research/LINE_BREAKING.md` |
+| HarfBuzz 15.2.0 (`.tar.xz`), the shaping tests' oracle only | `tools/fetch_harfbuzz.py` | `build/third_party/harfbuzz` | GitHub's, for the release asset | `docs/research/SHAPING.md`; `docs/architecture/shaping.md` |
 
 - **Fetched at configure time:** `third_party/CMakeLists.txt` runs each script, shared by every build folder. A script holds only its version, checksum and URL (a list of `fetch.Download`s one of each a file, each in a folder of its own: `fetch_fonts.py`, `fetch_break_machines.py`, through `fetch.fetch_all`); `tools/fetch.py` does the rest, copying a download that is no archive as it is (`unpack_file`). A wrong checksum stops the configure.
-- **Untrusted until checked:** an archive is unpacked only after its checksum passes. A `.tar.gz` through Python's `data` filter, which refuses names leaving the folder, links out of it and device files; a `.zip` only if no name is absolute, holds `..` or a drive (`is_safe_member`). Backslashes need no care: Python's `zipfile` turns them into slashes when it reads a zip on Windows.
+- **Untrusted until checked:** an archive is unpacked only after its checksum passes. A tar (`.gz` or `.xz`, read from the file) through Python's `data` filter, which refuses names leaving the folder, links out of it and device files; a `.zip` only if no name is absolute, holds `..` or a drive (`is_safe_member`). Backslashes need no care: Python's `zipfile` turns them into slashes when it reads a zip on Windows.
 - **A stamp, written last** (`ocelot-version.txt`), says the unpacking finished: a later configure with the same version does nothing, and one that died half-way starts again. Unpacked straight into place, not renamed there: Windows refuses to rename a folder while its virus scanner reads the new files.
-- **Added before our flags:** the root file adds `third_party/` before `-Wall -Wextra` and the `src` include folder, and as `SYSTEM`, so neither our warnings nor its own reach our build. `EXCLUDE_FROM_ALL` builds only what we link: `platform` links `SDL3::SDL3-static`.
-- **Cost:** a fresh configure downloads 23 MB (SDL 15.7 MB, the UCD 5.4 MB, fontTools 1.3 MB, the fonts 0.4 MB), runs SDL's system checks and builds SDL once; nothing after (times: `docs/BUILDLOG.md`, `window`).
+- **Added before our flags:** the root file adds `third_party/` before `-Wall -Wextra` and the `src` include folder, and as `SYSTEM`, so neither our warnings nor its own reach our build. `EXCLUDE_FROM_ALL` builds only what we link: `platform` links `SDL3::SDL3-static`. HarfBuzz has no build of ours to run: `third_party/CMakeLists.txt` lists its one-file source `build/third_party/harfbuzz/src/harfbuzz.cc` as the static library `harfbuzz`, which only `tests` links.
+- **Cost:** a fresh configure downloads 44 MB (HarfBuzz 20.8 MB, most of it its own tests, SDL 15.7 MB, the UCD 5.4 MB, fontTools 1.3 MB, the fonts 0.4 MB), runs SDL's system checks and builds SDL once; HarfBuzz's one file builds with the tests, 23 s at `-O0`; nothing after (times: `docs/BUILDLOG.md`, `window`).
 
 ## `src/app/`
 

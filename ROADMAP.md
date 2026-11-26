@@ -86,7 +86,10 @@ Milestone: a paragraph in a system font, crisp at any size.
   - [x] 3. The breaker: each break, allowed or mandatory, over UTF-16, one at a time; all of `LineBreakTest.txt` passing
   - [x] 4. Speed: one symbol a character measured against four property lookups
 - [ ] Latin shaping, every feature CSS requires: `latin-shaping`, [plan](docs/research/SHAPING.md)
-  - [ ] 1. `uharfbuzz` fetched by SHA-256 as the tests' oracle; a run of text to glyphs, advances and kerning
+  - [ ] 1. HarfBuzz as the tests' oracle; a run of text to glyphs, advances and kerning
+    - [x] 1a. HarfBuzz 15.2.0 fetched by SHA-256, built from its one-file source as a library only the tests link
+    - [ ] 1b. `text::shapeRun`: UTF-16 to glyphs, clusters, advances and kerning; matching HarfBuzz in every test font
+    - [ ] 1c. The tests' text lines drawn shaped; their reference pictures saved again on the user's go
   - [ ] 2. Glyph classes from General_Category when a font has no GDEF's, as HarfBuzz, so kerning skips marks
   - [ ] 3. GSUB single, multiple and ligature substitutions: `ccmp`, `locl`, `rlig`, `liga`, `clig`
   - [ ] 4. GSUB contextual and chained contextual substitutions: `calt`, the rest of `ccmp`

@@ -1,8 +1,7 @@
 """Downloading others' pinned releases, checking them and unpacking them once for every build folder.
 
-Used by tools/fetch_sdl.py, fetch_ucd.py, fetch_fonttools.py, fetch_fonts.py and fetch_break_machines.py, which CMake
-runs at configure time
-(third_party/CMakeLists.txt).
+Used by tools/fetch_sdl.py, fetch_ucd.py, fetch_fonttools.py, fetch_fonts.py, fetch_break_machines.py and
+fetch_harfbuzz.py, which CMake runs at configure time (third_party/CMakeLists.txt).
 Each release lands in its folder with a stamp naming its version; a later run with the same version does nothing.
 Downloads are untrusted until their SHA-256 matches the pinned one (docs/architecture/build.md).
 """
@@ -47,12 +46,13 @@ def top_folder(names):
 
 
 def unpack_tar(archive, target, version):
-    """Unpacks a .tar.gz's top folder as target (SDL's releases hold one). The stamp is written last, so a run that
-    fails half-way leaves none and the next run starts again. Straight into target, no folder renamed: Windows refuses
-    to rename one while the virus scanner still reads the new files."""
+    """Unpacks a tar's top folder as target (SDL's and HarfBuzz's releases hold one), its compression (.gz, .xz) read
+    from the file. The stamp is written last, so a run that fails half-way leaves none and the next run starts again.
+    Straight into target, no folder renamed: Windows refuses to rename one while the virus scanner still reads the new
+    files."""
     if target.exists():
         shutil.rmtree(target)
-    with tarfile.open(archive, "r:gz") as tar:
+    with tarfile.open(archive, "r:*") as tar:
         members = tar.getmembers()
         top = top_folder(member.name for member in members)
         inside = [member for member in members if member.name != top]
