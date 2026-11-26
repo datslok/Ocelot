@@ -62,6 +62,8 @@ The browser's own UI ([WCAG 2.2](https://www.w3.org/TR/WCAG22/)): 1.4.3 text con
 
 - **Layout A by default** (Nov 26, 2026): two rows, the tab strip flush with the top edge, Back in the top-left corner, close in the top-right, the menu at the right edge of the address row.
 - **Vertical tabs as an option:** layout C's side list, with its tab search, switched on in the settings for many tabs.
+- **One search for tabs, history and commands** (layout D): Ctrl+K, open tabs first, then history, then commands with their shortcuts beside them.
+- **Shortcuts taught by feedback** (layout E): holding Ctrl shows each control's keys over it; after a mouse use, a note names the shortcut once.
 - Mock-ups of all five layouts: a design canvas in the user's claude.ai artifacts ("Ocelot UI: designs from the research").
 
 ## Open questions
