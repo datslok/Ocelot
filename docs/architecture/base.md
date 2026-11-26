@@ -2,7 +2,7 @@
 
 Covers: `src/base/`
 
-The lowest layer (`docs/LAYOUT.md`): small pieces every other folder may use, with no dependencies of its own. So far: UTF-8, rects, damage, the pixel buffer, CRC-32, byte views and hashing.
+The lowest layer (`docs/LAYOUT.md`): small pieces every other folder may use, with no dependencies of its own. So far: UTF-8, rects, damage, the pixel buffer, CRC-32, byte views, hashing and the sRGB curve.
 
 ## UTF-8 (`base/utf8.h`)
 
@@ -69,3 +69,7 @@ The picture the engine draws into: rows top-down with no padding, one `Pixel` (`
 ## Hashing (`base/hash.h`)
 
 `Fnv1aHash`: FNV-1a, 64-bit, from GameEngine's core hash header; each byte mixed in by exclusive or, then multiplied by the FNV prime. For cache keys (the glyph cache), as it gives the same hash on every run, unlike an address; not for security, as collisions are easy to make on purpose. `add` hashes a number by its exact bits; structs go field by field, since padding bytes hold anything.
+
+## The sRGB curve (`base/srgb.h`)
+
+`srgbToLinear` and `linearToSrgb`, from GameEngine: a straight line near black, then a 2.4 power, the switch points 0.04045 and 0.0031308 as IEC 61966-2-1. In `float`, as Skia's mask gamma builds its tables with them (`text/mask_gamma.h`); every byte survives the round trip.

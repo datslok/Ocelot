@@ -1,8 +1,8 @@
 # Glyph rasterizer
 
-Covers: `src/text/raster_line`, `src/text/flatten`, `src/text/rasterizer`, `src/text/glyph_cache`, `src/text/text_settings`, `tests/exact_coverage`
+Covers: `src/text/raster_line`, `src/text/flatten`, `src/text/rasterizer`, `src/text/glyph_cache`, `src/text/mask_gamma`, `src/text/text_settings`, `tests/exact_coverage`
 
-Glyph outlines to anti-aliased masks: curves to lines, then coverage, then kept in a cache. Reading the outlines: `text.md`. How other engines rasterize, and why this design: `docs/research/RASTERIZER.md`.
+Glyph outlines to anti-aliased masks: curves to lines, then coverage, kept in a cache, bent for blending. Reading the outlines: `text.md`. How other engines rasterize, and why this design: `docs/research/RASTERIZER.md`.
 
 ## Subpixels (`text/raster_line.h`)
 
@@ -41,9 +41,19 @@ Rasterizing works in integers of 1/256 px (`text::subpixelsPerPixel`), 24.8 fixe
 - **`clear()`** drops every entry and the drawing buffers (up to 1 MB of sums after a big glyph), for a hidden window; nothing calls it until a window draws text.
 - **Cost:** a hit is one hash and a list splice; a miss draws the glyph and copies its mask once. RAM at most the budget plus the drawing buffers; nothing idle.
 
-## Tests (`tests/flatten_test.cpp`, `tests/rasterizer_test.cpp`, `tests/glyph_cache_test.cpp`)
+## Gamma and contrast (`text/mask_gamma.h`)
+
+A plain mix of text and background bytes by coverage looks wrong on sRGB screens (light text on dark thin, dark on light blotchy). `MaskGamma` holds Skia's tables, each coverage byte bent before the plain mix so it looks as a mix in linear light would, with a contrast boost: one lookup a pixel when drawing (`docs/research/RASTERIZER.md`, "Skia's mask gamma").
+
+- **8 tables of 256 bytes** (Skia's `SkTMaskGamma<3, 3, 3>`): `tableFor(color)` picks by the text's luminance (`luminanceOf`, `(r × 54 + g × 183 + b × 19) >> 8`), its top 3 bits.
+- **Each table,** in Skia's order: the background guessed as the text's opposite luminance, the contrast tapered by that background's linear value, the mix in linear light, then the coverage a plain mix of the encoded bytes needs to match it; in `float` as Skia, rounded to the nearest.
+- **Settings:** `text.gamma` (0 the sRGB curve from `base/srgb.h`, else a power below 4) and `text.contrast` (0 to 1); Chromium's Windows values, 0 and 1, by default, to be tuned by eye. Kept in Skia's steps (gamma 1/64 truncated, contrast 1/255 rounded), so equal settings give Skia's very tables. Gamma 1 without contrast is a plain mix. Out of range throws `std::invalid_argument`.
+- **Cost:** 2 KB, built when the settings change (8 × 256 `pow` calls); nothing idle.
+
+## Tests (`tests/flatten_test.cpp`, `tests/rasterizer_test.cpp`, `tests/glyph_cache_test.cpp`, `tests/mask_gamma_test.cpp`)
 
 - **Flattening:** placing (scale, flip, phase, rounding), closing, the line count at each edge of the rule, points on the curve, every line within the bound on curves of every size and direction (sampled in `double`), the limit and refusals; every DejaVu Sans glyph at 16 and 200 px with every contour closed.
 - **Coverage:** exact bytes worked out by hand (fractions of pixels, half a pixel, the box left of and above the pen, holes and both windings, a rectangle over three bands, Ahem's square at a quarter-pixel phase), the limits, hostile lines (2000 random ones, a rectangle 100000 times over).
 - **The oracle** (`tests/exact_coverage.h`): each contour clipped against each pixel's square (Sutherland and Hodgman) in `double`, signed areas added, their size; another way to the same meaning, on the very lines `flatten` made. DejaVu Sans' Latin letters and digits at 9 and 16 px in all four phases, some at 33.3 and 100 px, and a slanted edge across bands, each pixel within one level of it (crossings rounded to subpixels move an edge by under 1/256 px).
 - **The cache:** a miss then a hit giving the rasterizer's own bytes; size and phase drawn as the key says (10.5 px, half a pixel right); each part of the key its own entry; the least recently used out first, two at once where one would do; the budget never passed over 338 DejaVu glyphs; Ahem's glyph 0 kept at exactly 256 px tall and not at 257; masks past the budget drawn, not kept; refusals kept empty; `clear`, `setBudget`, and a bad phase or em refused. FNV-1a against its authors' test vectors (`tests/hash_test.cpp`).
+- **Gamma:** the sRGB curve's known values and every byte's round trip; luminance of white, black and the primaries; the table each colour picks; entries worked out by hand (white and black text at half coverage, with and without contrast, a power of 2); six entries of all eight Chromium-on-Windows tables against Skia's formula in Python; gamma 1 without contrast unchanged; Skia's coarse steps; settings out of range refused.

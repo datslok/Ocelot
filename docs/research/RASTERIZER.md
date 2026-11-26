@@ -50,6 +50,17 @@ How shipped engines turn glyph outlines into anti-aliased pixels, blend them, an
 - **Away from LCD (subpixel) AA:** macOS Mojave dropped it, and WebKit then its "memory-hungry" glyph mask formats ([r239306](https://trac.webkit.org/r239306)); Windows keeps ClearType. LCD masks are 3× larger and need a known opaque background.
 - **Dark by default here:** the three ways weigh light-on-dark and dark-on-light differently, so both need reference pictures and an eye.
 
+## Skia's mask gamma, step by step
+
+Read Nov 26, 2026: [SkMaskGamma.cpp](https://raw.githubusercontent.com/google/skia/main/src/core/SkMaskGamma.cpp), [SkMaskGamma.h](https://raw.githubusercontent.com/google/skia/main/src/core/SkMaskGamma.h), [SkScalerContext.h](https://raw.githubusercontent.com/google/skia/main/src/core/SkScalerContext.h) and `.cpp`, [SkColorData.h](https://raw.githubusercontent.com/google/skia/main/src/core/SkColorData.h), [SkTypes.h](https://raw.githubusercontent.com/google/skia/main/include/core/SkTypes.h), Chromium's [skia/BUILD.gn](https://raw.githubusercontent.com/chromium/chromium/main/skia/BUILD.gn) and [font_util_win.cc](https://raw.githubusercontent.com/chromium/chromium/main/ui/gfx/font_util_win.cc).
+
+- **Tables:** `SkTMaskGamma<3, 3, 3>`, so 8 tables of 256 bytes; 2 bits made Chrome's UI "too green". Table i is built for the luminance i's 3 bits repeated to 8 (`sk_t_scale255`: 1 gives 36, 7 gives 255).
+- **Building one** (`SkTMaskGamma_build_correcting_lut`), in `float`: src = lum / 255, its linear `linSrc`; the background guessed as dst = 1 − src, its linear `linDst`; contrast × linDst (fading to 0 as text nears white). Each coverage a = i / 255 gets a + (1 − a) × contrast × a; then out = encode(linSrc × a + (1 − a) × linDst), and the entry is round(255 × (out − dst) / (src − dst)), undoing the plain mix the blit will do. When |src − dst| < 1/256 (mid grey), only the contrast is applied.
+- **Curves:** gamma 0 is the sRGB curve, 1 linear, else a power. Rounding is floor(x + 0.5); the byte is cast unclamped (only asserted).
+- **Settings kept coarse:** gamma in 1/64 (truncated), contrast in 1/255 (rounded); gamma 1 with contrast 0 skips the tables.
+- **A8 text's luminance:** `(r × 54 + g × 183 + b × 19) >> 8` (BT.709 in 1.8 fixed point); its top 3 bits pick the table. Each coverage byte becomes `table[coverage]`, then a plain mix on the encoded bytes.
+- **Defaults:** Skia's are sRGB with contrast 0.5; Chromium on Windows sRGB with contrast 1.0, Linux 1.2 and 0.2, Android 1.4 and 0, macOS sRGB and 0. Chromium on Windows reads DirectWrite's gamma and contrast only when the user has set them in the registry (behind a feature flag), as DirectWrite's defaults do not match Skia's.
+
 ## Glyph caches
 
 - **Skia's strike cache** ([SkStrikeCache.h](https://raw.githubusercontent.com/google/skia/main/src/core/SkStrikeCache.h)): 2 MiB and 2048 strikes by default; a strike is one (font, size, matrix, flags), found by a hashed descriptor; least recently used out first, at least 25% at a time ("no small purges!"). Within a strike, a glyph is its 16-bit id plus 2 + 2 phase bits; images in an arena.
@@ -93,7 +104,7 @@ No font engine or anti-aliased rasterizer: its CPU triangle filler (`src/render/
 - **Option C, dense integers:** font-rs's buffer and one running sum, in fixed point, so the same bits come out everywhere, SIMD later included. Curves split into lines by FreeType's rule (a bend within 1/4 px, so each line within 1/16 px of its curve), in integers.
 - **Overlaps later:** glyphs flagged `OVERLAP_SIMPLE` or `OVERLAP_COMPOUND` drawn 4 × 4 as FreeType does, on the roadmap with phase 4's web fonts; until then they come out slightly dark where contours cross.
 - **No hinting; 4 horizontal phases,** the baseline on whole pixels, as Skia and WebRender. Small text at 100% scale may look softer than DirectWrite's.
-- **Blending as Skia:** a table bending coverage by the text's luminance, gamma and contrast in the text settings, tuned by eye against Chrome in dark and light.
+- **Blending as Skia:** a table bending coverage by the text's luminance, gamma and contrast in the text settings, tuned by eye against Chrome in dark and light. The user's picks: Skia's 8 tables, Chromium on Windows' defaults (sRGB, contrast 1.0), Skia's luminance weights; references read back by a test-only reader of our own PNGs until the PNG decoder exists.
 - **A cache as Skia's:** keyed by face, size, glyph and phase; A8 masks; least recently used out first, at least 25% at a time; a 2 MiB budget as a setting; glyphs past 256 px not cached; dropped when hidden.
 - **From GameEngine:** `srgb` with tables, `image_compare`, FNV-1a, and `-O2` on the rasterizer's files in debug (a source file's `COMPILE_OPTIONS`).
 - **Tests:** an exact per-pixel area oracle in the tests (each contour clipped against each pixel, on the lines `flatten` made, so no second flattening), Ahem's squares at fractional offsets, total coverage equal to the outline's area.

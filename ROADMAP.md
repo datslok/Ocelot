@@ -70,6 +70,10 @@ Milestone: a paragraph in a system font, crisp at any size.
   - [x] 2. Lines to an A8 mask: signed areas, a running sum, bands of 64 rows; checked against an exact area oracle
   - [x] 3. The glyph cache: face, size, glyph, 4 phases; a 2 MiB budget, least recently used out, counters
   - [ ] 4. Blending: sRGB tables, Skia's gamma and contrast table as settings; text drawn in dark and light, references
+    - [x] 4a. The sRGB curve; Skia's 8 gamma and contrast tables, `text.gamma` and `text.contrast`
+    - [ ] 4b. A glyph mask drawn into the pixel buffer in a colour, through the tables, damage recorded
+    - [ ] 4c. Reference pictures in DejaVu Sans: a test-only reader of our own PNGs, `image_compare`, a heatmap
+    - [ ] 4d. A paragraph in Segoe UI, light on dark and dark on light, saved for comparing with Chrome by eye
   - [ ] 5. Hot files at `-O2` in debug; microseconds a glyph measured
 - [ ] Latin shaping (kerning), line breaking (UAX 14): one derived class a character, measured against four lookups
   - [ ] Glyph classes from General_Category when a font has no GDEF's, as HarfBuzz, so kerning skips marks

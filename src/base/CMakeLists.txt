@@ -5,4 +5,5 @@ add_library(base STATIC
     pixel_buffer.cpp
     crc32.cpp
     byte_view.cpp
+    srgb.cpp
 )
