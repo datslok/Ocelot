@@ -40,6 +40,29 @@ All 166 faces in `C:\Windows\Fonts` and the user's fonts, read with fontTools; f
 - **None in the main UI and web fonts:** Segoe UI, Arial, Times New Roman, Verdana, Georgia, Tahoma and Consolas make no ligature from plain letters; Segoe UI, Arial and Times kern and position marks. Cambria has `liga` but no plain-letter ligature in it [inf: its ligatures are of other glyphs].
 - **GDEF in 150 of 166 faces;** GSUB 154, GPOS 148.
 
+## GSUB as HarfBuzz runs it (piece 3)
+
+Read in HarfBuzz 15.2.0's source (`hb-ot-map.cc`, `hb-ot-layout-gsubgpos.hh`, `hb-ot-layout.cc`, `OT/Layout/GSUB/`); Blink, Gecko, Ladybird and Servo shape through HarfBuzz, so this is what they do.
+
+- **Which lookups, in what order** (`hb_ot_map_builder_t::compile`): the language system's features that are on, plus its required feature; GSUB in two stages, `rvrn` alone, then `ltra`, `ltrm`, `ccmp`, `locl`, `rlig`, `liga`, `clig` (and `calt`, `rclt`, piece 4). Within a stage each feature's lookups are joined, sorted by lookup index and run once each, so the font's LookupList order decides, not the features'.
+- **The language system:** the script's LangSys for the language tag, else its default. Blink sets the buffer's language from the font's locale, a `font-language-override` first (`GetLanguageFromFontDescription` in harfbuzz_shaper.cc); Gecko the same, else `HB_OT_TAG_DEFAULT_LANGUAGE` [inf: gfxHarfBuzzShaper.cpp read through a summary].
+- **A lookup's pass** (`apply_forward`): forward over the run; at each glyph the lookup's flag decides (GDEF classes, as in kerning); the first subtable that applies wins and the pass moves past its output, so a lookup never rereads what it made. A lookup whose coverage cannot meet the run's glyphs is skipped whole by a small digest of glyph ids (`hb_set_digest_t`).
+- **Single** (type 1, formats 1 and 2): the glyph replaced in place. **Multiple** (type 2): one glyph becomes its sequence, each output keeping the input's cluster and a component number; a sequence of one replaces in place; an empty one deletes the glyph, which "Spec disallows ... but Uniscribe allows" (`delete_glyph` merges a lone cluster into a neighbour's).
+- **Ligature** (type 4): the glyph's LigatureSet tried in order, the first match wins. The components after the first are matched skipping what the flag skips and default-ignorables, but ZWNJ, CGJ, Mongolian free variation selectors and tags block (`may_skip`: "COMBINING GRAPHEME JOINER should not be skipped during GSUB either"); ZWJ is skipped for every feature here (`auto_zwj`). The ligature takes the first component's place, glyphs skipped between components stay right after it, and clusters merge over the whole span (`ligate_input`).
+- **Ligature ids** (`match_input`, `ligate_input`): a ligature gets an id and its component count; each mark skipped inside it gets the id and the component it follows. Components may not come from different parts of an earlier ligature. GPOS mark-to-ligature reads them (piece 5).
+- **Classes after a substitution** (`_set_glyph_class`): with GDEF's classes, the new glyph's GDEF class. Without, a ligature of a base is classed a ligature, a base and marks stay a base, marks alone stay marks; a multiple substitution of a ligature makes base glyphs; else the class is kept.
+- **Advances come after GSUB** (`hb_ot_position_default`), so a new glyph's hmtx advance counts; fallback spaces are sized there too.
+
+### What Windows' fonts ask of piece 3 (measured, 166 faces, fontTools)
+
+Features `rvrn`, `ltra`, `ltrm`, `ccmp`, `locl`, `rlig`, `liga`, `clig` of `latn`'s default language system, else `DFLT`'s or `dflt`'s.
+
+- **Lookup types** (extensions resolved, counted per face): single 3, multiple 12, ligature 179, context 6, chained context 151; no alternate (3) or reverse chaining (8). 20 faces use only types 1, 2, 4; 78 also have contextual lookups (piece 4); 34 have none of these features, 12 no GSUB, 18 no `latn`/`DFLT`, 4 no default language system.
+- **Per face:** at most 11 lookups, median 2. Ligatures of up to 6 components. No empty multiple sequence, no required feature.
+- **Lookup flags:** 0 in 274, mark attachment classes (256, 512, 768) in 58, mark filtering sets (16) in 18, IgnoreMarks in 1: every kind kerning already skips by.
+- **Language systems under `latn`:** ROM 67, TRK 59, LTH 27, IPPH 16, MOL, AZE, CRT 2 each, ENG and five more 1; HarfBuzz's English ("ENG") is in one face, its lookups the default's. So `locl` matters only for those languages.
+- **FeatureVariations** (the `rvrn` route): Bahnschrift alone, 2 records.
+
 ## Caching shaped text
 
 | Engine | What is kept | Limits | Source |
