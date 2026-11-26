@@ -15,20 +15,21 @@ add_custom_command(
         ${CMAKE_CURRENT_SOURCE_DIR}/data/unicode_test_values.txt
 )
 
-# What fontTools reads in each test font, the answers the font tests compare against (tools/dump_font.py).
+# What fontTools reads in each test font, the answers the font tests compare against (tools/dump_font.py): beside
+# the fonts, shared by every build folder, so tests read them by path from the repo as the UCD.
 set(THIRD_PARTY ${CMAKE_SOURCE_DIR}/build/third_party)
 set(FONT_DUMPER ${CMAKE_SOURCE_DIR}/tools/dump_font.py)
 add_custom_command(
-    OUTPUT ${CMAKE_BINARY_DIR}/generated/fonts/ahem.txt
+    OUTPUT ${THIRD_PARTY}/font_dumps/ahem.txt
     COMMAND ${Python3_EXECUTABLE} -I ${FONT_DUMPER} ${THIRD_PARTY}/fonttools
-        ${THIRD_PARTY}/fonts/Ahem/Ahem.ttf ${CMAKE_BINARY_DIR}/generated/fonts/ahem.txt
+        ${THIRD_PARTY}/fonts/Ahem/Ahem.ttf ${THIRD_PARTY}/font_dumps/ahem.txt
     DEPENDS ${FONT_DUMPER} ${THIRD_PARTY}/fonts/Ahem/Ahem.ttf
 )
 add_custom_command(
-    OUTPUT ${CMAKE_BINARY_DIR}/generated/fonts/dejavu_sans.txt
+    OUTPUT ${THIRD_PARTY}/font_dumps/dejavu_sans.txt
     COMMAND ${Python3_EXECUTABLE} -I ${FONT_DUMPER} ${THIRD_PARTY}/fonttools
         ${THIRD_PARTY}/fonts/DejaVu/dejavu-sans-ttf-2.37/ttf/DejaVuSans.ttf
-        ${CMAKE_BINARY_DIR}/generated/fonts/dejavu_sans.txt
+        ${THIRD_PARTY}/font_dumps/dejavu_sans.txt
     DEPENDS ${FONT_DUMPER} ${THIRD_PARTY}/fonts/DejaVu/dejavu-sans-ttf-2.37/ttf/DejaVuSans.ttf
 )
 
@@ -60,13 +61,19 @@ add_executable(tests
     unicode_checks.cpp
     code_point_trie_test.cpp
     unicode_properties_test.cpp
+    byte_view_test.cpp
+    font_builder.cpp
+    font_dump.cpp
+    font_directory_test.cpp
+    font_header_tables_test.cpp
     ${CMAKE_BINARY_DIR}/generated/tests/unicode_test_values.cpp
-    ${CMAKE_BINARY_DIR}/generated/fonts/ahem.txt
-    ${CMAKE_BINARY_DIR}/generated/fonts/dejavu_sans.txt
+    ${THIRD_PARTY}/font_dumps/ahem.txt
+    ${THIRD_PARTY}/font_dumps/dejavu_sans.txt
 )
 target_link_libraries(tests PRIVATE
     base
     unicode
+    text
     compression
     image
     core

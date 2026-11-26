@@ -1,0 +1,33 @@
+#pragma once
+
+#include <string_view>
+
+namespace text {
+
+// Why a font file was refused. Fonts come from pages, so a broken one is an answer, never an exception (rule 9).
+enum class FontError {
+    // The file ends before a structure it promises.
+    TooShort,
+    // The first four bytes name no font format we read.
+    UnknownFormat,
+    // A collection holding no fonts, or more than OTS's limit.
+    BadCollection,
+    // A font asked for past the number the file holds.
+    FontIndexOutOfRange,
+    // No tables, or more than OTS's limit.
+    BadTableCount,
+    // Records not sorted by tag, or one tag twice.
+    BadDirectory,
+    // A table's offset and length reach past the end of the file.
+    TableOutsideFile,
+    // A table every font needs is not there.
+    MissingTable,
+    BadHead,
+    BadMaxp,
+    BadHhea,
+};
+
+// The error's name as written above, for messages and tests.
+std::string_view nameOf(FontError error);
+
+} // namespace text

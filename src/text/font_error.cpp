@@ -1,0 +1,33 @@
+#include "text/font_error.h"
+
+namespace text {
+
+std::string_view nameOf(FontError error) {
+    switch (error) {
+    case FontError::TooShort:
+        return "TooShort";
+    case FontError::UnknownFormat:
+        return "UnknownFormat";
+    case FontError::BadCollection:
+        return "BadCollection";
+    case FontError::FontIndexOutOfRange:
+        return "FontIndexOutOfRange";
+    case FontError::BadTableCount:
+        return "BadTableCount";
+    case FontError::BadDirectory:
+        return "BadDirectory";
+    case FontError::TableOutsideFile:
+        return "TableOutsideFile";
+    case FontError::MissingTable:
+        return "MissingTable";
+    case FontError::BadHead:
+        return "BadHead";
+    case FontError::BadMaxp:
+        return "BadMaxp";
+    case FontError::BadHhea:
+        return "BadHhea";
+    }
+    return "unknown FontError";
+}
+
+} // namespace text
