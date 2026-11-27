@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <cstdint>
 #include <span>
 #include <stdexcept>
 #include <utility>
@@ -12,11 +13,26 @@
 
 namespace text {
 
+// HarfBuzz's work budget (hb_buffer_t::enter, hb-limits.hh): HB_BUFFER_MAX_OPS_FACTOR operations a glyph the run
+// started with, at least HB_BUFFER_MAX_OPS_MIN, at most HB_BUFFER_MAX_OPS_DEFAULT; an operation is about 100 ns.
+inline constexpr std::int64_t operationsPerGlyph = 65536;
+inline constexpr std::int64_t leastOperations = 524288;
+inline constexpr std::int64_t mostOperations = 0x3FFFFFFF;
+
+// The budget of a run of glyphCount glyphs, clamped before multiplying so no length overflows it (rule 9).
+inline std::int64_t operationBudgetFor(std::size_t glyphCount) {
+    if (glyphCount > static_cast<std::size_t>(mostOperations / operationsPerGlyph)) {
+        return mostOperations;
+    }
+    return std::clamp(static_cast<std::int64_t>(glyphCount) * operationsPerGlyph, leastOperations, mostOperations);
+}
+
 /*
  * A run's glyphs as a substitution pass reads and writes them, HarfBuzz's hb_buffer_t (hb-buffer.hh): an input read
  * from a position, and an output of what the pass has written, which at its end becomes the next pass's input. A
  * contextual lookup matches what is behind in the output and what is ahead in the input, and moves the position back
  * and forth to apply nested lookups (moveTo). Both lists are kept between runs, so shaping allocates only as runs grow.
+ * It carries the run's work budget too (max_ops), which its moves and the lookups applied to it charge.
  */
 class GlyphBuffer {
 public:
@@ -109,7 +125,23 @@ public:
         ++position;
     }
 
-    void moveTo(std::size_t place);
+    [[nodiscard]] bool moveTo(std::size_t place);
+
+    // The operations left (max_ops); below 0 the run is out of budget. Wider than HarfBuzz's int, so no charge
+    // overflows it.
+    std::int64_t budget() const {
+        return operationsLeft;
+    }
+
+    void setBudget(std::int64_t operations) {
+        operationsLeft = operations;
+    }
+
+    // The work charged; false when that leaves the run out of budget. A budget at exactly 0 is still in it.
+    [[nodiscard]] bool charge(std::int64_t operations) {
+        operationsLeft -= operations;
+        return operationsLeft >= 0;
+    }
 
     void deleteCurrent();
 
@@ -130,34 +162,47 @@ private:
     std::vector<ShapingGlyph> output;
     std::vector<ShapingGlyph> saved;
     std::size_t position = 0;
+    std::int64_t operationsLeft = mostOperations;
 };
 
 /*
  * The pass moved to `place`, counted over the output and then the unread input as one sequence (hb_buffer_t::move_to):
  * forward, the input's glyphs up to it are written as they are; back, the output's last glyphs go back in front of
- * the position, into slots already read, the input shifted forward when too few were (shift_forward). A place past
- * the sequence is the caller's bug.
+ * the position, into slots already read, the input shifted forward when too few were (shift_forward). Each glyph
+ * moved costs 1, and the shift the glyphs it shifts, each charged before its copy; false, nothing moved, when that
+ * runs the budget out or it already was (a charge, even of none, then fails). A place past the sequence is the caller's
+ * bug.
  */
-inline void GlyphBuffer::moveTo(std::size_t place) {
+inline bool GlyphBuffer::moveTo(std::size_t place) {
     const std::size_t unread = input.size() - position;
     if (place > output.size() + unread) {
         throw std::out_of_range("moving past the end of the glyphs");
     }
     if (place > output.size()) {
         const std::size_t count = place - output.size();
+        if (!charge(static_cast<std::int64_t>(count))) {
+            return false;
+        }
         const auto from = input.begin() + std::ptrdiff_t(position);
         output.insert(output.end(), from, from + std::ptrdiff_t(count));
         position += count;
-        return;
+        return true;
     }
     const std::size_t count = output.size() - place;
     if (position < count) {
+        if (!charge(static_cast<std::int64_t>(unread))) {
+            return false;
+        }
         input.insert(input.begin() + std::ptrdiff_t(position), count - position, ShapingGlyph{});
         position = count;
+    }
+    if (!charge(static_cast<std::int64_t>(count))) {
+        return false;
     }
     position -= count;
     std::copy(output.begin() + std::ptrdiff_t(place), output.end(), input.begin() + std::ptrdiff_t(position));
     output.resize(place);
+    return true;
 }
 
 /*

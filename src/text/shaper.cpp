@@ -151,6 +151,8 @@ void Shaper::shape(std::span<const char16_t> run, std::vector<ShapedGlyph>& out)
     }
 
     unhideGraphemeJoiners(runBuffer.glyphs());
+    // Each run its own work budget, sized by its length before substitution (hb_buffer_t::enter).
+    runBuffer.setBudget(operationBudgetFor(runBuffer.glyphs().size()));
     substitution.apply(runBuffer, kerning.glyphDefinitions());
     position(out);
     adjustments.assign(runBuffer.glyphs().size(), ValueRecord{});

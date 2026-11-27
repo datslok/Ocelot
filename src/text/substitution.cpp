@@ -87,10 +87,10 @@ const SubstitutionLookup* Substitution::lookup(std::uint16_t index) const {
     return &lookups[slots[index]];
 }
 
-// A lookup that would grow the run past the cap, or nest lookups past maxNestingLevel, is undone and none after it
-// runs. HarfBuzz leaves its buffer half
-// written then and positions nothing (successful false); ours keeps the run as it was before that lookup, kerned. A
-// pass that writes no glyph it has read is undone by not finishing it; one that may (mayChangeLength) by a copy.
+// A lookup that would grow the run past the cap, nest lookups past maxNestingLevel or run the buffer's work budget
+// out is undone and none after it runs. HarfBuzz throws the pass's output away then and positions nothing
+// (successful false); ours keeps the run as it was before that lookup, kerned. A pass that writes no glyph it has read
+// is undone by not finishing it; one that may (mayChangeLength) by a copy.
 void Substitution::apply(GlyphBuffer& buffer, const GlyphDefinitions& definitions) const {
     // No run's digest for a face without lookups (Georgia's 1.3 ns a character).
     if (planned.empty()) {

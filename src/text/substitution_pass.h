@@ -32,9 +32,9 @@ struct ApplyContext {
 // are not checked against the lookup's flag: its pass does that, a contextual rule naming it does not.
 bool applyAt(const SubstitutionLookup& lookup, GlyphBuffer& buffer, ApplyContext& context);
 
-// One lookup's pass over the buffer (apply_forward): at each glyph its digest may hold and its flag does not skip
-// (check_glyph_property), applyAt; else the glyph is written as it is. It stops where the context stops, even after
-// a lookup that applied (a contextual one whose nested lookup passed a limit).
+// One lookup's pass over the buffer (apply_string, apply_forward): at each glyph its digest may hold and its flag
+// does not skip (check_glyph_property), applyAt; else the glyph is written as it is. It stops where the context
+// stops, even after a lookup that applied (a contextual one whose nested lookup passed a limit or the budget).
 void pass(const SubstitutionLookup& lookup, GlyphBuffer& buffer, ApplyContext& context);
 
 } // namespace text

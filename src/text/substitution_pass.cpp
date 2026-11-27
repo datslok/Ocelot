@@ -9,6 +9,10 @@ namespace text {
 
 namespace {
 
+// Each pass costs the run's length over this (apply_string): lookups and stages repeat over a run an earlier lookup
+// may have grown, and passing over a glyph is cheap.
+constexpr std::size_t glyphsPerPassOperation = 16;
+
 // A sequence of more than one glyph (Sequence::apply): each piece numbered as a component of the glyph unless that
 // is inside a ligature already (harfbuzz issue 3069), multiplied, and of a ligature's pieces base glyphs.
 void writeSequence(ShapingGlyph glyph, const Replacement& replacement, GlyphBuffer& buffer,
@@ -66,7 +70,12 @@ bool applyAt(const SubstitutionLookup& lookup, GlyphBuffer& buffer, ApplyContext
 }
 
 // Writing a glyph as it is counts against the cap too: the output already at the cap with input left would pass it.
+// The pass is charged before it starts, even if it applies at no glyph; out of budget, it does not run.
 void pass(const SubstitutionLookup& lookup, GlyphBuffer& buffer, ApplyContext& context) {
+    if (!buffer.charge(static_cast<std::int64_t>(buffer.glyphs().size() / glyphsPerPassOperation))) {
+        context.stopped = true;
+        return;
+    }
     buffer.startPass();
     while (!buffer.atEnd() && !context.stopped) {
         const ShapingGlyph& glyph = buffer.current();

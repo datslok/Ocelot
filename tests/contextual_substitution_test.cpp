@@ -1,11 +1,7 @@
-#include "context_builder.h"
-#include "font_builder.h"
-#include "gsub_font.h"
-#include "shaper_comparison.h"
+#include "context_fonts.h"
 #include "test.h"
 
 #include "text/glyph_definitions.h"
-#include "text/shaper.h"
 
 #include <cstdint>
 #include <string>
@@ -18,98 +14,27 @@
 
 namespace {
 
-using test::differenceWithoutOffsets;
-using test::glyphsOf;
-using test::shaped;
+using test::acute;
+using test::acuteAccent;
+using test::chainOf;
+using test::contextFont;
+using test::contextLookup;
+using test::contextSubtable;
+using test::extra6;
+using test::extra7;
+using test::extra8;
+using test::Glyphs;
+using test::glyphsShaped;
+using test::harfBuzzDifference;
+using test::letterA;
+using test::letterB;
+using test::letterC;
+using test::letterD;
+using test::ligatureLookup;
+using test::multipleLookup;
+using test::singleLookup;
+using test::substitutesLookup;
 using test::gsubType::chainedContext;
-using test::gsubType::ligature;
-using test::gsubType::multiple;
-using test::gsubType::single;
-
-// Glyphs 1 to 4 are A to D, 5 is U+0301 COMBINING ACUTE ACCENT (a mark by its General_Category), 6 to 8 no
-// character's.
-constexpr std::uint16_t letterA = 1;
-constexpr std::uint16_t letterB = 2;
-constexpr std::uint16_t letterC = 3;
-constexpr std::uint16_t letterD = 4;
-constexpr std::uint16_t acute = 5;
-constexpr std::uint16_t extra6 = 6;
-constexpr std::uint16_t extra7 = 7;
-constexpr std::uint16_t extra8 = 8;
-constexpr char16_t acuteAccent = 0x0301;
-
-using Glyphs = std::vector<std::uint16_t>;
-
-// One position of a format 3 rule: the glyphs its Coverage lists.
-using Position = std::vector<std::uint16_t>;
-
-std::vector<std::vector<std::uint8_t>> coverages(const std::vector<Position>& positions) {
-    std::vector<std::vector<std::uint8_t>> result;
-    for (const Position& position : positions) {
-        result.push_back(test::coverageFormat1(position));
-    }
-    return result;
-}
-
-struct ContextFields {
-    std::vector<Position> backtrack = {};
-    std::vector<Position> input = {};
-    std::vector<Position> lookahead = {};
-    std::vector<test::LookupRecord> records = {};
-};
-
-std::vector<std::uint8_t> contextSubtable(const ContextFields& fields) {
-    return test::contextFormat3({.chained = true,
-                                 .backtrack = coverages(fields.backtrack),
-                                 .input = coverages(fields.input),
-                                 .lookahead = coverages(fields.lookahead),
-                                 .records = fields.records});
-}
-
-test::LayoutLookup contextLookup(const ContextFields& fields, std::uint16_t flag = 0) {
-    return {.type = chainedContext, .flag = flag, .subtables = {contextSubtable(fields)}};
-}
-
-test::LayoutLookup singleLookup(const Glyphs& covered, std::int16_t delta) {
-    return {.type = single, .subtables = {test::singleSubstFormat1(test::coverageFormat1(covered), delta)}};
-}
-
-// Each covered glyph to its own substitute.
-test::LayoutLookup substitutesLookup(const Glyphs& covered, const Glyphs& substitutes) {
-    return {.type = single, .subtables = {test::singleSubstFormat2(test::coverageFormat1(covered), substitutes)}};
-}
-
-test::LayoutLookup multipleLookup(std::uint16_t covered, const Glyphs& sequence) {
-    return {.type = multiple, .subtables = {test::multipleSubstFormat1(test::coverageFormat1({covered}), {sequence})}};
-}
-
-test::LayoutLookup ligatureLookup(const Glyphs& components, std::uint16_t made, std::uint16_t flag = 0) {
-    const Glyphs later(components.begin() + 1, components.end());
-    return {.type = ligature,
-            .flag = flag,
-            .subtables = {test::ligatureSubstFormat1(test::coverageFormat1({components.front()}),
-                                                     {{{.glyph = made, .laterComponents = later}}})}};
-}
-
-// The feature lists only the planned lookups; the rest are reached through records.
-test::OpenedFont contextFont(const std::vector<test::LayoutLookup>& lookups, const std::vector<std::uint16_t>& planned,
-                             const std::string& feature = "calt") {
-    return test::gsubFont({.characters = {U'A', U'B', U'C', U'D', acuteAccent},
-                           .extraGlyphs = 3,
-                           .lookups = lookups,
-                           .feature = feature,
-                           .featureLookups = planned});
-}
-
-Glyphs glyphsShaped(const test::OpenedFont& font, std::u16string_view run) {
-    text::Shaper shaper = font.latinShaper();
-    return glyphsOf(shaped(shaper, run));
-}
-
-std::string harfBuzzDifference(const test::OpenedFont& font, std::u16string_view run) {
-    text::Shaper shaper = font.latinShaper();
-    return differenceWithoutOffsets(shaper, font, run);
-}
 
 } // namespace
 
@@ -280,21 +205,6 @@ TEST(contextInsideContext) {
     CHECK(glyphsShaped(font, u"AB") == (Glyphs{letterC, letterD}));
     CHECK_EQUAL(harfBuzzDifference(font, u"AB"), "");
 }
-
-namespace {
-
-// Lookups 0 to depth - 1 each naming the next at A, lookup depth making A into B: depth nested lookups deep.
-std::vector<test::LayoutLookup> chainOf(std::uint16_t depth) {
-    std::vector<test::LayoutLookup> lookups;
-    for (std::uint16_t index = 0; index < depth; ++index) {
-        lookups.push_back(
-            contextLookup({.input = {{letterA}}, .records = {{0, static_cast<std::uint16_t>(index + 1)}}}));
-    }
-    lookups.push_back(singleLookup({letterA}, 1));
-    return lookups;
-}
-
-} // namespace
 
 // Nesting 64 deep is applied (HB_MAX_NESTING_LEVEL); one deeper stops shaping, as the growth cap does: the run is left
 // as before the lookup, and no later lookup runs (lookup 66, C to D). HarfBuzz leaves its buffer half written then, so

@@ -14,9 +14,10 @@ namespace {
 
 // The lookup a record names applied once at the current glyph (hb_ot_apply_context_t::recurse, then
 // SubstLookup::dispatch_recurse_func): under its own flag, which applyAt takes from it; past the nesting limit
-// shaping stops. A lookup the font lacks, or that was not read, does nothing.
+// shaping stops, as it does out of budget, each nested lookup costing 1 once the limit is checked. A lookup the font
+// lacks, or that was not read, does nothing, though charged.
 bool applyNested(std::uint16_t lookupIndex, GlyphBuffer& buffer, ApplyContext& context) {
-    if (context.nestingLeft == 0) {
+    if (context.nestingLeft == 0 || !buffer.charge(1)) {
         context.stopped = true;
         return false;
     }
@@ -83,9 +84,10 @@ bool shiftPositions(Positions& positions, std::ptrdiff_t index, std::ptrdiff_t d
 
 /*
  * The matched rule's records in their order (apply_lookup): each moves the pass to its glyph of the input, as the
- * records before it left the sequence, and applies its lookup there; a record past the input does nothing. Then the
- * pass moves past the input. Positions count over what is written and what is unread, so moving back is moving
- * glyphs from the output back into the input.
+ * records before it left the sequence, and applies its lookup there; a record past the input does nothing but cost 1,
+ * as a rule may carry 65535 of them. A budget at 0 once moved ends the records without stopping. Then the pass moves
+ * past the input, unless it stopped. Positions count over what is written and what is unread, so moving back is
+ * moving glyphs from the output back into the input.
  */
 void applyRecords(const ContextMatch& match, GlyphBuffer& buffer, ApplyContext& context) {
     const std::size_t written = buffer.writtenCount();
@@ -98,15 +100,19 @@ void applyRecords(const ContextMatch& match, GlyphBuffer& buffer, ApplyContext& 
     for (std::uint16_t number = 0; number < match.rule.recordCount() && !context.stopped; ++number) {
         const SequenceLookupRecord record = match.rule.record(number);
         const std::ptrdiff_t index = record.sequenceIndex;
-        if (index >= positions.count) {
-            continue;
-        }
         const std::size_t length = buffer.sequenceLength();
         // Earlier records may have deleted glyphs this position still counts.
-        if (positions.at[index] >= length) {
+        if (index >= positions.count || positions.at[index] >= length) {
+            context.stopped = !buffer.charge(1);
             continue;
         }
-        buffer.moveTo(positions.at[index]);
+        if (!buffer.moveTo(positions.at[index])) {
+            context.stopped = true;
+            break;
+        }
+        if (buffer.budget() <= 0) {
+            break;
+        }
         if (!applyNested(record.lookupIndex, buffer, context)) {
             continue;
         }
@@ -116,9 +122,14 @@ void applyRecords(const ContextMatch& match, GlyphBuffer& buffer, ApplyContext& 
             break;
         }
     }
+    if (context.stopped) {
+        return;
+    }
     // HarfBuzz asserts the end lies in the sequence; a font is untrusted (rule 9), so it is held there.
     const auto sequence = static_cast<std::ptrdiff_t>(buffer.sequenceLength());
-    buffer.moveTo(static_cast<std::size_t>(std::clamp<std::ptrdiff_t>(end, 0, sequence)));
+    if (!buffer.moveTo(static_cast<std::size_t>(std::clamp<std::ptrdiff_t>(end, 0, sequence)))) {
+        context.stopped = true;
+    }
 }
 
 } // namespace

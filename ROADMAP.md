@@ -143,8 +143,8 @@ Milestone: a paragraph in a system font, crisp at any size.
       - [x] 4d1. Single and multiple substitutions applied a glyph at a time on the buffer; results unchanged
       - [x] 4d2. A rule's records applied: nested lookups under their own flag, HarfBuzz's length changes, nesting 64; `calt` on
       - [ ] 4d3. HarfBuzz's work budget; running out undoes the contextual lookup, as the cap and nesting do
-        - [ ] 4d3a. The budget's size; passes, nested lookups, skipped records and moved glyphs charged; tests
-        - [ ] 4d3b. Skipped runs while matching (1 in 32), a ligature's walk back and renumbered marks charged; tests
+        - [x] 4d3a. The budget's size; passes, nested lookups, skipped records and moved glyphs charged; tests
+        - [ ] 4d3b. Skipped runs while matching (1 in 32), a ligature's walk back, renumbered marks, cluster merges charged; tests
         - [ ] 4d3c. A font doubling its lookup about 20 deep stops in time; every face's results unchanged
     - [ ] 4e. Digests; tests against HarfBuzz on every face; measured by `bench-shaping`
   - [ ] 5. GPOS mark attachment (`mark`, `mkmk`), HarfBuzz's fallback placement, composing marks the font has

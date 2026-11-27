@@ -67,16 +67,16 @@ TEST(glyphBufferPass) {
 TEST(glyphBufferMoveForwardAndBack) {
     text::GlyphBuffer buffer;
     fill(buffer, {1, 2, 3, 4, 5});
-    buffer.moveTo(3);
+    CHECK(buffer.moveTo(3));
     CHECK(idsOf(buffer.written()) == (Ids{1, 2, 3}));
     CHECK_EQUAL(buffer.current().glyph, 4);
-    buffer.moveTo(1);
+    CHECK(buffer.moveTo(1));
     CHECK(idsOf(buffer.written()) == (Ids{1}));
     CHECK_EQUAL(buffer.current().glyph, 2);
     CHECK(sequenceOf(buffer) == (Ids{1, 2, 3, 4, 5}));
-    buffer.moveTo(1);
+    CHECK(buffer.moveTo(1));
     CHECK(sequenceOf(buffer) == (Ids{1, 2, 3, 4, 5}));
-    buffer.moveTo(5);
+    CHECK(buffer.moveTo(5));
     CHECK(buffer.atEnd());
     buffer.finishPass();
     CHECK(idsOf(buffer.glyphs()) == (Ids{1, 2, 3, 4, 5}));
@@ -92,11 +92,11 @@ TEST(glyphBufferMoveBackPastWhatWasRead) {
     buffer.write(glyphOf(12));
     buffer.skipTo(1);
     CHECK(sequenceOf(buffer) == (Ids{10, 11, 12, 2, 3}));
-    buffer.moveTo(0);
+    CHECK(buffer.moveTo(0));
     CHECK(buffer.written().empty());
     CHECK_EQUAL(buffer.current().glyph, 10);
     CHECK(sequenceOf(buffer) == (Ids{10, 11, 12, 2, 3}));
-    buffer.moveTo(2);
+    CHECK(buffer.moveTo(2));
     CHECK(sequenceOf(buffer) == (Ids{10, 11, 12, 2, 3}));
     CHECK_EQUAL(buffer.current().glyph, 12);
     buffer.finishPass();
@@ -110,7 +110,7 @@ TEST(glyphBufferMoveBackIntoReadSlots) {
     buffer.copyCurrent();
     buffer.write(glyphOf(20));
     buffer.skipTo(2);
-    buffer.moveTo(0);
+    CHECK(buffer.moveTo(0));
     CHECK_EQUAL(buffer.at(), 0u);
     CHECK(sequenceOf(buffer) == (Ids{1, 20, 3, 4}));
     CHECK_EQUAL(buffer.inputGlyphs().size(), 4u);
@@ -122,7 +122,7 @@ TEST(glyphBufferMoveBackKeepsRecords) {
     fill(buffer, {1, 2});
     buffer.write({.glyph = 7, .cluster = 40, .codePoint = U'x', .ligatureProperties = 0x31});
     buffer.skipTo(1);
-    buffer.moveTo(0);
+    CHECK(buffer.moveTo(0));
     const text::ShapingGlyph& back = buffer.current();
     CHECK_EQUAL(back.glyph, 7);
     CHECK_EQUAL(back.cluster, 40u);
@@ -136,12 +136,12 @@ TEST(glyphBufferRefusesCallersBugs) {
     fill(buffer, {1, 2});
     bool refused = false;
     try {
-        buffer.moveTo(3);
+        (void)buffer.moveTo(3);
     } catch (const std::out_of_range&) {
         refused = true;
     }
     CHECK(refused);
-    buffer.moveTo(2);
+    CHECK(buffer.moveTo(2));
     refused = false;
     try {
         (void)buffer.current();
@@ -209,9 +209,61 @@ TEST(restoreGlyphsUndoesAPass) {
     buffer.write(glyphOf(7));
     buffer.write(glyphOf(8));
     buffer.skipTo(1);
-    buffer.moveTo(0);
+    CHECK(buffer.moveTo(0));
     buffer.restoreGlyphs();
     CHECK(idsOf(buffer.glyphs()) == (std::vector<std::uint16_t>{1, 2, 3}));
     CHECK_EQUAL(buffer.at(), 0u);
     CHECK(buffer.written().empty());
+}
+
+// Moving charges the work budget a glyph moved, forward or back (move_to); a budget at exactly 0 is still in it.
+TEST(moveToChargesEachGlyph) {
+    text::GlyphBuffer buffer;
+    fill(buffer, {1, 2, 3, 4, 5});
+    buffer.setBudget(5);
+    CHECK(buffer.moveTo(3));
+    CHECK_EQUAL(buffer.budget(), 2);
+    CHECK(buffer.moveTo(1));
+    CHECK_EQUAL(buffer.budget(), 0);
+    CHECK(buffer.moveTo(1));
+    CHECK_EQUAL(buffer.budget(), 0);
+}
+
+// Moving back past what was read first shifts the input forward, charged the glyphs from the position to the input's
+// end (shift_forward), then the glyphs moved: 2 and 3, then 10, 11 and 12.
+TEST(moveToChargesTheShift) {
+    text::GlyphBuffer buffer;
+    fill(buffer, {1, 2, 3});
+    buffer.write(glyphOf(10));
+    buffer.write(glyphOf(11));
+    buffer.write(glyphOf(12));
+    buffer.skipTo(1);
+    buffer.setBudget(5);
+    CHECK(buffer.moveTo(0));
+    CHECK_EQUAL(buffer.budget(), 0);
+    CHECK(sequenceOf(buffer) == (Ids{10, 11, 12, 2, 3}));
+}
+
+// Out of budget, a move fails before moving anything, and every move after it fails, even one going nowhere. The
+// shift is charged before the glyphs moved, so it alone fails a move back.
+TEST(moveToOutOfBudget) {
+    text::GlyphBuffer buffer;
+    fill(buffer, {1, 2, 3, 4, 5});
+    buffer.setBudget(2);
+    CHECK(!buffer.moveTo(3));
+    CHECK_EQUAL(buffer.budget(), -1);
+    CHECK(buffer.written().empty());
+    CHECK_EQUAL(buffer.at(), 0u);
+    CHECK(!buffer.moveTo(0));
+    CHECK_EQUAL(buffer.budget(), -1);
+
+    fill(buffer, {1, 2, 3});
+    buffer.write(glyphOf(10));
+    buffer.write(glyphOf(11));
+    buffer.write(glyphOf(12));
+    buffer.skipTo(1);
+    buffer.setBudget(1);
+    CHECK(!buffer.moveTo(0));
+    CHECK_EQUAL(buffer.budget(), -1);
+    CHECK(sequenceOf(buffer) == (Ids{10, 11, 12, 2, 3}));
 }

@@ -70,6 +70,7 @@ add_executable(tests
     direct_mapped_cache_test.cpp
     font_builder.cpp
     context_builder.cpp
+    context_fonts.cpp
     font_dump.cpp
     font_directory_test.cpp
     font_header_tables_test.cpp
@@ -101,6 +102,7 @@ add_executable(tests
     context_subtable_test.cpp
     nested_lookup_test.cpp
     contextual_substitution_test.cpp
+    work_budget_test.cpp
     modified_combining_class_test.cpp
     flatten_test.cpp
     rasterizer_test.cpp
