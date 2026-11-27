@@ -22,10 +22,9 @@
 namespace {
 
 using test::clustersOf;
-using test::differenceWithSubstitutions;
+using test::differenceWithoutOffsets;
 using test::glyphsOf;
 using test::shaped;
-using test::substitutingShaper;
 
 // Glyphs 1 to 11 are these characters; 12 to 17 no character's, the ligatures.
 constexpr std::uint16_t letterF = 1;
@@ -67,12 +66,12 @@ test::LayoutLookup fiLigature(std::uint16_t flag = 0) {
 // The components become one glyph, its advance its own, its cluster the first character's.
 TEST(ligatureJoinsComponents) {
     const test::OpenedFont font = ligatureFont({fiLigature()});
-    text::Shaper shaper = substitutingShaper(font);
+    text::Shaper shaper = font.latinShaper();
     const auto glyphs = shaped(shaper, std::u16string_view(u"Afi"));
     REQUIRE(glyphs.size() == 2);
     CHECK(glyphs[1] == (text::ShapedGlyph{.glyph = ligatureFi, .cluster = 1, .xAdvance = 112}));
     for (std::u16string_view run : {u"fi", u"Afi", u"fif", u"ffii", u"f", u"i"}) {
-        CHECK_EQUAL(differenceWithSubstitutions(shaper, font, run), "");
+        CHECK_EQUAL(differenceWithoutOffsets(shaper, font, run), "");
     }
 }
 
@@ -82,15 +81,15 @@ TEST(ligatureFirstInSetWins) {
     const test::LigatureEntry ffi = {.glyph = ligatureFfi, .laterComponents = {letterF, letterI}};
     const test::LigatureEntry ff = {.glyph = ligatureFf, .laterComponents = {letterF}};
     const test::OpenedFont longerFirst = ligatureFont({ligatures(letterF, {ffi, ff})});
-    text::Shaper longer = substitutingShaper(longerFirst);
+    text::Shaper longer = longerFirst.latinShaper();
     CHECK(glyphsOf(shaped(longer, std::u16string_view(u"ffi"))) == (std::vector<std::uint16_t>{ligatureFfi}));
     CHECK(glyphsOf(shaped(longer, std::u16string_view(u"ffl"))) == (std::vector<std::uint16_t>{ligatureFf, letterL}));
     const test::OpenedFont shorterFirst = ligatureFont({ligatures(letterF, {ff, ffi})});
-    text::Shaper shorter = substitutingShaper(shorterFirst);
+    text::Shaper shorter = shorterFirst.latinShaper();
     CHECK(glyphsOf(shaped(shorter, std::u16string_view(u"ffi"))) == (std::vector<std::uint16_t>{ligatureFf, letterI}));
     for (std::u16string_view run : {u"ffi", u"ffl", u"fff", u"ff"}) {
-        CHECK_EQUAL(differenceWithSubstitutions(longer, longerFirst, run), "");
-        CHECK_EQUAL(differenceWithSubstitutions(shorter, shorterFirst, run), "");
+        CHECK_EQUAL(differenceWithoutOffsets(longer, longerFirst, run), "");
+        CHECK_EQUAL(differenceWithoutOffsets(shorter, shorterFirst, run), "");
     }
 }
 
@@ -98,108 +97,108 @@ TEST(ligatureFirstInSetWins) {
 // joined to i's cluster ends in fi's.
 TEST(ligatureMergesClusters) {
     const test::OpenedFont font = ligatureFont({fiLigature()});
-    text::Shaper shaper = substitutingShaper(font);
+    text::Shaper shaper = font.latinShaper();
     const auto glyphs = shaped(shaper, std::u16string_view(u"fi\u0301A"));
     CHECK(glyphsOf(glyphs) == (std::vector<std::uint16_t>{ligatureFi, acute, letterA}));
     CHECK(clustersOf(glyphs) == (std::vector<std::uint32_t>{0, 0, 3}));
-    CHECK_EQUAL(differenceWithSubstitutions(shaper, font, u"fi\u0301A"), "");
+    CHECK_EQUAL(differenceWithoutOffsets(shaper, font, u"fi\u0301A"), "");
 }
 
 // Default-ignorables between components are passed over, ZWJ among them, and stay after the ligature in its cluster;
 // ZWNJ blocks, as it is there to stop ligatures.
 TEST(ligatureAcrossDefaultIgnorables) {
     const test::OpenedFont font = ligatureFont({fiLigature()});
-    text::Shaper shaper = substitutingShaper(font);
+    text::Shaper shaper = font.latinShaper();
     const auto joined = shaped(shaper, std::u16string_view(u"f\u200Di"));
     CHECK(glyphsOf(joined) == (std::vector<std::uint16_t>{ligatureFi, space}));
     CHECK(clustersOf(joined) == (std::vector<std::uint32_t>{0, 0}));
     CHECK_EQUAL(glyphsOf(shaped(shaper, std::u16string_view(u"f\u200Bi"))).front(), ligatureFi);
     CHECK_EQUAL(glyphsOf(shaped(shaper, std::u16string_view(u"f\u200Ci"))).front(), letterF);
     for (std::u16string_view run : {u"f\u200Di", u"f\u200Bi", u"f\u200Ci", u"f\u200D\u200Bi"}) {
-        CHECK_EQUAL(differenceWithSubstitutions(shaper, font, run), "");
+        CHECK_EQUAL(differenceWithoutOffsets(shaper, font, run), "");
     }
 }
 
 // A lookup ignoring marks ligates across the acute, which stays after the ligature; one that does not is blocked by it.
 TEST(ligatureAcrossSkippedMarks) {
     const test::OpenedFont ignoring = ligatureFont({fiLigature(text::lookupFlag::ignoreMarks)});
-    text::Shaper skipping = substitutingShaper(ignoring);
+    text::Shaper skipping = ignoring.latinShaper();
     const auto glyphs = shaped(skipping, std::u16string_view(u"f\u0301i"));
     CHECK(glyphsOf(glyphs) == (std::vector<std::uint16_t>{ligatureFi, acute}));
     CHECK(clustersOf(glyphs) == (std::vector<std::uint32_t>{0, 0}));
-    CHECK_EQUAL(differenceWithSubstitutions(skipping, ignoring, u"f\u0301i"), "");
+    CHECK_EQUAL(differenceWithoutOffsets(skipping, ignoring, u"f\u0301i"), "");
     const test::OpenedFont plain = ligatureFont({fiLigature()});
-    text::Shaper blocked = substitutingShaper(plain);
+    text::Shaper blocked = plain.latinShaper();
     CHECK_EQUAL(glyphsOf(shaped(blocked, std::u16string_view(u"f\u0301i"))).front(), letterF);
-    CHECK_EQUAL(differenceWithSubstitutions(blocked, plain, u"f\u0301i"), "");
+    CHECK_EQUAL(differenceWithoutOffsets(blocked, plain, u"f\u0301i"), "");
     // A glyph the flag skips starts no ligature either: the acute, under a lookup ignoring marks.
     const test::OpenedFont markFirst = ligatureFont(
         {ligatures(acute, {{.glyph = ligatureOfMarks, .laterComponents = {letterA}}}, text::lookupFlag::ignoreMarks)});
-    text::Shaper markStarting = substitutingShaper(markFirst);
+    text::Shaper markStarting = markFirst.latinShaper();
     CHECK(glyphsOf(shaped(markStarting, std::u16string_view(u"A\u0301A"))) ==
           (std::vector<std::uint16_t>{letterA, acute, letterA}));
-    CHECK_EQUAL(differenceWithSubstitutions(markStarting, markFirst, u"A\u0301A"), "");
+    CHECK_EQUAL(differenceWithoutOffsets(markStarting, markFirst, u"A\u0301A"), "");
 }
 
 // CGJ is passed over between letters, but blocks where it keeps marks from reordering: between an acute (230) and a
 // grave below (220), not between the grave below and an acute.
 TEST(ligatureAndGraphemeJoiner) {
     const test::OpenedFont letters = ligatureFont({fiLigature()});
-    text::Shaper betweenLetters = substitutingShaper(letters);
+    text::Shaper betweenLetters = letters.latinShaper();
     CHECK_EQUAL(glyphsOf(shaped(betweenLetters, std::u16string_view(u"f\u034Fi"))).front(), ligatureFi);
-    CHECK_EQUAL(differenceWithSubstitutions(betweenLetters, letters, u"f\u034Fi"), "");
+    CHECK_EQUAL(differenceWithoutOffsets(betweenLetters, letters, u"f\u034Fi"), "");
     const test::OpenedFont marks = ligatureFont({
         ligatures(acute, {{.glyph = ligatureOfMarks, .laterComponents = {graveBelow}}}),
         ligatures(graveBelow, {{.glyph = ligatureOfMarks, .laterComponents = {acute}}}),
     });
-    text::Shaper betweenMarks = substitutingShaper(marks);
+    text::Shaper betweenMarks = marks.latinShaper();
     CHECK(glyphsOf(shaped(betweenMarks, std::u16string_view(u"A\u0301\u034F\u0316"))).size() == 4);
     CHECK(glyphsOf(shaped(betweenMarks, std::u16string_view(u"A\u0316\u034F\u0301"))).size() == 3);
     for (std::u16string_view run : {u"A\u0301\u034F\u0316", u"A\u0316\u034F\u0301", u"\u034Fi", u"f\u034F"}) {
-        CHECK_EQUAL(differenceWithSubstitutions(betweenMarks, marks, run), "");
+        CHECK_EQUAL(differenceWithoutOffsets(betweenMarks, marks, run), "");
     }
     // Two marks of one class, and a mark before a letter: nothing to reorder, so CGJ is passed over.
     const test::OpenedFont repeated = ligatureFont({
         ligatures(acute, {{.glyph = ligatureOfMarks, .laterComponents = {acute}},
                           {.glyph = ligatureFi, .laterComponents = {letterI}}}),
     });
-    text::Shaper passing = substitutingShaper(repeated);
+    text::Shaper passing = repeated.latinShaper();
     CHECK(glyphsOf(shaped(passing, std::u16string_view(u"A\u0301\u034F\u0301"))).size() == 3);
     CHECK(glyphsOf(shaped(passing, std::u16string_view(u"A\u0301\u034Fi"))).size() == 3);
     for (std::u16string_view run : {u"A\u0301\u034F\u0301", u"A\u0301\u034Fi"}) {
-        CHECK_EQUAL(differenceWithSubstitutions(passing, repeated, run), "");
+        CHECK_EQUAL(differenceWithoutOffsets(passing, repeated, run), "");
     }
 }
 
 // A tag character, default-ignorable but hidden, blocks; here the font has no glyph for it.
 TEST(ligatureBlockedByTag) {
     const test::OpenedFont font = ligatureFont({fiLigature()});
-    text::Shaper shaper = substitutingShaper(font);
+    text::Shaper shaper = font.latinShaper();
     CHECK_EQUAL(glyphsOf(shaped(shaper, std::u16string_view(u"f\U000E0041i"))).front(), letterF);
-    CHECK_EQUAL(differenceWithSubstitutions(shaper, font, u"f\U000E0041i"), "");
+    CHECK_EQUAL(differenceWithoutOffsets(shaper, font, u"f\U000E0041i"), "");
 }
 
 // A ligature of one component replaces its glyph in place (Ligature::apply's special case); a ligature made from a
 // fallback space has its own advance, not the space's kind's: U+2003, which the font lacks, and A.
 TEST(ligatureOfOneAndOfFallbackSpace) {
     const test::OpenedFont one = ligatureFont({ligatures(letterA, {{.glyph = ligatureFi}})});
-    text::Shaper inPlace = substitutingShaper(one);
+    text::Shaper inPlace = one.latinShaper();
     CHECK(glyphsOf(shaped(inPlace, std::u16string_view(u"A"))) == (std::vector<std::uint16_t>{ligatureFi}));
-    CHECK_EQUAL(differenceWithSubstitutions(inPlace, one, u"A"), "");
+    CHECK_EQUAL(differenceWithoutOffsets(inPlace, one, u"A"), "");
     // Not ligated, a fallback space replaced so keeps its width by its kind, an em.
     const test::OpenedFont spaceOfOne = ligatureFont({ligatures(space, {{.glyph = ligatureSpaceA}})});
-    text::Shaper spaceInPlace = substitutingShaper(spaceOfOne);
+    text::Shaper spaceInPlace = spaceOfOne.latinShaper();
     const auto emSpace = shaped(spaceInPlace, std::u16string_view(u"\u2003"));
     REQUIRE(emSpace.size() == 1);
     CHECK(emSpace[0] == (text::ShapedGlyph{.glyph = ligatureSpaceA, .cluster = 0, .xAdvance = 1000}));
-    CHECK_EQUAL(differenceWithSubstitutions(spaceInPlace, spaceOfOne, u"\u2003"), "");
+    CHECK_EQUAL(differenceWithoutOffsets(spaceInPlace, spaceOfOne, u"\u2003"), "");
     const test::OpenedFont spaceFont =
         ligatureFont({ligatures(space, {{.glyph = ligatureSpaceA, .laterComponents = {letterA}}})});
-    text::Shaper spaces = substitutingShaper(spaceFont);
+    text::Shaper spaces = spaceFont.latinShaper();
     const auto glyphs = shaped(spaces, std::u16string_view(u"\u2003A"));
     REQUIRE(glyphs.size() == 1);
     CHECK(glyphs[0] == (text::ShapedGlyph{.glyph = ligatureSpaceA, .cluster = 0, .xAdvance = 116}));
-    CHECK_EQUAL(differenceWithSubstitutions(spaces, spaceFont, u"\u2003A"), "");
+    CHECK_EQUAL(differenceWithoutOffsets(spaces, spaceFont, u"\u2003A"), "");
 }
 
 // HarfBuzz matches at most HB_MAX_CONTEXT_LENGTH components, 64: 64 f's ligate, 65 do not.
@@ -208,9 +207,9 @@ TEST(ligatureOfAtMost64Components) {
         ligatures(letterF, {{.glyph = ligatureLong, .laterComponents = std::vector<std::uint16_t>(64, letterF)},
                             {.glyph = ligatureFfi, .laterComponents = std::vector<std::uint16_t>(63, letterF)}}),
     });
-    text::Shaper shaper = substitutingShaper(font);
+    text::Shaper shaper = font.latinShaper();
     CHECK_EQUAL(glyphsOf(shaped(shaper, std::u16string(65, u'f'))).front(), ligatureFfi);
-    CHECK_EQUAL(differenceWithSubstitutions(shaper, font, std::u16string(65, u'f')), "");
+    CHECK_EQUAL(differenceWithoutOffsets(shaper, font, std::u16string(65, u'f')), "");
 }
 
 // A ligature longer than what is left of the run, or of no components, matches nothing.
@@ -219,9 +218,9 @@ TEST(ligatureNeedsItsComponents) {
         ligatures(letterF, {{.glyph = ligatureFfi, .laterComponents = {letterF, letterI}},
                             {.glyph = ligatureFf, .laterComponents = {}, .componentCount = 0}}),
     });
-    text::Shaper shaper = substitutingShaper(font);
+    text::Shaper shaper = font.latinShaper();
     CHECK(glyphsOf(shaped(shaper, std::u16string_view(u"ff"))) == (std::vector<std::uint16_t>{letterF, letterF}));
-    CHECK_EQUAL(differenceWithSubstitutions(shaper, font, u"ff"), "");
+    CHECK_EQUAL(differenceWithoutOffsets(shaper, font, u"ff"), "");
 }
 
 // A broken ligature subtable drops its lookup alone: fewer sets than it covers, a ligature glyph past the font's, a
@@ -245,7 +244,7 @@ TEST(brokenLigatureLookupDropped) {
     }};
     for (const std::vector<std::uint8_t>& subtable : broken) {
         const test::OpenedFont font = ligatureFont({fToA, {.type = test::gsubType::ligature, .subtables = {subtable}}});
-        text::Shaper shaper = substitutingShaper(font);
+        text::Shaper shaper = font.latinShaper();
         CHECK(glyphsOf(shaped(shaper, std::u16string_view(u"fii"))) ==
               (std::vector<std::uint16_t>{letterA, letterI, letterI}));
     }
@@ -269,31 +268,31 @@ test::LayoutLookup probeLookup(std::uint16_t glyph, std::uint16_t flag) {
 TEST(ligatureClassesWithoutGdef) {
     const test::OpenedFont letters =
         ligatureFont({fiLigature(), probeLookup(ligatureFi, text::lookupFlag::ignoreLigatures)});
-    text::Shaper fromLetters = substitutingShaper(letters);
+    text::Shaper fromLetters = letters.latinShaper();
     CHECK(glyphsOf(shaped(fromLetters, std::u16string_view(u"fi"))) == (std::vector<std::uint16_t>{ligatureFi}));
-    CHECK_EQUAL(differenceWithSubstitutions(fromLetters, letters, u"fi"), "");
+    CHECK_EQUAL(differenceWithoutOffsets(fromLetters, letters, u"fi"), "");
     const test::OpenedFont markAndLetter =
         ligatureFont({ligatures(acute, {{.glyph = ligatureFi, .laterComponents = {letterI}}})});
-    text::Shaper fromMarkAndLetter = substitutingShaper(markAndLetter);
+    text::Shaper fromMarkAndLetter = markAndLetter.latinShaper();
     const auto ligated = shaped(fromMarkAndLetter, std::u16string_view(u"A\u0301i"));
     REQUIRE(ligated.size() == 2);
     CHECK_EQUAL(ligated[1].xAdvance, 112);
-    CHECK_EQUAL(differenceWithSubstitutions(fromMarkAndLetter, markAndLetter, u"A\u0301i"), "");
+    CHECK_EQUAL(differenceWithoutOffsets(fromMarkAndLetter, markAndLetter, u"A\u0301i"), "");
     const test::OpenedFont baseAndMark = ligatureFont({
         ligatures(letterA, {{.glyph = ligatureSpaceA, .laterComponents = {acute}}}),
         probeLookup(ligatureSpaceA, text::lookupFlag::ignoreLigatures),
     });
-    text::Shaper fromBaseAndMark = substitutingShaper(baseAndMark);
+    text::Shaper fromBaseAndMark = baseAndMark.latinShaper();
     CHECK(glyphsOf(shaped(fromBaseAndMark, std::u16string_view(u"A\u0301"))) ==
           (std::vector<std::uint16_t>{ligatureLong}));
-    CHECK_EQUAL(differenceWithSubstitutions(fromBaseAndMark, baseAndMark, u"A\u0301"), "");
+    CHECK_EQUAL(differenceWithoutOffsets(fromBaseAndMark, baseAndMark, u"A\u0301"), "");
     const test::OpenedFont marks =
         ligatureFont({ligatures(graveBelow, {{.glyph = ligatureOfMarks, .laterComponents = {acute}}})});
-    text::Shaper fromMarks = substitutingShaper(marks);
+    text::Shaper fromMarks = marks.latinShaper();
     const auto markLigature = shaped(fromMarks, std::u16string_view(u"A\u0316\u0301"));
     REQUIRE(markLigature.size() == 2);
     CHECK_EQUAL(markLigature[1].xAdvance, 0);
-    CHECK_EQUAL(differenceWithSubstitutions(fromMarks, marks, u"A\u0316\u0301"), "");
+    CHECK_EQUAL(differenceWithoutOffsets(fromMarks, marks, u"A\u0316\u0301"), "");
 }
 
 // With GDEF's classes, the ligature takes its own: fi a mark there, zeroed.
@@ -305,11 +304,11 @@ TEST(ligatureTakesGdefClass) {
         .gdef =
             test::gdefTable({.glyphClassDef = test::classDefFormat1(letterF, {1, 1, 1, 3, 3, 1, 1, 1, 1, 1, 1, 3})}),
     });
-    text::Shaper shaper = substitutingShaper(font);
+    text::Shaper shaper = font.latinShaper();
     const auto glyphs = shaped(shaper, std::u16string_view(u"Afi"));
     REQUIRE(glyphs.size() == 2);
     CHECK_EQUAL(glyphs[1].xAdvance, 0);
-    CHECK_EQUAL(differenceWithSubstitutions(shaper, font, u"Afi"), "");
+    CHECK_EQUAL(differenceWithoutOffsets(shaper, font, u"Afi"), "");
 }
 
 // A multiple substitution of a ligature makes base glyphs (MultipleSubst's klass): f out of fi, which a lookup ignoring
@@ -321,9 +320,9 @@ TEST(multipleSubstitutionOfLigatureMakesBases) {
          .subtables = {test::multipleSubstFormat1(test::coverageFormat1({ligatureFi}), {{letterF, letterI}})}},
         probeLookup(letterF, text::lookupFlag::ignoreBaseGlyphs),
     });
-    text::Shaper shaper = substitutingShaper(font);
+    text::Shaper shaper = font.latinShaper();
     CHECK(glyphsOf(shaped(shaper, std::u16string_view(u"fi"))) == (std::vector<std::uint16_t>{letterF, letterI}));
-    CHECK_EQUAL(differenceWithSubstitutions(shaper, font, u"fi"), "");
+    CHECK_EQUAL(differenceWithoutOffsets(shaper, font, u"fi"), "");
 }
 
 // A mark inside an earlier ligature belongs to it (match_input): A cannot take the acute fi was made around, past fi
@@ -333,12 +332,12 @@ TEST(ligatureNeverTakesAnotherLigaturesMark) {
         fiLigature(text::lookupFlag::ignoreMarks),
         ligatures(letterA, {{.glyph = ligatureSpaceA, .laterComponents = {acute}}}, text::lookupFlag::ignoreLigatures),
     });
-    text::Shaper shaper = substitutingShaper(font);
+    text::Shaper shaper = font.latinShaper();
     CHECK(glyphsOf(shaped(shaper, std::u16string_view(u"Af\u0301i"))) ==
           (std::vector<std::uint16_t>{letterA, ligatureFi, acute}));
     CHECK_EQUAL(glyphsOf(shaped(shaper, std::u16string_view(u"A\u0301fi"))).front(), ligatureSpaceA);
     for (std::u16string_view run : {u"Af\u0301i", u"A\u0301fi"}) {
-        CHECK_EQUAL(differenceWithSubstitutions(shaper, font, run), "");
+        CHECK_EQUAL(differenceWithoutOffsets(shaper, font, run), "");
     }
 }
 
@@ -351,7 +350,7 @@ TEST(ligatureOfMarksOnComponents) {
     const test::LayoutLookup marksJoined =
         ligatures(graveBelow, {{.glyph = ligatureOfMarks, .laterComponents = {acute}}});
     const test::OpenedFont strict = ligatureFont({ffi, marksJoined});
-    text::Shaper refusing = substitutingShaper(strict);
+    text::Shaper refusing = strict.latinShaper();
     CHECK(glyphsOf(shaped(refusing, std::u16string_view(u"f\u0316f\u0301i"))) ==
           (std::vector<std::uint16_t>{ligatureFfi, graveBelow, acute}));
     CHECK(glyphsOf(shaped(refusing, std::u16string_view(u"f\u0316\u0301fi"))) ==
@@ -361,12 +360,12 @@ TEST(ligatureOfMarksOnComponents) {
         ligatures(graveBelow, {{.glyph = ligatureOfMarks, .laterComponents = {acute}}},
                   text::lookupFlag::ignoreLigatures),
     });
-    text::Shaper allowing = substitutingShaper(lenient);
+    text::Shaper allowing = lenient.latinShaper();
     CHECK(glyphsOf(shaped(allowing, std::u16string_view(u"f\u0316f\u0301i"))) ==
           (std::vector<std::uint16_t>{ligatureFfi, ligatureOfMarks}));
     for (std::u16string_view run : {u"f\u0316f\u0301i", u"f\u0316\u0301fi", u"f\u0301f\u0316i"}) {
-        CHECK_EQUAL(differenceWithSubstitutions(refusing, strict, run), "");
-        CHECK_EQUAL(differenceWithSubstitutions(allowing, lenient, run), "");
+        CHECK_EQUAL(differenceWithoutOffsets(refusing, strict, run), "");
+        CHECK_EQUAL(differenceWithoutOffsets(allowing, lenient, run), "");
     }
 }
 
@@ -395,10 +394,10 @@ TEST(ligatureOfMarksFindsTheirLigature) {
         ligatures(graveBelow, {{.glyph = ligatureOfMarks, .laterComponents = {acute}}},
                   text::lookupFlag::ignoreLigatures),
     });
-    text::Shaper shaper = substitutingShaper(font);
+    text::Shaper shaper = font.latinShaper();
     CHECK(glyphsOf(shaped(shaper, std::u16string_view(u"f\u0316\u0316f\u0301i"))) ==
           (std::vector<std::uint16_t>{ligatureFfi, graveBelow, ligatureOfMarks}));
-    CHECK_EQUAL(differenceWithSubstitutions(shaper, font, u"f\u0316\u0316f\u0301i"), "");
+    CHECK_EQUAL(differenceWithoutOffsets(shaper, font, u"f\u0316\u0316f\u0301i"), "");
 }
 
 // A ligature whose last component is a ligature takes over the marks after it that belonged to that one: the grave
@@ -410,8 +409,8 @@ TEST(ligatureTakesOverMarksAfterIt) {
         ligatures(graveBelow, {{.glyph = ligatureOfMarks, .laterComponents = {acute}}},
                   text::lookupFlag::ignoreLigatures),
     });
-    text::Shaper shaper = substitutingShaper(font);
+    text::Shaper shaper = font.latinShaper();
     CHECK(glyphsOf(shaped(shaper, std::u16string_view(u"ff\u0316i\u0301"))) ==
           (std::vector<std::uint16_t>{ligatureFfi, ligatureOfMarks}));
-    CHECK_EQUAL(differenceWithSubstitutions(shaper, font, u"ff\u0316i\u0301"), "");
+    CHECK_EQUAL(differenceWithoutOffsets(shaper, font, u"ff\u0316i\u0301"), "");
 }

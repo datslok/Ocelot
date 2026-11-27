@@ -3,8 +3,6 @@
 #include "harfbuzz_shaper.h"
 #include "shaper_comparison.h"
 
-#include "text/lookup_plan.h"
-
 #include <algorithm>
 
 namespace test {
@@ -36,12 +34,8 @@ OpenedFont gsubFont(const GsubFontFields& fields) {
     return OpenedFont(fontFile(tables));
 }
 
-text::Shaper substitutingShaper(const OpenedFont& font) {
-    return font.latinShaper(text::latinSubstitutionFeatures);
-}
-
-std::string differenceWithSubstitutions(text::Shaper& shaper, const OpenedFont& font, std::u16string_view run) {
-    return differenceFromHarfBuzz(shaper, font.bytes, 0, run, Offsets::Skipped, latinSubstitutions);
+std::string differenceWithoutOffsets(text::Shaper& shaper, const OpenedFont& font, std::u16string_view run) {
+    return differenceFromHarfBuzz(shaper, font.bytes, 0, run, Offsets::Skipped);
 }
 
 std::vector<std::uint16_t> glyphsOf(const std::vector<text::ShapedGlyph>& glyphs) {

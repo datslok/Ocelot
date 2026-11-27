@@ -104,7 +104,7 @@ Milestone: a paragraph in a system font, crisp at any size.
       - [x] 3c2. Canonical_Combining_Class in `unicode/`, HarfBuzz's modified classes; checked by HarfBuzz's mark order
       - [x] 3c3. Ligatures checked whole; matching (flag, ignorables, ZWJ, ZWNJ, CGJ), the first one wins, clusters merged
       - [x] 3c4. Ligature ids 1 to 7 and components as HarfBuzz's; parts of two ligatures never joined; classes after a ligature
-    - [ ] 3d. HarfBuzz's features on in the tests, ligature texts, every face; contextual ones known until piece 4
+    - [x] 3d. HarfBuzz's features on in the tests, ligature texts, every face; contextual ones known until piece 4
     - [ ] 3e. Speed: substitution's cost a glyph measured; HarfBuzz's lookup digest only if it asks
   - [ ] 4. GSUB contextual and chained contextual substitutions: `calt`, the rest of `ccmp`
   - [ ] 5. GPOS mark attachment (`mark`, `mkmk`), HarfBuzz's fallback placement, composing marks the font has

@@ -35,12 +35,9 @@ struct GsubFontFields {
 
 OpenedFont gsubFont(const GsubFontFields& fields);
 
-// A shaper running Latin's substitutions (text::latinSubstitutionFeatures).
-text::Shaper substitutingShaper(const OpenedFont& font);
-
-// Where our shaping with Latin's substitutions first differs from HarfBuzz's with the same (latinSubstitutions), ""
-// when it does not. Offsets are left out: without GPOS, HarfBuzz places marks by its fallback (roadmap piece 5).
-std::string differenceWithSubstitutions(text::Shaper& shaper, const OpenedFont& font, std::u16string_view run);
+// Where our shaping first differs from HarfBuzz's, both with Latin's substitutions, "" when it does not. Offsets are
+// left out: these fonts have no GPOS, so HarfBuzz places marks by its fallback (roadmap piece 5).
+std::string differenceWithoutOffsets(text::Shaper& shaper, const OpenedFont& font, std::u16string_view run);
 
 std::vector<std::uint16_t> glyphsOf(const std::vector<text::ShapedGlyph>& glyphs);
 std::vector<std::uint32_t> clustersOf(const std::vector<text::ShapedGlyph>& glyphs);

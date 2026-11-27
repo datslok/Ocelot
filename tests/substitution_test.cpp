@@ -23,10 +23,9 @@
 namespace {
 
 using test::clustersOf;
-using test::differenceWithSubstitutions;
+using test::differenceWithoutOffsets;
 using test::glyphsOf;
 using test::shaped;
-using test::substitutingShaper;
 
 // Glyph 1 is A, 2 is B, 3 is U+0301 COMBINING ACUTE ACCENT (Mn), 4 is U+200B ZERO WIDTH SPACE (default-ignorable),
 // 5 is the space, 6 no character's; each glyph's advance is 100 plus its number, the em 1000 units.
@@ -75,24 +74,24 @@ test::LayoutLookup multipleLookup(std::uint16_t covered, const std::vector<std::
 // Format 1 adds its delta to each covered glyph, and the advance is the new glyph's: A becomes B, 102 wide.
 TEST(singleSubstitutionAddsDelta) {
     const test::OpenedFont font = substitutionFont({.lookups = {singleLookup({letterA}, 1)}});
-    text::Shaper shaper = substitutingShaper(font);
+    text::Shaper shaper = font.latinShaper();
     const auto glyphs = shaped(shaper, std::u16string_view(u"AB"));
     REQUIRE(glyphs.size() == 2);
     CHECK(glyphs[0] == (text::ShapedGlyph{.glyph = letterB, .cluster = 0, .xAdvance = 102}));
     CHECK(glyphs[1] == (text::ShapedGlyph{.glyph = letterB, .cluster = 1, .xAdvance = 102}));
-    CHECK_EQUAL(differenceWithSubstitutions(shaper, font, u"AB"), "");
+    CHECK_EQUAL(differenceWithoutOffsets(shaper, font, u"AB"), "");
 }
 
 // Format 2 gives each covered glyph its substitute by Coverage Index.
 TEST(singleSubstitutionListsSubstitutes) {
     const auto subtable = test::singleSubstFormat2(test::coverageFormat1({letterA, letterB}), {unmapped, letterA});
     const test::OpenedFont font = substitutionFont({.lookups = {{.type = single, .subtables = {subtable}}}});
-    text::Shaper shaper = substitutingShaper(font);
+    text::Shaper shaper = font.latinShaper();
     const auto glyphs = shaped(shaper, std::u16string_view(u"AB"));
     CHECK(glyphsOf(glyphs) == (std::vector<std::uint16_t>{unmapped, letterA}));
     REQUIRE(glyphs.size() == 2);
     CHECK_EQUAL(glyphs[0].xAdvance, 106);
-    CHECK_EQUAL(differenceWithSubstitutions(shaper, font, u"AB"), "");
+    CHECK_EQUAL(differenceWithoutOffsets(shaper, font, u"AB"), "");
 }
 
 // Behind an Extension lookup (type 7), the subtable it points to runs.
@@ -100,16 +99,16 @@ TEST(singleSubstitutionBehindExtension) {
     const auto subtable = test::singleSubstFormat1(test::coverageFormat1({letterA}), 1);
     const test::LayoutLookup lookup = {.type = extension, .subtables = {test::extensionSubtable(single, subtable)}};
     const test::OpenedFont font = substitutionFont({.lookups = {lookup}});
-    text::Shaper shaper = substitutingShaper(font);
+    text::Shaper shaper = font.latinShaper();
     CHECK(glyphsOf(shaped(shaper, std::u16string_view(u"A"))) == (std::vector<std::uint16_t>{letterB}));
-    CHECK_EQUAL(differenceWithSubstitutions(shaper, font, u"A"), "");
+    CHECK_EQUAL(differenceWithoutOffsets(shaper, font, u"A"), "");
 }
 
 // A delta landing past the font's glyphs is not made, where HarfBuzz would give that glyph: nothing downstream need
 // guard against a glyph the font lacks (rule 9).
 TEST(singleSubstitutionPastGlyphsNotMade) {
     const test::OpenedFont font = substitutionFont({.lookups = {singleLookup({letterA}, glyphCount)}});
-    text::Shaper shaper = substitutingShaper(font);
+    text::Shaper shaper = font.latinShaper();
     CHECK(glyphsOf(shaped(shaper, std::u16string_view(u"A"))) == (std::vector<std::uint16_t>{letterA}));
 }
 
@@ -117,28 +116,28 @@ TEST(singleSubstitutionPastGlyphsNotMade) {
 // font has no GDEF classes, so it keeps its advance.
 TEST(multipleSubstitutionSplitsGlyph) {
     const test::OpenedFont font = substitutionFont({.lookups = {multipleLookup(letterA, {letterB, acute, letterB})}});
-    text::Shaper shaper = substitutingShaper(font);
+    text::Shaper shaper = font.latinShaper();
     const auto glyphs = shaped(shaper, std::u16string_view(u"AB"));
     CHECK(glyphsOf(glyphs) == (std::vector<std::uint16_t>{letterB, acute, letterB, letterB}));
     CHECK(clustersOf(glyphs) == (std::vector<std::uint32_t>{0, 0, 0, 1}));
     REQUIRE(glyphs.size() == 4);
     CHECK_EQUAL(glyphs[1].xAdvance, 103);
-    CHECK_EQUAL(differenceWithSubstitutions(shaper, font, u"AB"), "");
+    CHECK_EQUAL(differenceWithoutOffsets(shaper, font, u"AB"), "");
 }
 
 // A sequence of one replaces the glyph in place.
 TEST(multipleSubstitutionOfOne) {
     const test::OpenedFont font = substitutionFont({.lookups = {multipleLookup(letterA, {unmapped})}});
-    text::Shaper shaper = substitutingShaper(font);
+    text::Shaper shaper = font.latinShaper();
     CHECK(glyphsOf(shaped(shaper, std::u16string_view(u"A"))) == (std::vector<std::uint16_t>{unmapped}));
-    CHECK_EQUAL(differenceWithSubstitutions(shaper, font, u"A"), "");
+    CHECK_EQUAL(differenceWithoutOffsets(shaper, font, u"A"), "");
 }
 
 // An empty sequence deletes the glyph, as Uniscribe and HarfBuzz allow (delete_glyph): a cluster left with no glyph
 // joins the next glyph's at the run's start, else just goes; one with glyphs left keeps them.
 TEST(multipleSubstitutionDeletes) {
     const test::OpenedFont font = substitutionFont({.lookups = {multipleLookup(letterA, {})}});
-    text::Shaper shaper = substitutingShaper(font);
+    text::Shaper shaper = font.latinShaper();
     const auto first = shaped(shaper, std::u16string_view(u"ABB"));
     CHECK(glyphsOf(first) == (std::vector<std::uint16_t>{letterB, letterB}));
     CHECK(clustersOf(first) == (std::vector<std::uint32_t>{0, 2}));
@@ -150,7 +149,7 @@ TEST(multipleSubstitutionDeletes) {
     const auto withMark = shaped(shaper, std::u16string_view(u"BA\u0301B"));
     CHECK(clustersOf(withMark) == (std::vector<std::uint32_t>{0, 1, 3}));
     for (std::u16string_view run : {u"ABB", u"BA", u"BAB", u"BA\u0301B", u"A\u0301B", u"A"}) {
-        CHECK_EQUAL(differenceWithSubstitutions(shaper, font, run), "");
+        CHECK_EQUAL(differenceWithoutOffsets(shaper, font, run), "");
     }
 }
 
@@ -159,17 +158,17 @@ TEST(substitutionLookupsRunInOrder) {
     const auto toUnmapped = test::singleSubstFormat2(test::coverageFormat1({letterB}), {unmapped});
     const test::OpenedFont font =
         substitutionFont({.lookups = {singleLookup({letterA}, 1), {.type = single, .subtables = {toUnmapped}}}});
-    text::Shaper shaper = substitutingShaper(font);
+    text::Shaper shaper = font.latinShaper();
     CHECK(glyphsOf(shaped(shaper, std::u16string_view(u"AB"))) == (std::vector<std::uint16_t>{unmapped, unmapped}));
-    CHECK_EQUAL(differenceWithSubstitutions(shaper, font, u"AB"), "");
+    CHECK_EQUAL(differenceWithoutOffsets(shaper, font, u"AB"), "");
 }
 
 // A pass moves past what it made, never rereading it: A to A A stops there.
 TEST(substitutionPassSkipsItsOutput) {
     const test::OpenedFont font = substitutionFont({.lookups = {multipleLookup(letterA, {letterA, letterA})}});
-    text::Shaper shaper = substitutingShaper(font);
+    text::Shaper shaper = font.latinShaper();
     CHECK(glyphsOf(shaped(shaper, std::u16string_view(u"A"))) == (std::vector<std::uint16_t>{letterA, letterA}));
-    CHECK_EQUAL(differenceWithSubstitutions(shaper, font, u"A"), "");
+    CHECK_EQUAL(differenceWithoutOffsets(shaper, font, u"A"), "");
 }
 
 // Of a lookup's subtables, the first that covers the glyph decides.
@@ -177,23 +176,23 @@ TEST(substitutionFirstSubtableWins) {
     const auto toB = test::singleSubstFormat1(test::coverageFormat1({letterA}), 1);
     const auto toUnmapped = test::singleSubstFormat2(test::coverageFormat1({letterA, letterB}), {unmapped, unmapped});
     const test::OpenedFont font = substitutionFont({.lookups = {{.type = single, .subtables = {toB, toUnmapped}}}});
-    text::Shaper shaper = substitutingShaper(font);
+    text::Shaper shaper = font.latinShaper();
     CHECK(glyphsOf(shaped(shaper, std::u16string_view(u"AB"))) == (std::vector<std::uint16_t>{letterB, unmapped}));
-    CHECK_EQUAL(differenceWithSubstitutions(shaper, font, u"AB"), "");
+    CHECK_EQUAL(differenceWithoutOffsets(shaper, font, u"AB"), "");
 }
 
 // A lookup's flag skips glyphs as kerning's does: one ignoring marks leaves the acute alone.
 TEST(substitutionSkipsByFlag) {
     const test::OpenedFont ignoring =
         substitutionFont({.lookups = {singleLookup({acute}, 3, text::lookupFlag::ignoreMarks)}});
-    text::Shaper skipping = substitutingShaper(ignoring);
+    text::Shaper skipping = ignoring.latinShaper();
     CHECK(glyphsOf(shaped(skipping, std::u16string_view(u"A\u0301"))) == (std::vector<std::uint16_t>{letterA, acute}));
-    CHECK_EQUAL(differenceWithSubstitutions(skipping, ignoring, u"A\u0301"), "");
+    CHECK_EQUAL(differenceWithoutOffsets(skipping, ignoring, u"A\u0301"), "");
     const test::OpenedFont plain = substitutionFont({.lookups = {singleLookup({acute}, 3)}});
-    text::Shaper substituting = substitutingShaper(plain);
+    text::Shaper substituting = plain.latinShaper();
     CHECK(glyphsOf(shaped(substituting, std::u16string_view(u"A\u0301"))) ==
           (std::vector<std::uint16_t>{letterA, unmapped}));
-    CHECK_EQUAL(differenceWithSubstitutions(substituting, plain, u"A\u0301"), "");
+    CHECK_EQUAL(differenceWithoutOffsets(substituting, plain, u"A\u0301"), "");
 }
 
 // With GDEF's classes, a new glyph takes its own (_set_glyph_class): A made the unmapped glyph, a mark there, is
@@ -201,11 +200,11 @@ TEST(substitutionSkipsByFlag) {
 TEST(substitutionTakesGdefClass) {
     const auto gdef = test::gdefTable({.glyphClassDef = test::classDefFormat1(letterA, {1, 1, 3, 1, 1, 3})});
     const test::OpenedFont font = substitutionFont({.lookups = {singleLookup({letterA}, 5)}, .gdef = gdef});
-    text::Shaper shaper = substitutingShaper(font);
+    text::Shaper shaper = font.latinShaper();
     const auto glyphs = shaped(shaper, std::u16string_view(u"BA"));
     REQUIRE(glyphs.size() == 2);
     CHECK(glyphs[1] == (text::ShapedGlyph{.glyph = unmapped, .cluster = 1, .xAdvance = 0, .xOffset = -106}));
-    CHECK_EQUAL(differenceWithSubstitutions(shaper, font, u"BA"), "");
+    CHECK_EQUAL(differenceWithoutOffsets(shaper, font, u"BA"), "");
 }
 
 // Without, a glyph keeps the class it had: A made the acute stays a base glyph, the acute made B stays a mark (one
@@ -213,58 +212,59 @@ TEST(substitutionTakesGdefClass) {
 TEST(substitutionKeepsClassWithoutGdef) {
     const auto swap = test::singleSubstFormat2(test::coverageFormat1({letterA, acute}), {acute, letterB});
     const test::OpenedFont font = substitutionFont({.lookups = {{.type = single, .subtables = {swap}}}});
-    text::Shaper shaper = substitutingShaper(font);
+    text::Shaper shaper = font.latinShaper();
     const auto glyphs = shaped(shaper, std::u16string_view(u"A\u0301"));
     REQUIRE(glyphs.size() == 2);
     CHECK(glyphs[0] == (text::ShapedGlyph{.glyph = acute, .cluster = 0, .xAdvance = 103}));
     CHECK_EQUAL(glyphs[1].glyph, letterB);
     CHECK_EQUAL(glyphs[1].xAdvance, 0);
-    CHECK_EQUAL(differenceWithSubstitutions(shaper, font, u"A\u0301"), "");
+    CHECK_EQUAL(differenceWithoutOffsets(shaper, font, u"A\u0301"), "");
 }
 
 // A default-ignorable a lookup substituted is drawn as its new glyph, no longer hidden
 // (_hb_glyph_info_is_default_ignorable asks it was not substituted).
 TEST(substitutedDefaultIgnorableShown) {
     const test::OpenedFont font = substitutionFont({.lookups = {singleLookup({zeroWidthSpace}, -2)}});
-    text::Shaper shaper = substitutingShaper(font);
+    text::Shaper shaper = font.latinShaper();
     const auto glyphs = shaped(shaper, std::u16string_view(u"A\u200B"));
     REQUIRE(glyphs.size() == 2);
     CHECK(glyphs[1] == (text::ShapedGlyph{.glyph = letterB, .cluster = 1, .xAdvance = 102}));
-    CHECK_EQUAL(differenceWithSubstitutions(shaper, font, u"A\u200B"), "");
+    CHECK_EQUAL(differenceWithoutOffsets(shaper, font, u"A\u200B"), "");
 }
 
 // A space the font lacks keeps its width by its kind whatever glyph it becomes: U+2003 EM SPACE, drawn as the space
 // then substituted, is an em wide.
 TEST(substitutedFallbackSpaceKeepsWidth) {
     const test::OpenedFont font = substitutionFont({.lookups = {singleLookup({space}, 1)}});
-    text::Shaper shaper = substitutingShaper(font);
+    text::Shaper shaper = font.latinShaper();
     const auto glyphs = shaped(shaper, std::u16string_view(u"\u2003"));
     REQUIRE(glyphs.size() == 1);
     CHECK(glyphs[0] == (text::ShapedGlyph{.glyph = unmapped, .cluster = 0, .xAdvance = 1000}));
-    CHECK_EQUAL(differenceWithSubstitutions(shaper, font, u"\u2003"), "");
+    CHECK_EQUAL(differenceWithoutOffsets(shaper, font, u"\u2003"), "");
 }
 
 // Kerning reads the glyphs substitution made: the kern table's pair of the unmapped glyph and B.
 TEST(kerningAfterSubstitution) {
     const auto kern = test::kernTable({{.pairs = {{.left = unmapped, .right = letterB, .value = -40}}}});
     const test::OpenedFont font = substitutionFont({.lookups = {singleLookup({letterA}, 5)}, .kern = kern});
-    text::Shaper shaper = substitutingShaper(font);
+    text::Shaper shaper = font.latinShaper();
     const auto glyphs = shaped(shaper, std::u16string_view(u"AB"));
     REQUIRE(glyphs.size() == 2);
     CHECK_EQUAL(glyphs[0].xAdvance, 106 - 20);
-    CHECK_EQUAL(differenceWithSubstitutions(shaper, font, u"AB"), "");
+    CHECK_EQUAL(differenceWithoutOffsets(shaper, font, u"AB"), "");
 }
 
 // Only the features the shaper is given run: none with none, and a feature Latin's list lacks never.
 TEST(substitutionRunsFeaturesGiven) {
     const test::OpenedFont ccmp = substitutionFont({.lookups = {singleLookup({letterA}, 1)}});
-    text::Shaper kerningOnly = ccmp.latinShaper();
+    text::Shaper kerningOnly = ccmp.latinShaper({});
     CHECK(glyphsOf(shaped(kerningOnly, std::u16string_view(u"A"))) == (std::vector<std::uint16_t>{letterA}));
-    CHECK_EQUAL(test::differenceFromHarfBuzz(kerningOnly, ccmp.bytes, 0, u"A"), "");
+    CHECK_EQUAL(
+        test::differenceFromHarfBuzz(kerningOnly, ccmp.bytes, 0, u"A", test::Offsets::Compared, test::kerningOnly), "");
     const test::OpenedFont smcp = substitutionFont({.lookups = {singleLookup({letterA}, 1)}, .feature = "smcp"});
-    text::Shaper latin = substitutingShaper(smcp);
+    text::Shaper latin = smcp.latinShaper();
     CHECK(glyphsOf(shaped(latin, std::u16string_view(u"A"))) == (std::vector<std::uint16_t>{letterA}));
-    CHECK_EQUAL(differenceWithSubstitutions(latin, smcp, u"A"), "");
+    CHECK_EQUAL(differenceWithoutOffsets(latin, smcp, u"A"), "");
 }
 
 // A chained contextual lookup (type 6) is passed over until contextual substitutions are made (roadmap piece 4), its
@@ -272,7 +272,7 @@ TEST(substitutionRunsFeaturesGiven) {
 TEST(substitutionPassesOverTypesNotRead) {
     const test::LayoutLookup contextual = {.type = 6, .subtables = {{0, 1, 0, 6, 0, 0, 0, 1, 0, 1, 0, 1}}};
     const test::OpenedFont font = substitutionFont({.lookups = {contextual, singleLookup({letterA}, 1)}});
-    text::Shaper shaper = substitutingShaper(font);
+    text::Shaper shaper = font.latinShaper();
     CHECK(glyphsOf(shaped(shaper, std::u16string_view(u"A"))) == (std::vector<std::uint16_t>{letterB}));
 }
 
@@ -299,7 +299,7 @@ TEST(brokenSubstitutionLookupDropped) {
     }};
     for (const test::LayoutLookup& lookup : broken) {
         const test::OpenedFont font = substitutionFont({.lookups = {aToB, lookup}});
-        text::Shaper shaper = substitutingShaper(font);
+        text::Shaper shaper = font.latinShaper();
         CHECK(glyphsOf(shaped(shaper, std::u16string_view(u"AB"))) == (std::vector<std::uint16_t>{letterB, letterB}));
     }
 }
@@ -309,7 +309,7 @@ TEST(brokenSubstitutionLookupDropped) {
 TEST(substitutionGrowsToCap) {
     const test::OpenedFont font = substitutionFont(
         {.lookups = {multipleLookup(letterA, std::vector<std::uint16_t>(1024, letterA)), singleLookup({letterA}, 1)}});
-    text::Shaper shaper = substitutingShaper(font);
+    text::Shaper shaper = font.latinShaper();
     const auto glyphs = shaped(shaper, std::u16string(64, u'A'));
     REQUIRE(glyphs.size() == 65536);
     CHECK_EQUAL(glyphs.back().glyph, letterB);
@@ -320,11 +320,11 @@ TEST(substitutionGrowsToCap) {
 TEST(substitutionCapGrowsWithRun) {
     const test::OpenedFont atCap =
         substitutionFont({.lookups = {multipleLookup(letterA, std::vector<std::uint16_t>(512, letterA))}});
-    text::Shaper reaching = substitutingShaper(atCap);
+    text::Shaper reaching = atCap.latinShaper();
     CHECK_EQUAL(shaped(reaching, std::u16string(129, u'A')).size(), 129u * 512u);
     const test::OpenedFont pastCap =
         substitutionFont({.lookups = {multipleLookup(letterA, std::vector<std::uint16_t>(513, letterA))}});
-    text::Shaper passing = substitutingShaper(pastCap);
+    text::Shaper passing = pastCap.latinShaper();
     CHECK_EQUAL(shaped(passing, std::u16string(129, u'A')).size(), 129u);
 }
 
@@ -333,7 +333,7 @@ TEST(substitutionCapGrowsWithRun) {
 TEST(substitutionPastCapUndone) {
     const test::OpenedFont font = substitutionFont(
         {.lookups = {multipleLookup(letterA, std::vector<std::uint16_t>(1025, letterA)), singleLookup({letterA}, 1)}});
-    text::Shaper shaper = substitutingShaper(font);
+    text::Shaper shaper = font.latinShaper();
     const auto glyphs = shaped(shaper, std::u16string(64, u'A'));
     CHECK(glyphsOf(glyphs) == std::vector<std::uint16_t>(64, letterA));
 }
@@ -345,7 +345,7 @@ TEST(substitutionPastCapKeepsClusters) {
     const auto growB =
         test::multipleSubstFormat1(test::coverageFormat1({letterB}), {std::vector<std::uint16_t>(1000, letterB)});
     const test::OpenedFont font = substitutionFont({.lookups = {{.type = multiple, .subtables = {deleteA, growB}}}});
-    text::Shaper shaper = substitutingShaper(font);
+    text::Shaper shaper = font.latinShaper();
     const auto glyphs = shaped(shaper, u"A" + std::u16string(66, u'B'));
     REQUIRE(glyphs.size() == 67);
     CHECK_EQUAL(glyphs[0].glyph, letterA);

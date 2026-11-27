@@ -47,5 +47,5 @@ TEST(harfBuzzKernsAsOurKerning) {
 TEST(harfBuzzKerningOnlyMakesNoLigature) {
     const test::OpenedFont dejaVu(test::dejaVuSans);
     CHECK_EQUAL(test::shapeWithHarfBuzz(dejaVu.bytes, 0, u"fi", "").size(), 1u);
-    CHECK_EQUAL(test::shapeWithHarfBuzz(dejaVu.bytes, 0, u"fi").size(), 2u);
+    CHECK_EQUAL(test::shapeWithHarfBuzz(dejaVu.bytes, 0, u"fi", test::kerningOnly).size(), 2u);
 }

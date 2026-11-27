@@ -25,6 +25,6 @@ enum class Offsets {
 // one matches.
 std::string differenceFromHarfBuzz(text::Shaper& shaper, std::span<const std::uint8_t> fontBytes,
                                    std::uint32_t faceIndex, std::u16string_view run,
-                                   Offsets offsets = Offsets::Compared, std::string_view features = kerningOnly);
+                                   Offsets offsets = Offsets::Compared, std::string_view features = latinSubstitutions);
 
 } // namespace test

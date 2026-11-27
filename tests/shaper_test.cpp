@@ -10,6 +10,7 @@
 #include "platform/system_fonts.h"
 #include "text/font.h"
 #include "text/layout_table.h"
+#include "text/lookup_plan.h"
 #include "text/shaper.h"
 #include "text/table_directory.h"
 
@@ -22,8 +23,8 @@
 #include <string_view>
 #include <vector>
 
-// The shaper: each edge case on its own, then every glyph of a set of texts matching HarfBuzz's, kerning its only
-// feature, in the test fonts and in every face on this machine.
+// The shaper: each edge case on its own, then every glyph of a set of texts matching HarfBuzz's, both running Latin's
+// substitutions and kerning, in the test fonts and in every face on this machine.
 
 namespace {
 
@@ -35,7 +36,8 @@ const char16_t loneHigh[] = {u'A', 0xD83D, u'B'};
 const char16_t loneLow[] = {u'A', 0xDE00};
 const char16_t highLast[] = {0xD83D};
 
-// Texts every font is shaped with: letters, the pairs fonts kern most, digits, punctuation, a pair of surrogates and
+// Texts every font is shaped with: letters, the pairs fonts kern most, digits, punctuation, ligatures (with ZWNJ
+// breaking one and ZWJ inside one), a pair of surrogates and
 // lone ones; every space HarfBuzz falls back for, U+2011, default-ignorables between letters and between a kerned
 // pair, those HarfBuzz draws anyway. No other letters past ASCII: HarfBuzz decomposes accented letters a font lacks,
 // which comes with marks. No default-ignorable HarfBuzz merges into the cluster before (ZWJ, marks, variation
@@ -51,6 +53,7 @@ const std::vector<std::u16string_view> comparedTexts = {
     u"0123456789 (1,234.56) +-=*/ $%&@# 10:45 1/2",
     u"\"Quotes\" 'single' [brackets] {braces} <angles> a_b|c~d^e`f\\g",
     u"KERNING kerning Kerning kErNiNg",
+    u"fi fl ffi ffl ff ft fj st ct Th office affluent effect fjord f\u200Ci f\u200Di",
     u"A\U0001F600B\U00010000",
     {loneHigh, std::size(loneHigh)},
     {loneLow, std::size(loneLow)},
@@ -98,9 +101,26 @@ std::string clusterDifferenceInFont(std::span<const std::uint8_t> fontBytes, std
     return "";
 }
 
-// Faces known to differ from HarfBuzz, each until the roadmap piece that closes the gap. SimSun has GDEF but no GPOS,
-// so HarfBuzz's fallback placement zeroes U+0301's .notdef as an Mn character, GDEF leaving it unlisted: piece 5.
-const std::vector<std::string_view> knownDifferent = {"simsun.ttc"};
+// Faces known to differ from HarfBuzz, each until the roadmap piece that closes the gap. Contextual lookups their
+// substitutions run (piece 4): Cascadia's ccmp over marks, Bahnschrift's, Cambria's fi, Segoe Script's, Segoe UI
+// Emoji's ccmp choosing the forms of a ZWJ sequence. SimSun has
+// GDEF but no GPOS, so HarfBuzz's fallback placement zeroes U+0301's .notdef as an Mn character, GDEF leaving it
+// unlisted: piece 5.
+const std::vector<std::string_view> knownDifferent = {
+    "bahnschrift.ttf",
+    "cambria.ttc",
+    "cambriab.ttf",
+    "cambriai.ttf",
+    "cambriaz.ttf",
+    "cascadiacode.ttf",
+    "cascadiacodeitalic.ttf",
+    "cascadiamono.ttf",
+    "cascadiamonoitalic.ttf",
+    "segoesc.ttf",
+    "segoescb.ttf",
+    "seguiemj.ttf",
+    "simsun.ttc",
+};
 
 } // namespace
 
@@ -310,7 +330,8 @@ TEST(shaperMatchesHarfBuzzInSystemFaces) {
         REQUIRE(file.has_value());
         const auto font = text::openFont(base::ByteView(file->bytes()), face.faceIndex);
         REQUIRE(font.has_value());
-        auto shaper = text::Shaper::read(*font, text::tagOf("latn"), text::tagOf("ENG "), {});
+        auto shaper =
+            text::Shaper::read(*font, text::tagOf("latn"), text::tagOf("ENG "), text::latinSubstitutionFeatures);
         if (!shaper) {
             continue;
         }

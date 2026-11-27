@@ -30,10 +30,11 @@ struct OpenedFont {
         return map.glyphFor(character);
     }
 
-    // A shaper for English Latin text running these substitutions, none by default as kerningOnly's HarfBuzz until
-    // the tests turn Latin's on (roadmap piece 3d); viewing these bytes, so it must not outlive this font. ENG is the
+    // A shaper for English Latin text running these substitutions, Latin's by default as the oracle's
+    // latinSubstitutions (none for kerning alone); viewing these bytes, so it must not outlive this font. ENG is the
     // language system HarfBuzz picks for the "en" the tests' oracle sets (tests/harfbuzz_shaper.h).
-    text::Shaper latinShaper(std::span<const text::PlannedFeature> substitutions = {}) const {
+    text::Shaper
+    latinShaper(std::span<const text::PlannedFeature> substitutions = text::latinSubstitutionFeatures) const {
         return text::Shaper::read(font, text::tagOf("latn"), text::tagOf("ENG "), substitutions).value();
     }
 
