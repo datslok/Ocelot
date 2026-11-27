@@ -21,6 +21,7 @@ add_library(text STATIC
     glyph_matcher.cpp
     context_match.cpp
     ligation.cpp
+    substitution_pass.cpp
     substitution.cpp
     grapheme_clusters.cpp
     modified_combining_class.cpp

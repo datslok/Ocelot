@@ -20,6 +20,7 @@ Every doc, one line each.
 | `docs/architecture/kerning.md` | `src/text/`'s kerning: Coverage and ClassDef, GDEF and the glyphs lookups skip, GPOS's lists, pair lookups, the `kern` table, kerning a run, their tests |
 | `docs/architecture/shaping.md` | `src/text/`'s shaper: a run of text to positioned glyphs, its tests against the HarfBuzz oracle |
 | `docs/architecture/substitution.md` | `src/text/`'s GSUB substitutions: single, multiple and ligature lookups, their passes over a run, ligature ids and classes, the growth cap, their tests |
+| `docs/architecture/contextual-substitution.md` | `src/text/`'s GSUB contextual and chained contextual substitutions: their subtables, matching a rule, nested lookups, their tests |
 | `docs/architecture/rasterizer.md` | `src/text/`'s glyph rasterizer: subpixels, curves to lines, coverage, the glyph cache, gamma and contrast, drawing a glyph, their tests |
 | `docs/architecture/window.md` | The SDL3 window: starting without idle wake-ups, waiting, waking, showing changed pixels, repainting while resized, input, screenshots, the picture, the main loop |
 | `docs/architecture/build.md` | CMake, the presets, compiler flags, `src/app/`, the code style file |

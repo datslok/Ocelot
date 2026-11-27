@@ -1,5 +1,6 @@
 #pragma once
 
+#include "text/cluster_merge.h"
 #include "text/shaping_glyph.h"
 
 #include <algorithm>
@@ -105,9 +106,24 @@ public:
 
     void moveTo(std::size_t place);
 
+    void deleteCurrent();
+
+    // The glyphs between passes kept, so a pass that writes glyphs it has read can be undone (saveGlyphs), and put
+    // back with the pass forgotten (restoreGlyphs).
+    void saveGlyphs() {
+        saved = input;
+    }
+
+    void restoreGlyphs() {
+        std::swap(input, saved);
+        output.clear();
+        position = 0;
+    }
+
 private:
     std::vector<ShapingGlyph> input;
     std::vector<ShapingGlyph> output;
+    std::vector<ShapingGlyph> saved;
     std::size_t position = 0;
 };
 
@@ -137,6 +153,30 @@ inline void GlyphBuffer::moveTo(std::size_t place) {
     position -= count;
     std::copy(output.begin() + std::ptrdiff_t(place), output.end(), input.begin() + std::ptrdiff_t(position));
     output.resize(place);
+}
+
+/*
+ * The current glyph left out and passed (hb_buffer_t::delete_glyph), its cluster kept by a neighbour: nothing to do
+ * when the next glyph or the last one written shares it; else the glyphs written of the last cluster take it when it
+ * is smaller, which clusters growing left to right never let happen; else, nothing written, the next glyph's whole
+ * cluster takes it, so the run still starts at its first character (merge_clusters).
+ */
+inline void GlyphBuffer::deleteCurrent() {
+    const std::uint32_t cluster = current().cluster;
+    const bool nextShares = position + 1 < input.size() && input[position + 1].cluster == cluster;
+    const bool writtenShares = !output.empty() && output.back().cluster == cluster;
+    if (!nextShares && !writtenShares) {
+        if (!output.empty()) {
+            const std::uint32_t old = output.back().cluster;
+            for (auto glyph = output.rbegin(); cluster < old && glyph != output.rend() && glyph->cluster == old;
+                 ++glyph) {
+                glyph->cluster = cluster;
+            }
+        } else if (position + 1 < input.size()) {
+            mergeClusters(std::span<ShapingGlyph>(input), position, position + 2);
+        }
+    }
+    ++position;
 }
 
 } // namespace text

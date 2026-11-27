@@ -164,3 +164,54 @@ TEST(glyphBufferRefusesCallersBugs) {
     }
     CHECK(refused);
 }
+
+// HarfBuzz's delete_glyph: the cluster kept by the next glyph or the last written sharing it; with nothing written, the
+// next glyph's whole cluster taking it; behind, the last cluster written taking it only when it is smaller; the
+// position passed each time.
+TEST(deleteCurrentKeepsItsCluster) {
+    text::GlyphBuffer buffer;
+    buffer.glyphs() = {{.glyph = 1, .cluster = 0}, {.glyph = 2, .cluster = 1}, {.glyph = 3, .cluster = 1}};
+    buffer.startPass();
+    buffer.deleteCurrent();
+    CHECK_EQUAL(buffer.at(), 1u);
+    CHECK_EQUAL(buffer.inputGlyphs()[1].cluster, 0u);
+    CHECK_EQUAL(buffer.inputGlyphs()[2].cluster, 0u);
+    buffer.glyphs() = {{.glyph = 1, .cluster = 0}, {.glyph = 2, .cluster = 0}, {.glyph = 3, .cluster = 1}};
+    buffer.startPass();
+    buffer.deleteCurrent();
+    CHECK_EQUAL(buffer.inputGlyphs()[2].cluster, 1u);
+    buffer.glyphs() = {{.glyph = 1, .cluster = 5}, {.glyph = 2, .cluster = 5}, {.glyph = 3, .cluster = 3}};
+    buffer.startPass();
+    buffer.copyCurrent();
+    buffer.copyCurrent();
+    buffer.deleteCurrent();
+    CHECK_EQUAL(buffer.written()[0].cluster, 3u);
+    CHECK_EQUAL(buffer.written()[1].cluster, 3u);
+    buffer.glyphs() = {{.glyph = 1, .cluster = 5}, {.glyph = 2, .cluster = 3}, {.glyph = 3, .cluster = 3}};
+    buffer.startPass();
+    buffer.copyCurrent();
+    buffer.deleteCurrent();
+    CHECK_EQUAL(buffer.written()[0].cluster, 5u);
+    buffer.glyphs() = {{.glyph = 1, .cluster = 0}, {.glyph = 2, .cluster = 1}, {.glyph = 3, .cluster = 2}};
+    buffer.startPass();
+    buffer.copyCurrent();
+    buffer.deleteCurrent();
+    CHECK_EQUAL(buffer.written()[0].cluster, 0u);
+    CHECK_EQUAL(buffer.inputGlyphs()[2].cluster, 2u);
+    CHECK_EQUAL(buffer.at(), 2u);
+}
+
+// The glyphs saved before a pass come back whole, though the pass wrote into the input moving back.
+TEST(restoreGlyphsUndoesAPass) {
+    text::GlyphBuffer buffer;
+    fill(buffer, {1, 2, 3});
+    buffer.saveGlyphs();
+    buffer.write(glyphOf(7));
+    buffer.write(glyphOf(8));
+    buffer.skipTo(1);
+    buffer.moveTo(0);
+    buffer.restoreGlyphs();
+    CHECK(idsOf(buffer.glyphs()) == (std::vector<std::uint16_t>{1, 2, 3}));
+    CHECK_EQUAL(buffer.at(), 0u);
+    CHECK(buffer.written().empty());
+}

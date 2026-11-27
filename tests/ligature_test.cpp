@@ -362,6 +362,20 @@ TEST(multipleSubstitutionOfLigatureMakesBases) {
     CHECK_EQUAL(differenceWithoutOffsets(shaper, font, u"fi"), "");
 }
 
+// A Sequence of one glyph replaces fi in place (replace_glyph), not as a piece: it keeps its Ligature class, so a
+// lookup ignoring ligatures passes over it.
+TEST(multipleSubstitutionOfOneKeepsLigature) {
+    const test::OpenedFont font = ligatureFont({
+        fiLigature(),
+        {.type = test::gsubType::multiple,
+         .subtables = {test::multipleSubstFormat1(test::coverageFormat1({ligatureFi}), {{ligatureFf}})}},
+        probeLookup(ligatureFf, text::lookupFlag::ignoreLigatures),
+    });
+    text::Shaper shaper = font.latinShaper();
+    CHECK(glyphsOf(shaped(shaper, std::u16string_view(u"fi"))) == (std::vector<std::uint16_t>{ligatureFf}));
+    CHECK_EQUAL(differenceWithoutOffsets(shaper, font, u"fi"), "");
+}
+
 // A mark inside an earlier ligature belongs to it (match_input): A cannot take the acute fi was made around, past fi
 // (ignored as a ligature), but takes an acute of its own.
 TEST(ligatureNeverTakesAnotherLigaturesMark) {

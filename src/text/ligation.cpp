@@ -1,5 +1,6 @@
 #include "text/ligation.h"
 
+#include "text/cluster_merge.h"
 #include "text/glyph_matcher.h"
 
 #include <algorithm>
@@ -8,25 +9,6 @@
 namespace text {
 
 namespace {
-
-// HarfBuzz's merge_clusters (hb-buffer.cc) over [start, end), start being the pass's place: each glyph there takes
-// the smallest cluster; when that is not the last glyph's, the glyphs after it of the last glyph's cluster join too.
-// HarfBuzz also merges glyphs already written when the smallest is not the first glyph's, which clusters growing left
-// to right never let happen.
-void mergeClusters(std::span<ShapingGlyph> glyphs, std::size_t start, std::size_t end) {
-    std::uint32_t cluster = glyphs[start].cluster;
-    for (std::size_t index = start + 1; index < end; ++index) {
-        cluster = std::min(cluster, glyphs[index].cluster);
-    }
-    if (cluster != glyphs[end - 1].cluster) {
-        while (end < glyphs.size() && glyphs[end - 1].cluster == glyphs[end].cluster) {
-            ++end;
-        }
-    }
-    for (std::size_t index = start; index < end; ++index) {
-        glyphs[index].cluster = cluster;
-    }
-}
 
 // The component a mark that followed component `component` of a glyph standing for `glyphComponents` follows in the
 // new ligature, components so far counted (ligate_input): its own when it had one, else the glyph's last.

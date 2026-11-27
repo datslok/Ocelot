@@ -140,6 +140,9 @@ Milestone: a paragraph in a system font, crisp at any size.
       - [x] 4c1. One input matcher for ligatures and rules (`match_input`), out of `ligation.cpp`; results unchanged
       - [x] 4c2. A rule matched: input, lookahead, backtrack (`context_match`'s skipping); first rule of a set wins
     - [ ] 4d. Nested lookups under their own flag, HarfBuzz's length changes, nesting 64, a work budget
+      - [x] 4d1. Single and multiple substitutions applied a glyph at a time on the buffer; results unchanged
+      - [ ] 4d2. A rule's records applied: nested lookups under their own flag, HarfBuzz's length changes; `calt` on
+      - [ ] 4d3. Nesting 64 and HarfBuzz's work budget; running out undoes the contextual lookup, as the cap does
     - [ ] 4e. Digests; tests against HarfBuzz on every face; measured by `bench-shaping`
   - [ ] 5. GPOS mark attachment (`mark`, `mkmk`), HarfBuzz's fallback placement, composing marks the font has
   - [ ] 6. A word cache per font, as Firefox's: words up to 32 characters, a budget in the settings

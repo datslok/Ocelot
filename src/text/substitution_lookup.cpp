@@ -164,6 +164,7 @@ std::expected<SubstitutionLookup, FontError> SubstitutionLookup::read(const Look
             return std::unexpected(contexts.error());
         }
         result.lookupKind = SubstitutionKind::Contextual;
+        result.changesLength = true;
         result.contexts = std::move(*contexts);
         for (const ContextSubtable& subtable : result.contexts) {
             result.covered.unite(subtable.coveredGlyphs());
@@ -176,6 +177,7 @@ std::expected<SubstitutionLookup, FontError> SubstitutionLookup::read(const Look
         return std::unexpected(subtables.error());
     }
     result.subtables = std::move(*subtables);
+    result.changesLength = lookup.type == substitutionType::multiple;
     for (const SubstitutionSubtable& subtable : result.subtables) {
         result.covered.unite(subtable.coveredGlyphs());
     }

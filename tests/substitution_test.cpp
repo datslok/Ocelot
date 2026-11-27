@@ -8,6 +8,7 @@
 #include "text/layout_table.h"
 #include "text/lookup_plan.h"
 #include "text/shaper.h"
+#include "text/substitution_pass.h"
 
 #include <array>
 #include <cstdint>
@@ -224,6 +225,26 @@ TEST(substitutionSkipsByFlag) {
     CHECK_EQUAL(differenceWithoutOffsets(substituting, plain, u"A\u0301"), "");
 }
 
+// Applied at a glyph, as a contextual rule's record applies it, a lookup replaces a mark its flag skips: the flag
+// governs its pass, not the glyph it is applied at (GSUB's "not the current glyph"; recurse checks no property).
+TEST(substitutionAppliedAtSkippedGlyph) {
+    const test::OpenedFont font =
+        substitutionFont({.lookups = {singleLookup({acute}, 3, text::lookupFlag::ignoreMarks)}});
+    const text::SubstitutionLookup lookup = test::lookupOf(font, 0);
+    const text::GlyphDefinitions definitions;
+    text::LigatureIds ids;
+    text::ApplyContext context = {.definitions = definitions, .ids = ids, .cap = 100};
+    text::GlyphBuffer buffer;
+    buffer.glyphs() = {{.glyph = acute, .properties = {.glyphClass = text::GlyphClass::Mark}}};
+    buffer.startPass();
+    text::pass(lookup, buffer, context);
+    CHECK_EQUAL(buffer.written().front().glyph, acute);
+    buffer.startPass();
+    CHECK(text::applyAt(lookup, buffer, context));
+    CHECK_EQUAL(buffer.written().front().glyph, unmapped);
+    CHECK_EQUAL(buffer.at(), 1u);
+}
+
 // With GDEF's classes, a new glyph takes its own (_set_glyph_class): A made the unmapped glyph, a mark there, is
 // zeroed.
 TEST(substitutionTakesGdefClass) {
@@ -355,6 +376,15 @@ TEST(substitutionCapGrowsWithRun) {
         substitutionFont({.lookups = {multipleLookup(letterA, std::vector<std::uint16_t>(513, letterA))}});
     text::Shaper passing = pastCap.latinShaper();
     CHECK_EQUAL(shaped(passing, std::u16string(129, u'A')).size(), 129u);
+}
+
+// A glyph written as it is counts too: 64 A's grown to the cap of 65,536 with a B left over pass it, so the lookup is
+// undone.
+TEST(substitutionCapCountsGlyphsKept) {
+    const test::OpenedFont font =
+        substitutionFont({.lookups = {multipleLookup(letterA, std::vector<std::uint16_t>(1024, letterA))}});
+    text::Shaper shaper = font.latinShaper();
+    CHECK_EQUAL(shaped(shaper, std::u16string(64, u'A') + u"B").size(), 65u);
 }
 
 // A lookup that would pass the cap is undone whole, and no later lookup runs: one glyph more than the cap leaves the

@@ -115,6 +115,13 @@ public:
         return covered.mayHave(glyph);
     }
 
+    // Whether its pass may change the run's length and write glyphs it has read: a multiple substitution grows the
+    // run or deletes a glyph, merging clusters in place; a contextual one does through the lookups it nests, rewinding.
+    // Such a pass works on a copy of the run it can be undone to.
+    bool mayChangeLength() const {
+        return changesLength;
+    }
+
     // A ligature lookup's subtables are ligatureSubtables(), a contextual one's contextSubtables().
     SubstitutionKind kind() const {
         return lookupKind;
@@ -154,6 +161,7 @@ private:
     std::vector<LigatureSubtable> ligatures;
     std::vector<ContextSubtable> contexts;
     SubstitutionKind lookupKind = SubstitutionKind::Replacing;
+    bool changesLength = false;
 };
 
 } // namespace text
