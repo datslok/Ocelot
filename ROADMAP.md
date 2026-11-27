@@ -87,7 +87,7 @@ Milestone: a paragraph in a system font, crisp at any size.
   - [x] 2. Generated tables: a code point trie of the machine's symbols (their set expressions over the UCD), its transitions
   - [x] 3. The breaker: each break, allowed or mandatory, over UTF-16, one at a time; all of `LineBreakTest.txt` passing
   - [x] 4. Speed: one symbol a character measured against four property lookups
-- [ ] Latin shaping, what system fonts' text needs: `latin-shaping`, [plan](docs/research/SHAPING.md)
+- [x] Latin shaping, what system fonts' text needs: `latin-shaping`, [plan](docs/research/SHAPING.md)
   - [x] 1. HarfBuzz as the tests' oracle; a run of text to glyphs, advances and kerning
     - [x] 1a. HarfBuzz 15.2.0 fetched by SHA-256, built from its one-file source as a library only the tests link
     - [x] 1b. `text::Shaper`: UTF-16 to glyphs, clusters, advances, kerning; symbol fonts' cmap; HarfBuzz's in every font
@@ -189,6 +189,7 @@ Milestone: browsing Wikipedia and Hacker News without JS; Acid2.
   - [ ] 2. GPOS mark attachment (`mark`, `mkmk`), HarfBuzz's fallback placement, composing marks the font has
   - [ ] 3. Variation sequences: a base and its variation selector as one glyph by cmap format 14, as HarfBuzz
   - [ ] 4. GPOS single and contextual positioning (types 1, 7, 8) in `kern`, `calt` and the rest; Bahnschrift's hyphen
+  - [ ] 5. Contextual speed-ups as HarfBuzz: format 2's classes kept in the buffer, big rule sets match two glyphs first
 - [ ] Floats, positioning, tables
 
 ## Phase 5: Ad blocker
