@@ -2,11 +2,15 @@
 point in a trie (tools/code_point_trie.py) and writes <name>.h and <name>.cpp, read by src/unicode/code_point_trie.h.
 
 CMake runs it at build time:
-    python -I tools/generate_unicode.py <ranges file> <name> <output folder> [--binary <Property_Name>]
+    python -I tools/generate_unicode.py <ranges file> <name> <output folder>
+        [--binary <Property_Name> | --numeric <PropertyValueAliases.txt> <property alias>]
 The C++ names come from <name>, in namespace unicode (docs/architecture/unicode.md): line_break gives
 enum class LineBreak, lineBreak(codePoint), lineBreakNames and lineBreakTrie. With --binary the file names several
 properties, as emoji-data.txt and DerivedCoreProperties.txt do: the lines naming that one are Yes, the rest No, and the function is
-isExtendedPictographic(codePoint), returning bool.
+isExtendedPictographic(codePoint), returning bool. With --numeric the values are numbers, as
+extracted/DerivedCombiningClass.txt's, stored as they are: canonical_combining_class gives
+canonicalCombiningClass(codePoint), returning std::uint8_t; an @missing line's value, a name there, is read as its
+number in PropertyValueAliases.txt.
 """
 
 import re
@@ -20,6 +24,8 @@ import code_point_trie  # noqa: E402
 
 MISSING_PREFIX = "# @missing:"
 NUMBERS_A_LINE = 16
+# A numeric value is stored in the trie's one byte.
+LARGEST_NUMBER = 255
 EVERY_CODE_POINT = (0, code_point_trie.CODE_POINT_LIMIT - 1)
 
 
@@ -38,10 +44,12 @@ def parse_code_points(text, where):
     return first, last
 
 
-def parse_line(line, where):
-    """(first, last, value) of one "range ; value" line, its comment gone. Values become C++ names as written."""
+def parse_line(line, where, numeric=False):
+    """(first, last, value) of one "range ; value" line, its comment gone. Values become C++ names as written, so each
+    must be a name; a numeric file's may be decimal numbers too."""
     fields = [field.strip() for field in line.split("#", 1)[0].split(";")]
-    if len(fields) != 2 or not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]*", fields[1]):
+    value_pattern = r"[A-Za-z][A-Za-z0-9_]*|[0-9]+" if numeric else r"[A-Za-z][A-Za-z0-9_]*"
+    if len(fields) != 2 or not re.fullmatch(value_pattern, fields[1]):
         raise GenerateError(f"{where}: expected 'code points ; value', got {line!r}")
     first, last = parse_code_points(fields[0], where)
     return first, last, fields[1]
@@ -51,7 +59,7 @@ def field_count(line):
     return len(line.split("#", 1)[0].split(";"))
 
 
-def read_lines(text, source, binary_only=False):
+def read_lines(text, source, binary_only=False, numeric=False):
     """The file's @missing lines and its data lines, each as parsed ranges in file order. With binary_only, lines of
     three fields are left out: files of binary properties also list enumerated ones as "range ; property ; value", as
     DerivedCoreProperties.txt lists Indic_Conjunct_Break (UAX #44 §4.2.4, https://www.unicode.org/reports/tr44/)."""
@@ -62,9 +70,9 @@ def read_lines(text, source, binary_only=False):
         if line.startswith(MISSING_PREFIX):
             content = line[len(MISSING_PREFIX) :]
             if not (binary_only and field_count(content) == 3):
-                missing.append(parse_line(content, where))
+                missing.append(parse_line(content, where, numeric))
         elif line.split("#", 1)[0].strip() and not (binary_only and field_count(line) == 3):
-            data.append(parse_line(line, where))
+            data.append(parse_line(line, where, numeric))
     return missing, data
 
 
@@ -83,12 +91,45 @@ def enumerated_ranges(text, source):
     https://www.unicode.org/reports/tr44/#Missing_Conventions); data lines override both. A file without @missing
     lines must list every code point itself, as DerivedGeneralCategory.txt does."""
     missing, data = read_lines(text, source)
+    return in_file_order(missing, data, source)
+
+
+def in_file_order(missing, data, source):
+    """The @missing lines then the data lines. The first @missing line must cover every code point; without any, the
+    data lines must."""
     if not missing:
         check_every_code_point(data, source)
         return data
     if missing[0][:2] != EVERY_CODE_POINT:
         raise GenerateError(f"{source}: the first @missing line must cover 0000..10FFFF")
     return missing + data
+
+
+def value_numbers(aliases_text, property_alias):
+    """{value name: number} of a numeric property in PropertyValueAliases.txt, whose lines for one read
+    "ccc; 0; NR ; Not_Reordered": the number, then the value's names."""
+    numbers = {}
+    for line in aliases_text.splitlines():
+        fields = [field.strip() for field in line.split("#", 1)[0].split(";")]
+        if len(fields) >= 3 and fields[0] == property_alias and fields[1].isdigit():
+            for name in fields[2:]:
+                numbers[name] = int(fields[1])
+    if not numbers:
+        raise GenerateError(f"PropertyValueAliases.txt: no numeric values of {property_alias}")
+    return numbers
+
+
+def numeric_ranges(text, source, numbers):
+    """A numeric property's ranges in the order enumerated_ranges reads them, each value its number: a data line's as
+    written, a name (an @missing line's) through numbers. Refused past what the trie's byte holds."""
+    missing, data = read_lines(text, source, numeric=True)
+    ranges = []
+    for first, last, value in in_file_order(missing, data, source):
+        number = int(value) if value.isdigit() else numbers.get(value)
+        if number is None or number > LARGEST_NUMBER:
+            raise GenerateError(f"{source}: {value!r} is not a number of 0 to {LARGEST_NUMBER} or a value's name")
+        ranges.append((first, last, number))
+    return ranges
 
 
 def binary_ranges(text, source, property_name):
@@ -168,8 +209,22 @@ inline bool {function}(char32_t codePoint) {{
 }}"""
 
 
-def write_header(name, names, source, binary):
-    declarations = binary_declarations(name) if binary else enumerated_declarations(name, names)
+def numeric_declarations(name):
+    variable = camel_case(name, capitalize_first=False)
+    return f"""extern const CodePointTrie {variable}Trie;
+
+inline std::uint8_t {variable}(char32_t codePoint) {{
+    return {variable}Trie.get(codePoint);
+}}"""
+
+
+def write_header(name, names, source, binary, numeric=False):
+    if numeric:
+        declarations = numeric_declarations(name)
+    elif binary:
+        declarations = binary_declarations(name)
+    else:
+        declarations = enumerated_declarations(name, names)
     return f"""// Generated by tools/generate_unicode.py from {source}: do not edit.
 #pragma once
 
@@ -236,36 +291,53 @@ const {trie_definition(variable + "Trie", trie)}
 """
 
 
-def generate(ranges_file, name, output_folder, binary_property):
+def generate(ranges_file, name, output_folder, binary_property=None, numbers=None):
+    """numbers is {value name: number} for a numeric property (value_numbers), else None."""
     source = ranges_file.name
     text = ranges_file.read_text(encoding="utf-8")
-    if binary_property is None:
+    numeric = numbers is not None
+    if numeric:
+        ranges = numeric_ranges(text, source, numbers)
+        # Each number stands for itself: names listing 0 to the largest, in order.
+        names = list(range(LARGEST_NUMBER + 1))
+    elif binary_property is None:
         ranges = enumerated_ranges(text, source)
+        names = value_names(ranges)
     else:
         ranges = binary_ranges(text, source, binary_property)
-    names = value_names(ranges)
-    trie = code_point_trie.build(values_of(ranges, names))
+        names = value_names(ranges)
+    values = values_of(ranges, names)
+    trie = code_point_trie.build(values)
     output_folder.mkdir(parents=True, exist_ok=True)
     header = f"{output_folder.name}/{name}.h"
     binary = binary_property is not None
-    (output_folder / f"{name}.h").write_text(write_header(name, names, source, binary), encoding="utf-8", newline="\n")
+    (output_folder / f"{name}.h").write_text(
+        write_header(name, names, source, binary, numeric), encoding="utf-8", newline="\n"
+    )
     (output_folder / f"{name}.cpp").write_text(
         write_source(name, trie, source, header), encoding="utf-8", newline="\n"
     )
-    print(f"generate_unicode.py: {name}: {len(names)} values, {trie.size_in_bytes()} bytes")
+    print(f"generate_unicode.py: {name}: {len(set(values))} values, {trie.size_in_bytes()} bytes")
 
 
 def main(arguments):
     binary_property = None
+    aliases = None
     if len(arguments) == 5 and arguments[3] == "--binary":
         binary_property = arguments[4]
         arguments = arguments[:3]
+    elif len(arguments) == 6 and arguments[3] == "--numeric":
+        aliases = (Path(arguments[4]), arguments[5])
+        arguments = arguments[:3]
     if len(arguments) != 3 or not re.fullmatch(r"[a-z][a-z0-9_]*", arguments[1]):
         print("usage: python -I tools/generate_unicode.py <ranges file> <snake_case_name> <output folder>")
-        print("       [--binary <Property_Name>]")
+        print("       [--binary <Property_Name> | --numeric <PropertyValueAliases.txt> <property alias>]")
         return 2
     try:
-        generate(Path(arguments[0]), arguments[1], Path(arguments[2]), binary_property)
+        numbers = None
+        if aliases is not None:
+            numbers = value_numbers(aliases[0].read_text(encoding="utf-8"), aliases[1])
+        generate(Path(arguments[0]), arguments[1], Path(arguments[2]), binary_property, numbers)
     except (GenerateError, code_point_trie.TrieError) as error:
         print(f"generate_unicode.py: {error}", file=sys.stderr)
         return 1

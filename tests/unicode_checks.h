@@ -22,6 +22,11 @@ inline constexpr std::uint8_t unlisted = 0xFF;
 // they are read in file order. Throws on a value not in names or a line that is not a range.
 std::vector<std::uint8_t> ucdValues(std::string_view text, std::span<const std::string_view> names);
 
+// Every code point's number in a numeric property's file, as DerivedCombiningClass.txt: each line's value a decimal
+// number, but missingName (its @missing line's) read as missingNumber. Read as ucdValues reads; throws on a value that
+// is neither.
+std::vector<std::uint8_t> ucdNumbers(std::string_view text, std::string_view missingName, std::uint8_t missingNumber);
+
 // One binary property of a file naming several, as emoji-data.txt: 1 where a line names it, 0 elsewhere.
 std::vector<std::uint8_t> ucdBinaryValues(std::string_view text, std::string_view property);
 

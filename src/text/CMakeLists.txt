@@ -18,6 +18,7 @@ add_library(text STATIC
     substitution_lookup.cpp
     substitution.cpp
     grapheme_clusters.cpp
+    modified_combining_class.cpp
     shaper.cpp
     flatten.cpp
     rasterizer.cpp

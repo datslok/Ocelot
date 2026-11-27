@@ -90,6 +90,7 @@ add_executable(tests
     shaper_test.cpp
     mark_zeroing_test.cpp
     substitution_test.cpp
+    modified_combining_class_test.cpp
     flatten_test.cpp
     rasterizer_test.cpp
     exact_coverage.cpp

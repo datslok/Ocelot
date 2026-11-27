@@ -1,6 +1,6 @@
 # Shaping
 
-Covers: `src/text/shaper`, `src/text/shaping_glyph.h`, `src/text/cluster_merge.h`, `src/text/substitution`, `src/text/substitution_lookup`, `src/text/grapheme_clusters`, `src/text/lookup_plan`, `tests/lookup_plan_test.cpp`, `tests/harfbuzz_shaper`, `tests/shaper_comparison`, `tests/shaper_test.cpp`, `tests/mark_zeroing_test.cpp`, `tests/substitution_test.cpp`
+Covers: `src/text/shaper`, `src/text/shaping_glyph.h`, `src/text/cluster_merge.h`, `src/text/substitution`, `src/text/substitution_lookup`, `src/text/grapheme_clusters`, `src/text/modified_combining_class`, `src/text/lookup_plan`, `tests/lookup_plan_test.cpp`, `tests/harfbuzz_shaper`, `tests/shaper_comparison`, `tests/shaper_test.cpp`, `tests/mark_zeroing_test.cpp`, `tests/substitution_test.cpp`, `tests/modified_combining_class_test.cpp`
 
 Turning a run of text into positioned glyphs. The plan, what CSS asks and what HarfBuzz does: `docs/research/SHAPING.md`. Kerning's tables: `kerning.md`.
 
@@ -27,6 +27,12 @@ Turning a run of text into positioned glyphs. The plan, what CSS asks and what H
 - **An empty Sequence deletes the glyph,** as Uniscribe and HarfBuzz allow though the spec does not: at the run's start the next glyph's whole cluster takes its cluster, else it just goes (`ClusterCarry`, `text/cluster_merge.h`, shared with hiding default-ignorables). The new cluster is carried to each glyph as it is written, never changed in the list a pass reads, so an undone pass leaves its input as it was.
 - **A cap on growth,** HarfBuzz's (`hb-limits.hh`): 512 glyphs for each glyph the run started with, at least 65,536, so a hostile font's multiple substitutions cannot grow a run without bound. A lookup that would pass it is undone and none after it runs; the run is then kerned as it stands. HarfBuzz leaves its buffer half written there and positions nothing, so ours differs only past the cap.
 - **Cost:** a few vectors of lookups and subtable views once per font and script; per run, each lookup copies the run once and searches a Coverage a glyph; at most two lists of 65,536 glyphs (about 2.6 MB) for a short run, 512 times the run for a long one, HarfBuzz's bound (median 2 lookups, at most 11 in Windows' fonts). HarfBuzz's digest, skipping a lookup that cannot meet the run's glyphs, waits for 3e's measurement. Nothing runs while idle.
+
+## Marks' combining classes (`text/modified_combining_class.h`)
+
+`modifiedCombiningClass(c)`: a mark's class as HarfBuzz compares them (`_hb_glyph_info_get_modified_combining_class`), read by the CGJ rule of ligatures (3c3) and later by mark reordering. Canonical_Combining_Class (`unicode.md`) with HarfBuzz 15.2.0's renumbering (`_hb_modified_combining_class` in `hb-unicode.cc`, numbers from `hb-unicode.hh`): Hebrew points in the order fonts expect, Arabic's shadda first, Telugu's length marks, Thai's and Tibetan's vowel signs, 28 classes in all; and three marks moved by code point (U+1A60 and U+0FC6 to 254, U+0F39 to 127). Non-marks are 0, as every class but 0 belongs to marks.
+
+- **Tests** (`tests/modified_combining_class_test.cpp`): HarfBuzz keeps these numbers to itself, so they are read from what it does with them: it sorts the marks after a letter by them. A hand-built font maps A and up to three marks of every class; a mark HarfBuzz leaves alone after A represents its class (58 with the moved three); for every ordered pair, HarfBuzz must swap the two marks after A exactly when ours rank the first higher. Every nonzero class a mark's, checked over every code point.
 
 ## Which lookups run (`text/lookup_plan.h`)
 

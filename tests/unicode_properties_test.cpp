@@ -1,6 +1,7 @@
 #include "test.h"
 #include "unicode_checks.h"
 
+#include "unicode/canonical_combining_class.h"
 #include "unicode/default_ignorable_code_point.h"
 #include "unicode/east_asian_width.h"
 #include "unicode/extended_pictographic.h"
@@ -47,6 +48,24 @@ TEST(generalCategoryEveryCodePoint) {
         valuesOf("extracted/DerivedGeneralCategory.txt", unicode::generalCategoryNames);
     CHECK_EQUAL(std::ranges::count(expected, test::unlisted), 0);
     checkEveryCodePoint(unicode::generalCategoryTrie, expected);
+}
+
+// Its @missing line names Not_Reordered, class 0 (PropertyValueAliases.txt: "ccc; 0; NR; Not_Reordered").
+TEST(canonicalCombiningClassEveryCodePoint) {
+    const std::string text = test::readSourceFile("build/third_party/UCD/extracted/DerivedCombiningClass.txt");
+    checkEveryCodePoint(unicode::canonicalCombiningClassTrie, test::ucdNumbers(text, "Not_Reordered", 0));
+}
+
+// UAX #44's classes (https://www.unicode.org/reports/tr44/#Canonical_Combining_Class_Values): letters and unassigned
+// code points 0, COMBINING ACUTE ACCENT Above (230), COMBINING GRAVE ACCENT BELOW Below (220), HEBREW POINT SHEVA 10,
+// COMBINING GRAPHEME JOINER 0.
+TEST(canonicalCombiningClassKnownCharacters) {
+    CHECK_EQUAL(unicode::canonicalCombiningClass(U'A'), 0);
+    CHECK_EQUAL(unicode::canonicalCombiningClass(0x0378), 0);
+    CHECK_EQUAL(unicode::canonicalCombiningClass(0x0301), 230);
+    CHECK_EQUAL(unicode::canonicalCombiningClass(0x0316), 220);
+    CHECK_EQUAL(unicode::canonicalCombiningClass(0x05B0), 10);
+    CHECK_EQUAL(unicode::canonicalCombiningClass(0x034F), 0);
 }
 
 TEST(extendedPictographicEveryCodePoint) {

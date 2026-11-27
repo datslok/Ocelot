@@ -84,6 +84,40 @@ class Header(unittest.TestCase):
         self.assertNotIn("enum class", header)
 
 
+# A numeric property, as DerivedCombiningClass.txt: numbers stored as they are, @missing's name read as its number.
+class Numeric(unittest.TestCase):
+    NUMBERS = {"NR": 0, "Not_Reordered": 0, "A": 230, "Above": 230}
+
+    def parse(self, text):
+        return generate_unicode.numeric_ranges(text, "test.txt", self.NUMBERS)
+
+    def test_numbers_and_missing_name(self):
+        ranges = self.parse("# @missing: 0000..10FFFF; Not_Reordered\n0300..0314 ; 230 # marks\n0316 ; 220\n")
+        self.assertEqual(ranges, [(0, 0x10FFFF, 0), (0x300, 0x314, 230), (0x316, 0x316, 220)])
+
+    def test_value_numbers(self):
+        text = "ccc;   0; NR    ; Not_Reordered\nccc; 230; A ; Above\nxx ; 7 ; Seven\ngc ; Lu ; Uppercase_Letter\n"
+        self.assertEqual(generate_unicode.value_numbers(text, "ccc"), self.NUMBERS)
+
+    def test_property_not_in_aliases(self):
+        with self.assertRaises(GenerateError):
+            generate_unicode.value_numbers("gc ; Lu ; Uppercase_Letter\n", "ccc")
+
+    # The trie stores a byte a code point.
+    def test_past_a_byte(self):
+        with self.assertRaises(GenerateError):
+            self.parse("# @missing: 0000..10FFFF; NR\n0300 ; 256\n")
+
+    def test_name_not_a_value(self):
+        with self.assertRaises(GenerateError):
+            self.parse("# @missing: 0000..10FFFF; Below\n")
+
+    def test_header(self):
+        header = generate_unicode.write_header("canonical_combining_class", [], "x.txt", binary=False, numeric=True)
+        self.assertIn("inline std::uint8_t canonicalCombiningClass(char32_t codePoint) {", header)
+        self.assertNotIn("enum class", header)
+
+
 class Refused(unittest.TestCase):
     def assert_refused(self, text):
         with self.assertRaises(GenerateError):
