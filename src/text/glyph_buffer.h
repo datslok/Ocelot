@@ -54,6 +54,13 @@ public:
         return input[position];
     }
 
+    const ShapingGlyph& current() const {
+        if (atEnd()) {
+            throw std::out_of_range("no current glyph at the end of the input");
+        }
+        return input[position];
+    }
+
     // Where the pass is in the input (hb_buffer_t::idx).
     std::size_t at() const {
         return position;
@@ -61,6 +68,10 @@ public:
 
     // The whole input, read and unread: a ligature matches and changes the glyphs ahead of the position in place.
     std::span<ShapingGlyph> inputGlyphs() {
+        return input;
+    }
+
+    std::span<const ShapingGlyph> inputGlyphs() const {
         return input;
     }
 

@@ -18,6 +18,7 @@ add_library(text STATIC
     ligature_subtable.cpp
     context_subtable.cpp
     substitution_lookup.cpp
+    glyph_matcher.cpp
     ligation.cpp
     substitution.cpp
     grapheme_clusters.cpp
