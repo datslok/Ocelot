@@ -73,8 +73,9 @@ The picture the engine draws into: rows top-down with no padding, one `Pixel` (`
 
 - **One check bad input can fail:** `slice(offset, length)` and `sliceFrom(offset)` give nothing when any byte lies outside. Both are 64-bit, and the offset is compared first, so an offset and length from a file cannot wrap around when added.
 - **Slice, then read freely:** a format slices each structure out at the size it needs, then reads inside. A read past the view's end is then a bug in our reading code, not in the input: it throws `std::out_of_range` rather than read memory the view does not own.
+- **Reads inline:** every font table search passes through them, so they live in the header; the check stays on each read, only its throw (`throwOutside`) is out of line. As calls they cost shaping half its time (`docs/architecture/shaping.md`, "Speed").
 - **The bytes must outlive the view.**
-- Tests (`tests/byte_view_test.cpp`): byte order, signs, slices inside and out (wrapping numbers included), reads past the end throwing, a slice's own bounds.
+- Tests (`tests/byte_view_test.cpp`): byte order, signs, slices inside and out (wrapping numbers included), reads past the end throwing and reads ending exactly at it not, a slice's own bounds.
 
 ## Hashing (`base/hash.h`)
 

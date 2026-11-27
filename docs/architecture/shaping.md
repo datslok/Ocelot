@@ -63,12 +63,12 @@ HarfBuzz 15.2.0, built from its one-file source as the library `harfbuzz` that o
 - **Whole runs, ours and HarfBuzz's,** kerning alone and with Latin's substitutions, over three texts (prose, ligatures, letters with combining marks): substitution's own cost is the difference. HarfBuzz is set up once a face, as a browser keeps it, with the oracle's feature lists (`tests/harfbuzz_shaper.h`). Every system face; the named ones shown, then the faces furthest behind HarfBuzz's substitution.
 - **Growth:** the English text cut to 10, 100, 1000 and 10000 characters in Segoe UI.
 
-As measured (release, ns a character, English):
+As measured (release, ns a character, English), with `ByteView`'s reads inline:
 
 | Face | Decode | cmap | Classes | Substitution | Advances | Kerning | Whole | HarfBuzz, whole |
 |---|---|---|---|---|---|---|---|---|
-| Georgia (0 GSUB lookups) | 1.0 | 22.5 | 8.4 | 0.2 | 5.8 | 22.0 | 64 | 11 |
-| Segoe UI (5) | 1.0 | 24.9 | 39.2 | 68.2 | 5.8 | 19.7 | 165 | 10 |
-| Calibri (3) | 1.0 | 31.3 | 43.3 | 120.7 | 5.7 | 120.1 | 331 | 40 |
+| Georgia (0 GSUB lookups) | 1.0 | 8.7 | 4.4 | 0.2 | 2.4 | 13.0 | 35 | 11 |
+| Segoe UI (5) | 1.3 | 10.5 | 16.4 | 55.0 | 2.4 | 11.8 | 104 | 11 |
+| Calibri (3) | 1.3 | 15.7 | 17.1 | 97.3 | 2.4 | 61.2 | 217 | 40 |
 
-Ours is 5 to 10 times HarfBuzz's even kerning alone; the cost a character stays flat from 10 to 10000 characters. The fixes, one at a time: the roadmap's 3e3.
+Ours is 3 to 9 times HarfBuzz's; the cost a character stays flat from 10 to 10000 characters. The fixes, one at a time: the roadmap's 3e3.

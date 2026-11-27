@@ -110,6 +110,7 @@ Milestone: a paragraph in a system font, crisp at any size.
       - [x] 3e1. `bench-shaping`: ns a character, kerning alone and with substitutions, ours and HarfBuzz's, every face
       - [x] 3e2. Each stage timed alone (decoding, cmap, classes, substitution, advances, kerning) to find the costs
       - [ ] 3e3. The fixes 3e2 points at, each measured; HarfBuzz's digest among them if substitution still asks
+        - [x] 3e3a. `ByteView`'s reads inline, the check kept, the throw out of line; measured again
   - [ ] 4. GSUB contextual and chained contextual substitutions: `calt`, the rest of `ccmp`
   - [ ] 5. GPOS mark attachment (`mark`, `mkmk`), HarfBuzz's fallback placement, composing marks the font has
   - [ ] 6. A word cache per font, as Firefox's: words up to 32 characters, a budget in the settings
