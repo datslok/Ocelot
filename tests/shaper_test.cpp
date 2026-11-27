@@ -64,7 +64,8 @@ const std::vector<std::u16string_view> comparedTexts = {
 // Texts of grapheme clusters, their marks' advances zeroed: marks (Mn, Mc, Me) after letters with no precomposed
 // form, as HarfBuzz composes the ones a font has; ZWJ sequences, an emoji modifier, flags paired from three regional
 // indicators, a tag sequence, a Katakana sound mark; marks at the start, after a default-ignorable and after ZWJ. No
-// variation selector: a font with a format 14 cmap draws its sequence as one glyph (roadmap piece 7).
+// variation selector: a font with a format 14 cmap draws its sequence as one glyph (roadmap: variation sequences,
+// `latin-shaping-2`).
 const std::vector<std::u16string_view> clusterTexts = {
     u"x\u0301x\u0300\u0301q\u0336x\u20DDx\u0903",
     u"\U0001F468\u200D\U0001F469 \U0001F44D\U0001F3FD x\u200D\u00A9",
@@ -72,7 +73,8 @@ const std::vector<std::u16string_view> clusterTexts = {
     u"\u0301x \u200B\u0301x\u200Dy a\u200D\u0301b",
 };
 
-// A font without GPOS has its marks placed by HarfBuzz's fallback, piece 5: its offsets are not compared till then.
+// A font without GPOS has its marks placed by HarfBuzz's fallback until mark attachment (`latin-shaping-2`): its
+// offsets are not compared till then.
 Offsets offsetsComparedIn(const text::Font& font) {
     return text::readGpos(font).has_value() ? Offsets::Compared : Offsets::Skipped;
 }
@@ -105,7 +107,7 @@ std::string clusterDifferenceInFont(std::span<const std::uint8_t> fontBytes, std
 // contextual positioning (type 8) raising a hyphen between capitals, which HarfBuzz runs and Ocelot does not yet (only
 // pair positioning); the soft hyphen it raises in A, soft hyphen, V is hidden after, keeping its y offset. SimSun has
 // GDEF but no GPOS, so HarfBuzz's fallback placement zeroes U+0301's .notdef as an Mn character, GDEF leaving it
-// unlisted: piece 5.
+// unlisted: mark attachment, `latin-shaping-2`.
 const std::vector<std::string_view> knownDifferent = {
     "bahnschrift.ttf",
     "simsun.ttc",

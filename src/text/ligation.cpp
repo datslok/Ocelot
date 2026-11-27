@@ -48,7 +48,8 @@ Kind kindOf(std::span<const ShapingGlyph> glyphs, const MatchPositions& position
 // place, ligated, a ligature by class without GDEF's when it is one; the glyphs passed over between components kept
 // after it in order, each mark numbered by the component it follows; the components gone; then the marks after it
 // that followed its last component, when that was a ligature, numbered as its. The place after its last component.
-// HarfBuzz also reads the first character's General_Category as Lo where it was Mn, for mark placement (piece 5).
+// HarfBuzz also reads the first character's General_Category as Lo where it was Mn, for mark placement (mark
+// attachment, `latin-shaping-2`).
 std::size_t ligate(std::span<ShapingGlyph> glyphs, const InputMatch& match, const Ligature& ligature,
                    GlyphBuffer& buffer, const GlyphDefinitions& definitions, LigatureIds& ids) {
     const MatchPositions& positions = match.positions;

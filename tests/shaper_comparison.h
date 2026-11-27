@@ -15,7 +15,7 @@ namespace test {
 std::vector<text::ShapedGlyph> shaped(text::Shaper& shaper, std::span<const char16_t> run);
 
 // Whether a comparison with HarfBuzz reads glyphs' offsets. A font without GPOS has its marks placed by HarfBuzz's
-// fallback (roadmap piece 5), so until then its offsets are left out.
+// fallback (roadmap: mark attachment, `latin-shaping-2`), so until then its offsets are left out.
 enum class Offsets {
     Compared,
     Skipped,

@@ -40,7 +40,7 @@ Read in HarfBuzz 15.2.0's `hb-buffer.cc`, `hb-buffer.hh`, `hb-ot-layout.cc`, `hb
 - **Cluster merges:** `merge_clusters` and `merge_out_clusters` charge the ranges they extend into; `delete_glyph` merging backward charges the glyphs it renumbers. All do nothing once failed.
 - **Skipping while matching** (`skipping_iterator_t::next`, `prev`, `charge_skipped`): a run of skipped glyphs, its length / 32, so short runs are free.
 - **Ligatures:** the walk back over an earlier ligature's glyphs in `match_input` (`out_len - j`), as each match attempt repeats it; renumbering the marks after a new ligature in `ligate_input` (`i - idx`), since ligatures over the same marks would be quadratic.
-- **Not in Ocelot's work:** break flags (`_infos_set_glyph_flags`), masks over ranges (`set_masks`, for features given a range), `charge_ops` (the would-apply context's, not shaping's). Normalization's `merge_out_clusters` waits for piece 5's composing.
+- **Not in Ocelot's work:** break flags (`_infos_set_glyph_flags`), masks over ranges (`set_masks`, for features given a range), `charge_ops` (the would-apply context's, not shaping's). Normalization's `merge_out_clusters` waits for composing marks (`latin-shaping-2`).
 - **Out of budget:** `apply_forward` stops, `sync` throws the pass's output away, and no later lookup runs; nothing is positioned.
 
 ## What Windows' fonts ask (measured, 166 faces, fontTools)

@@ -87,7 +87,7 @@ Milestone: a paragraph in a system font, crisp at any size.
   - [x] 2. Generated tables: a code point trie of the machine's symbols (their set expressions over the UCD), its transitions
   - [x] 3. The breaker: each break, allowed or mandatory, over UTF-16, one at a time; all of `LineBreakTest.txt` passing
   - [x] 4. Speed: one symbol a character measured against four property lookups
-- [ ] Latin shaping, every feature CSS requires: `latin-shaping`, [plan](docs/research/SHAPING.md)
+- [ ] Latin shaping, what system fonts' text needs: `latin-shaping`, [plan](docs/research/SHAPING.md)
   - [x] 1. HarfBuzz as the tests' oracle; a run of text to glyphs, advances and kerning
     - [x] 1a. HarfBuzz 15.2.0 fetched by SHA-256, built from its one-file source as a library only the tests link
     - [x] 1b. `text::Shaper`: UTF-16 to glyphs, clusters, advances, kerning; symbol fonts' cmap; HarfBuzz's in every font
@@ -144,13 +144,8 @@ Milestone: a paragraph in a system font, crisp at any size.
       - [x] 4d2. A rule's records applied: nested lookups under their own flag, HarfBuzz's length changes, nesting 64; `calt` on
       - [ ] 4d3. HarfBuzz's work budget; running out undoes the contextual lookup, as the cap and nesting do
         - [x] 4d3a. The budget's size; passes, nested lookups, skipped records and moved glyphs charged; tests
-        - [ ] 4d3b. Skipped runs while matching (1 in 32), a ligature's walk back, renumbered marks, cluster merges charged; tests
         - [ ] 4d3c. A font doubling its lookup about 20 deep stops in time; every face's results unchanged
-    - [ ] 4e. Digests; tests against HarfBuzz on every face; measured by `bench-shaping`
-  - [ ] 5. GPOS mark attachment (`mark`, `mkmk`), HarfBuzz's fallback placement, composing marks the font has
-  - [ ] 6. A word cache per font, as Firefox's: words up to 32 characters, a budget in the settings
-  - [ ] 7. Variation sequences: a base and its variation selector as one glyph by cmap format 14, as HarfBuzz
-  - [ ] 8. GPOS single and contextual positioning (types 1, 7, 8) in `kern`, `calt` and the rest; Bahnschrift's hyphen
+    - [ ] 4e. Contextual lookups' digests checked; measured by `bench-shaping` when the PC is free
 
 ## Phase 2: HTML
 
@@ -168,6 +163,7 @@ Milestone: a saved page, styled and scrollable; Acid1.
 - [ ] CSS tokenizer and parser (Syntax 3)
 - [ ] Selectors 4 matching (right to left, ancestor Bloom filter, rule buckets), the cascade, computed values
 - [ ] Layout tree; block and inline formatting contexts, line boxes
+- [ ] A word cache per font, as Firefox's: words up to 32 characters, a budget in the settings: `word-cache`
 - [ ] Paint into a display list, CPU rasterizer, reference pages (shared across machines, checked by the suite)
 - [ ] `--dump layout` and `--dump png`, 800 by 600 by default, as Chrome and Ladybird
 - [ ] F4 overlay: each frame's style, layout, paint and raster times
@@ -185,6 +181,11 @@ Milestone: browsing Wikipedia and Hacker News without JS; Acid2.
 - [ ] Private windows: nothing to disk (history, cookies, cache, storage in memory, dropped on close), research first
 - [ ] PNG, JPEG, GIF decoders
 - [ ] Web fonts; glyphs flagged as overlapping drawn 4 × 4, as FreeType ([plan](docs/research/RASTERIZER.md))
+- [ ] Latin shaping, the rest, for pages and their fonts: `latin-shaping-2`, [plan](docs/research/SHAPING.md)
+  - [ ] 1. The work budget's other charges: skipped runs (1 in 32), a ligature's walk back, renumbered marks, cluster merges
+  - [ ] 2. GPOS mark attachment (`mark`, `mkmk`), HarfBuzz's fallback placement, composing marks the font has
+  - [ ] 3. Variation sequences: a base and its variation selector as one glyph by cmap format 14, as HarfBuzz
+  - [ ] 4. GPOS single and contextual positioning (types 1, 7, 8) in `kern`, `calt` and the rest; Bahnschrift's hyphen
 - [ ] Floats, positioning, tables
 
 ## Phase 5: Ad blocker

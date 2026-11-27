@@ -42,7 +42,8 @@ struct GsubFontFields {
 OpenedFont gsubFont(const GsubFontFields& fields);
 
 // Where our shaping first differs from HarfBuzz's, both with Latin's substitutions, "" when it does not. Offsets are
-// left out: these fonts have no GPOS, so HarfBuzz places marks by its fallback (roadmap piece 5).
+// left out: these fonts have no GPOS, so HarfBuzz places marks by its fallback (roadmap: mark attachment,
+// `latin-shaping-2`).
 std::string differenceWithoutOffsets(text::Shaper& shaper, const OpenedFont& font, std::u16string_view run);
 
 // The font's GSUB lookup at the index, read; it views the font's bytes.
