@@ -8,6 +8,8 @@ Current phase and work order: `ROADMAP.md`. Research and the plan: `docs/researc
 
 From PowerShell, prefix build commands with `$env:PATH = "C:\msys64\ucrt64\bin;C:\msys64\usr\bin;" + $env:PATH;` (MSYS2 is not on the permanent `PATH`). Run from the repo root.
 
+**Builds, tests and plant loops run below normal priority,** so the user's calls and games keep the CPU: from PowerShell, also prefix `(Get-Process -Id $PID).PriorityClass = "BelowNormal";` (children inherit it; `visible_tests.ps1` sets it itself). Benchmarks run at normal priority, and only when the user says the PC is free.
+
 | Command | Does |
 |---|---|
 | `cmake --preset debug` / `cmake --preset release` | Once after cloning: configures `build/debug` / `build/release` (`CMakePresets.json`) |
