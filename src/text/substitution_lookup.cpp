@@ -77,11 +77,7 @@ SubstitutionSubtable::read(base::ByteView subtable, std::uint16_t lookupType, st
     if (!known) {
         return std::unexpected(FontError::BadLookup);
     }
-    const auto coverageTable = subtableTableAt(subtable, 2);
-    if (!coverageTable) {
-        return std::unexpected(coverageTable.error());
-    }
-    const auto coverage = Coverage::read(*coverageTable);
+    const auto coverage = coverageAt(subtable, 2);
     if (!coverage) {
         return std::unexpected(coverage.error());
     }

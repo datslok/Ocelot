@@ -52,14 +52,6 @@ ValueRecord valueAt(base::ByteView table, std::uint64_t at, std::uint16_t valueF
     return {.xPlacement = fields[0], .yPlacement = fields[1], .xAdvance = fields[2], .yAdvance = fields[3]};
 }
 
-std::expected<ClassDef, FontError> classDefAt(base::ByteView subtable, std::uint64_t offsetAt) {
-    const auto table = subtableTableAt(subtable, offsetAt);
-    if (!table) {
-        return std::unexpected(table.error());
-    }
-    return ClassDef::read(*table);
-}
-
 // Format 1's PairSets (#pair-adjustment-positioning-format-1-adjustments-for-glyph-pairs): one for each covered
 // glyph, "ordered by Coverage Index"; each its records inside, "ordered by secondGlyph", checked strictly increasing
 // so the binary search finds a second glyph and finds it once. HarfBuzz lets a covered glyph without a PairSet match
@@ -110,11 +102,7 @@ std::expected<PairSubtable, FontError> PairSubtable::read(base::ByteView subtabl
     if (((valueFormat1 | valueFormat2) & ~definedValueBits) != 0) {
         return std::unexpected(FontError::BadLookup);
     }
-    const auto coverageTable = subtableTableAt(subtable, 2);
-    if (!coverageTable) {
-        return std::unexpected(coverageTable.error());
-    }
-    const auto coverage = Coverage::read(*coverageTable);
+    const auto coverage = coverageAt(subtable, 2);
     if (!coverage) {
         return std::unexpected(coverage.error());
     }

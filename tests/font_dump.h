@@ -4,6 +4,7 @@
 #include <map>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 // The dumps tools/dump_font.py writes from what fontTools reads in a font (docs/architecture/text.md), read back as
@@ -77,6 +78,27 @@ struct DumpedKernSubtable {
     std::vector<DumpedKernPair> pairs;
 };
 
+// A contextual rule as fontTools reads it: format 1's glyphs or format 2's classes, the input past its first glyph, and
+// each record's sequenceIndex and lookup.
+struct DumpedContextRule {
+    std::vector<std::uint16_t> backtrack;
+    std::vector<std::uint16_t> laterInput;
+    std::vector<std::uint16_t> lookahead;
+    std::vector<std::pair<std::uint16_t, std::uint16_t>> records;
+};
+
+// A GSUB contextual subtable of format 1 or 2: its Coverage's glyphs in order, format 2's classes of the glyphs each
+// ClassDef lists (a context subtable's one ClassDef as input's), and its rule sets by index, a null set holding none.
+struct DumpedContextSubtable {
+    std::uint16_t type = 0;
+    std::uint16_t format = 0;
+    std::vector<std::uint16_t> covered;
+    std::map<std::uint16_t, std::uint16_t> backtrackClasses;
+    std::map<std::uint16_t, std::uint16_t> inputClasses;
+    std::map<std::uint16_t, std::uint16_t> lookaheadClasses;
+    std::vector<std::vector<DumpedContextRule>> sets;
+};
+
 class FontDump {
 public:
     // Lines "<table> <name> <value> [<name> <value>...]", values decimal or 0x hex; 'table "<tag>" ...' lines for
@@ -101,11 +123,14 @@ public:
     const std::map<std::uint16_t, std::uint16_t>& glyphClasses() const;
     // The kern table's subtables, in the file's order.
     const std::vector<DumpedKernSubtable>& kernSubtables() const;
+    // Every GSUB lookup's contextual subtables, by lookup index and subtable index.
+    const std::map<std::pair<std::uint16_t, std::uint16_t>, DumpedContextSubtable>& contextSubtables() const;
 
 private:
     void parseCmapLine(const std::vector<std::string_view>& words);
     void parseGlyphLine(std::string_view line, const std::vector<std::string_view>& words);
     void parseKerningLine(std::string_view line, const std::vector<std::string_view>& words);
+    void parseContextLine(std::string_view line, const std::vector<std::string_view>& words);
     DumpedGlyph& glyphAt(std::string_view number);
 
     std::map<std::string, std::int64_t, std::less<>> values;
@@ -117,6 +142,7 @@ private:
     std::map<std::uint16_t, DumpedLookup> lookups;
     std::map<std::uint16_t, std::uint16_t> classes;
     std::vector<DumpedKernSubtable> kernTableSubtables;
+    std::map<std::pair<std::uint16_t, std::uint16_t>, DumpedContextSubtable> contexts;
 };
 
 // A font test's font and its dump, by name: "Ahem", "DejaVu Sans".

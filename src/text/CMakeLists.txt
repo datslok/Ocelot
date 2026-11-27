@@ -16,6 +16,7 @@ add_library(text STATIC
     kern_table.cpp
     kerning.cpp
     ligature_subtable.cpp
+    context_subtable.cpp
     substitution_lookup.cpp
     ligation.cpp
     substitution.cpp

@@ -22,7 +22,7 @@ constexpr std::uint64_t markGlyphSetsHeaderSize = 4;
 
 // The class definition at the header's Offset16, one listing no glyph for a null offset: "from beginning of GDEF
 // header (may be NULL)". Without the null check the header itself would be read as a table.
-std::expected<ClassDef, FontError> classDefAt(base::ByteView gdef, std::uint64_t offsetAt) {
+std::expected<ClassDef, FontError> optionalClassDefAt(base::ByteView gdef, std::uint64_t offsetAt) {
     const std::uint16_t offset = gdef.u16(offsetAt);
     if (offset == 0) {
         return ClassDef();
@@ -126,8 +126,8 @@ std::expected<GlyphDefinitions, FontError> readGlyphDefinitions(const Font& font
         }
         markGlyphSetsOffset = version12->u16(markGlyphSetsDefAt);
     }
-    auto glyphClasses = classDefAt(*table, glyphClassDefAt);
-    auto markAttachClasses = classDefAt(*table, markAttachClassDefAt);
+    auto glyphClasses = optionalClassDefAt(*table, glyphClassDefAt);
+    auto markAttachClasses = optionalClassDefAt(*table, markAttachClassDefAt);
     auto markGlyphSets = markGlyphSetsAt(*table, markGlyphSetsOffset);
     if (!glyphClasses) {
         return std::unexpected(glyphClasses.error());

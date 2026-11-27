@@ -1,6 +1,8 @@
 #pragma once
 
 #include "base/byte_view.h"
+#include "text/class_def.h"
+#include "text/coverage.h"
 #include "text/font.h"
 #include "text/font_error.h"
 
@@ -113,6 +115,10 @@ private:
 // offsets subtables hold (Coverage, ClassDef, Sequence) no null; read from the subtable's own start one would see its
 // header as a table, so it is refused (BadLookup), as is one past the end.
 std::expected<base::ByteView, FontError> subtableTableAt(base::ByteView subtable, std::uint64_t offsetAt);
+
+// The Coverage or ClassDef at the Offset16 read at offsetAt, as subtableTableAt finds it, read and checked.
+std::expected<Coverage, FontError> coverageAt(base::ByteView subtable, std::uint64_t offsetAt);
+std::expected<ClassDef, FontError> classDefAt(base::ByteView subtable, std::uint64_t offsetAt);
 
 // The font's GPOS lists; MissingTable when it has none.
 std::expected<LayoutTable, FontError> readGpos(const Font& font);

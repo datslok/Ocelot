@@ -107,6 +107,10 @@ FontDump::FontDump(std::string_view text) {
             parseKerningLine(line, words);
             continue;
         }
+        if (line.starts_with("gsub-context")) {
+            parseContextLine(line, words);
+            continue;
+        }
         if (words.size() < 3 || words.size() % 2 == 0) {
             throw std::runtime_error("font dump: cannot read \"" + std::string(line) + "\"");
         }
@@ -251,6 +255,91 @@ void FontDump::parseKerningLine(std::string_view line, const std::vector<std::st
         return;
     }
     throw std::runtime_error("font dump: cannot read \"" + std::string(line.substr(0, 60)) + "\"");
+}
+
+namespace {
+
+// A rule line's words from "backtrack" on: the numbers after each of its four keywords, records as "sequence:lookup".
+DumpedContextRule parseContextRule(std::string_view line, const std::vector<std::string_view>& words) {
+    constexpr std::string_view keywords[] = {"backtrack", "input", "lookahead", "records"};
+    DumpedContextRule rule;
+    std::vector<std::uint16_t>* sequences[] = {&rule.backtrack, &rule.laterInput, &rule.lookahead};
+    std::size_t section = 0;
+    for (std::size_t index = 5; index < words.size(); ++index) {
+        if (section + 1 < std::size(keywords) && words[index] == keywords[section + 1]) {
+            ++section;
+            continue;
+        }
+        if (section < 3) {
+            sequences[section]->push_back(parseU16(words[index]));
+            continue;
+        }
+        const std::size_t colon = words[index].find(':');
+        if (colon == std::string_view::npos) {
+            throw std::runtime_error("font dump: cannot read \"" + std::string(line.substr(0, 60)) + "\"");
+        }
+        rule.records.emplace_back(parseU16(words[index].substr(0, colon)), parseU16(words[index].substr(colon + 1)));
+    }
+    if (words.size() < 5 || words[4] != keywords[0] || section != 3) {
+        throw std::runtime_error("font dump: cannot read \"" + std::string(line.substr(0, 60)) + "\"");
+    }
+    return rule;
+}
+
+} // namespace
+
+// "gsub-context 3 0 type 6 format 2 sets 5" a subtable, then after it "gsub-context-covered 3 0 36 37",
+// "gsub-context-class 3 0 input 36 1" and "gsub-context-rule 3 0 1 backtrack 2 input 1 lookahead records 0:12".
+void FontDump::parseContextLine(std::string_view line, const std::vector<std::string_view>& words) {
+    const std::string_view kind = words[0];
+    const std::pair<std::uint16_t, std::uint16_t> key = words.size() >= 3
+                                                            ? std::pair(parseU16(words[1]), parseU16(words[2]))
+                                                            : std::pair<std::uint16_t, std::uint16_t>();
+    if (kind == "gsub-context" && words.size() == 9 && words[3] == "type" && words[5] == "format" &&
+        words[7] == "sets") {
+        contexts[key] = {
+            .type = parseU16(words[4]),
+            .format = parseU16(words[6]),
+            .covered = {},
+            .backtrackClasses = {},
+            .inputClasses = {},
+            .lookaheadClasses = {},
+            .sets = std::vector<std::vector<DumpedContextRule>>(parseU16(words[8])),
+        };
+        return;
+    }
+    const auto found = contexts.find(key);
+    if (words.size() < 3 || found == contexts.end()) {
+        throw std::runtime_error("font dump: cannot read \"" + std::string(line.substr(0, 60)) + "\"");
+    }
+    DumpedContextSubtable& subtable = found->second;
+    if (kind == "gsub-context-covered") {
+        for (std::size_t index = 3; index < words.size(); ++index) {
+            subtable.covered.push_back(parseU16(words[index]));
+        }
+        return;
+    }
+    if (kind == "gsub-context-class" && words.size() == 6) {
+        const std::map<std::string_view, std::map<std::uint16_t, std::uint16_t>*> classDefs = {
+            {"backtrack", &subtable.backtrackClasses},
+            {"input", &subtable.inputClasses},
+            {"lookahead", &subtable.lookaheadClasses},
+        };
+        const auto classDef = classDefs.find(words[3]);
+        if (classDef != classDefs.end()) {
+            (*classDef->second)[parseU16(words[4])] = parseU16(words[5]);
+            return;
+        }
+    }
+    if (kind == "gsub-context-rule" && words.size() >= 4 && parseU16(words[3]) < subtable.sets.size()) {
+        subtable.sets[parseU16(words[3])].push_back(parseContextRule(line, words));
+        return;
+    }
+    throw std::runtime_error("font dump: cannot read \"" + std::string(line.substr(0, 60)) + "\"");
+}
+
+const std::map<std::pair<std::uint16_t, std::uint16_t>, DumpedContextSubtable>& FontDump::contextSubtables() const {
+    return contexts;
 }
 
 const std::map<std::string, std::vector<std::uint16_t>, std::less<>>& FontDump::kernScripts() const {

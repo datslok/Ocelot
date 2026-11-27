@@ -343,6 +343,37 @@ class Kerning(unittest.TestCase):
         self.assertFalse(any(line.startswith("gpos-") for line in lines))
 
 
+# Glyph rules feaLib compiles to a chained format 1 subtable, after the single substitution its records name.
+CONTEXT_FEATURES = """
+lookup TO_D { sub B by D; } TO_D;
+feature calt { sub A B' lookup TO_D C; sub D B' lookup TO_D C' D; sub C' lookup TO_D A; } calt;
+"""
+
+
+class Contexts(unittest.TestCase):
+    def dump(self, features):
+        folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        build_kerning_font(folder / "context.ttf", features=features)
+        return dump_font.dump_lines(folder / "context.ttf")
+
+    # The subtable, its Coverage in order, then each set's rules in the font's order: backtrack, the input past its
+    # first glyph, lookahead, records.
+    def test_format_1(self):
+        lines = [line for line in self.dump(CONTEXT_FEATURES) if line.startswith("gsub-")]
+        self.assertEqual(lines, [
+            "gsub-context 1 0 type 6 format 1 sets 2",
+            "gsub-context-covered 1 0 2 3",
+            "gsub-context-rule 1 0 0 backtrack 1 input lookahead 3 records 0:0",
+            "gsub-context-rule 1 0 0 backtrack 4 input 3 lookahead 4 records 0:0",
+            "gsub-context-rule 1 0 1 backtrack input lookahead 1 records 0:0",
+        ])
+
+    # A class rule compiles to format 3, which no test font has: the dump stops rather than leave it out unseen.
+    def test_format_3_stops(self):
+        with self.assertRaises(ValueError):
+            self.dump("lookup TO_D { sub B by D; } TO_D; feature calt { sub [A D] B' lookup TO_D C; } calt;")
+
+
 class Writing(DumpTest):
     # The file holds the lines, LF-ended, so tests on any system read the same bytes.
     def test_writes_lf_lines(self):

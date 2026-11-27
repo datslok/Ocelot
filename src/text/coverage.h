@@ -16,6 +16,9 @@ namespace text {
 // wrong. Views the font file's bytes, which must outlive it.
 class Coverage {
 public:
+    // One covering no glyph.
+    Coverage() = default;
+
     // The table starting at the subtable's offset to it; its length is read from it.
     static std::expected<Coverage, FontError> read(base::ByteView fromOffset);
 

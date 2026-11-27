@@ -57,11 +57,7 @@ std::expected<LigatureSubtable, FontError> LigatureSubtable::read(base::ByteView
     if (!header || header->u16(0) != 1) {
         return std::unexpected(FontError::BadLookup);
     }
-    const auto coverageTable = subtableTableAt(subtable, 2);
-    if (!coverageTable) {
-        return std::unexpected(coverageTable.error());
-    }
-    const auto coverage = Coverage::read(*coverageTable);
+    const auto coverage = coverageAt(subtable, 2);
     if (!coverage) {
         return std::unexpected(coverage.error());
     }

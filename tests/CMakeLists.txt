@@ -69,6 +69,7 @@ add_executable(tests
     byte_view_test.cpp
     direct_mapped_cache_test.cpp
     font_builder.cpp
+    context_builder.cpp
     font_dump.cpp
     font_directory_test.cpp
     font_header_tables_test.cpp
@@ -95,6 +96,7 @@ add_executable(tests
     gsub_font.cpp
     substitution_test.cpp
     ligature_test.cpp
+    context_subtable_test.cpp
     modified_combining_class_test.cpp
     flatten_test.cpp
     rasterizer_test.cpp

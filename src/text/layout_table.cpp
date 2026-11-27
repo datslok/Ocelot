@@ -456,6 +456,22 @@ std::expected<base::ByteView, FontError> subtableTableAt(base::ByteView subtable
     return *table;
 }
 
+std::expected<Coverage, FontError> coverageAt(base::ByteView subtable, std::uint64_t offsetAt) {
+    const auto table = subtableTableAt(subtable, offsetAt);
+    if (!table) {
+        return std::unexpected(table.error());
+    }
+    return Coverage::read(*table);
+}
+
+std::expected<ClassDef, FontError> classDefAt(base::ByteView subtable, std::uint64_t offsetAt) {
+    const auto table = subtableTableAt(subtable, offsetAt);
+    if (!table) {
+        return std::unexpected(table.error());
+    }
+    return ClassDef::read(*table);
+}
+
 std::expected<LayoutTable, FontError> readGsub(const Font& font) {
     const auto table = font.directory.find(tagOf("GSUB"));
     if (!table) {

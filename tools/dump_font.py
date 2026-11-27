@@ -12,6 +12,11 @@ Kerning: 'gpos-kern-script "latn" lookups 14 15' a script, the tag quoted, "gpos
 "gpos-pair 14 36 57 first 0 0 -76 0 second 0 0 0 0" each pair it moves (x and y placement, x and y advance of each
 glyph); "gdef-class 120 3" a glyph's GDEF class; "kern-table version 0", "kern-subtable 0 coverage 1 format 0" and
 "kern-pair 0 36 57 -76" for the kern table.
+GSUB's contextual subtables (types 5 and 6, formats 1 and 2): "gsub-context 3 0 type 6 format 2 sets 5" a lookup's
+subtable, then "gsub-context-covered 3 0 36 37" its Coverage's glyphs in Coverage order, "gsub-context-class 3 0 input
+36 1" a glyph's class in format 2's ClassDefs (backtrack, input, lookahead; a context subtable's one is input), and
+"gsub-context-rule 3 0 1 backtrack 2 input 1 lookahead records 0:12" each rule of the set at that index (format 1's
+Coverage index, format 2's class) in order: glyphs or classes, the input past its first, and sequenceIndex:lookup.
 """
 
 import sys
@@ -172,9 +177,9 @@ def kern_lookups(gpos, script_record):
     return sorted(indices)
 
 
-def resolved_subtables(lookup):
-    """The lookup's type and subtables, an extension's (type 9) replaced by the subtable it points to."""
-    if lookup.LookupType != 9:
+def resolved_subtables(lookup, extension_type):
+    """The lookup's type and subtables, an extension's (GPOS type 9, GSUB 7) replaced by the subtable it points to."""
+    if lookup.LookupType != extension_type:
         return lookup.LookupType, list(lookup.SubTable)
     subtables = [extension.ExtSubTable for extension in lookup.SubTable]
     return lookup.SubTable[0].ExtensionLookupType, subtables
@@ -239,7 +244,7 @@ def gpos_lines(font):
         lines.append(f'gpos-kern-script "{script_record.ScriptTag}" lookups ' + " ".join(map(str, lookups)))
     for index in sorted(used):
         lookup = gpos.LookupList.Lookup[index]
-        lookup_type, subtables = resolved_subtables(lookup)
+        lookup_type, subtables = resolved_subtables(lookup, 9)
         lines.append(f"gpos-lookup {index} type {lookup_type} flag {lookup.LookupFlag} subtables {len(subtables)}")
         if lookup_type != 2:
             continue
@@ -277,6 +282,70 @@ def kern_lines(font):
     return lines
 
 
+# fontTools' names for a contextual subtable's rule sets and rules, by (chained, format), and for a rule's input.
+CONTEXT_NAMES = {
+    (False, 1): ("SubRuleSet", "SubRule", "Input"),
+    (False, 2): ("SubClassSet", "SubClassRule", "Class"),
+    (True, 1): ("ChainSubRuleSet", "ChainSubRule", "Input"),
+    (True, 2): ("ChainSubClassSet", "ChainSubClassRule", "Input"),
+}
+
+
+def context_class_lines(font, prefix, subtable, chained):
+    """Each glyph format 2's ClassDefs give a class; a null ClassDef lists none."""
+    named = (("backtrack", "BacktrackClassDef"), ("input", "InputClassDef"), ("lookahead", "LookAheadClassDef"))
+    if not chained:
+        named = (("input", "ClassDef"),)
+    lines = []
+    for sequence, name in named:
+        class_def = getattr(subtable, name)
+        classes = class_def.classDefs if class_def is not None else {}
+        lines += [f"{prefix.replace('gsub-context', 'gsub-context-class')} {sequence} {glyph} {value}"
+                  for glyph, value in sorted((font.getGlyphID(glyph), value) for glyph, value in classes.items())]
+    return lines
+
+
+def context_rule_line(font, prefix, set_index, rule, chained, format, input_name):
+    """One rule: format 1's glyphs by number, format 2's classes; a context rule has no backtrack or lookahead."""
+    def values(items):
+        return " ".join(str(font.getGlyphID(item) if format == 1 else item) for item in items)
+    backtrack = values(rule.Backtrack) if chained else ""
+    lookahead = values(rule.LookAhead) if chained else ""
+    records = " ".join(f"{record.SequenceIndex}:{record.LookupListIndex}" for record in rule.SubstLookupRecord)
+    words = [f"{prefix.replace('gsub-context', 'gsub-context-rule')} {set_index}", "backtrack", backtrack, "input",
+             values(getattr(rule, input_name)), "lookahead", lookahead, "records", records]
+    return " ".join(word for word in words if word)
+
+
+def gsub_context_lines(font):
+    """Every GSUB lookup's contextual subtables of formats 1 and 2, whatever features name them: the reader's oracle.
+    Format 3 is written by no test font's GSUB, so meeting one stops the dump rather than leave it out unseen."""
+    if "GSUB" not in font or font["GSUB"].table.LookupList is None:
+        return []
+    lines = []
+    for index, lookup in enumerate(font["GSUB"].table.LookupList.Lookup):
+        lookup_type, subtables = resolved_subtables(lookup, 7)
+        if lookup_type not in (5, 6):
+            continue
+        chained = lookup_type == 6
+        for subtable_index, subtable in enumerate(subtables):
+            if subtable.Format not in (1, 2):
+                raise ValueError(f"GSUB lookup {index}: a format {subtable.Format} contextual subtable, not dumped")
+            set_name, rule_name, input_name = CONTEXT_NAMES[(chained, subtable.Format)]
+            sets = getattr(subtable, set_name)
+            prefix = f"gsub-context {index} {subtable_index}"
+            lines.append(f"{prefix} type {lookup_type} format {subtable.Format} sets {len(sets)}")
+            covered = " ".join(str(font.getGlyphID(glyph)) for glyph in subtable.Coverage.glyphs)
+            lines.append(f"{prefix.replace('gsub-context', 'gsub-context-covered')} {covered}".rstrip())
+            if subtable.Format == 2:
+                lines += context_class_lines(font, prefix, subtable, chained)
+            for set_index, rule_set in enumerate(sets):
+                for rule in getattr(rule_set, rule_name) if rule_set is not None else []:
+                    lines.append(context_rule_line(font, prefix, set_index, rule, chained, subtable.Format,
+                                                   input_name))
+    return lines
+
+
 def dump_lines(path):
     from fontTools import version
     from fontTools.ttLib import TTFont
@@ -285,7 +354,7 @@ def dump_lines(path):
     # Lazy: a table is read when asked for, so the file stays open until the with ends.
     with TTFont(str(path), lazy=True) as font:
         for part in (directory_lines, head_lines, hhea_lines, maxp_lines, os2_lines, cmap_lines, glyph_lines,
-                     gpos_lines, gdef_lines, kern_lines):
+                     gpos_lines, gdef_lines, kern_lines, gsub_context_lines):
             lines += part(font)
     return lines
 
