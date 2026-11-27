@@ -15,12 +15,12 @@ Every doc, one line each.
 | `docs/architecture/base.md` | `src/base/`: UTF-8 decoding and encoding, rects, damage, the pixel buffer, CRC-32, byte views, hashing, the sRGB curve |
 | `docs/architecture/compression.md` | `src/compression/`: zlib streams of stored blocks, Adler-32 |
 | `docs/architecture/image.md` | `src/image/`: the PNG writer |
-| `docs/architecture/unicode.md` | Character data from the UCD: the code point trie, its tests |
+| `docs/architecture/unicode.md` | Character data from the UCD: the code point trie, generating C++, the tables, break machines, the line breaker (UAX 14), its speed, their tests |
 | `docs/architecture/text.md` | `src/text/`: opening a font, the table directory, the small tables, characters to glyphs (cmap), glyph outlines and metrics, system fonts and mapped font files, their tests, the font dumps they compare against |
 | `docs/architecture/kerning.md` | `src/text/`'s kerning: Coverage and ClassDef, GDEF and the glyphs lookups skip, GPOS's lists, pair lookups, the `kern` table, kerning a run, their tests |
 | `docs/architecture/shaping.md` | `src/text/`'s shaper: a run of text to positioned glyphs, its tests against the HarfBuzz oracle |
 | `docs/architecture/substitution.md` | `src/text/`'s GSUB substitutions: single, multiple and ligature lookups, their passes over a run, ligature ids and classes, the growth cap, their tests |
-| `docs/architecture/contextual-substitution.md` | `src/text/`'s GSUB contextual and chained contextual substitutions: their subtables, matching a rule, nested lookups, their tests |
+| `docs/architecture/contextual-substitution.md` | `src/text/`'s GSUB contextual and chained contextual substitutions: their subtables, matching a rule, nested lookups, the work budget, digests, their tests |
 | `docs/architecture/rasterizer.md` | `src/text/`'s glyph rasterizer: subpixels, curves to lines, coverage, the glyph cache, gamma and contrast, drawing a glyph, their tests |
 | `docs/architecture/window.md` | The SDL3 window: starting without idle wake-ups, waiting, waking, showing changed pixels, repainting while resized, input, screenshots, the picture, the main loop |
 | `docs/architecture/build.md` | CMake, the presets, compiler flags, `src/app/`, the code style file |
@@ -32,6 +32,7 @@ Every doc, one line each.
 | `docs/architecture/personal-check.md` | `tools/githooks/`: git hooks that refuse personal details in a commit, what counts, its tests |
 | `docs/architecture/hooks.md` | `tools/hooks/`: the checks Claude Code runs around Claude's tool calls, how each answers, their tests |
 | `docs/research/BROWSER_UI.md` | Browser UI by evidence: pointing laws, tab and navigation studies, shortcuts, the address bar, readability, WCAG 2.2, open questions |
+| `docs/research/PARAGRAPH.md` | A first paragraph: line height and baseline from the font as browsers on Windows get them (measured), filling lines, glyphs at fractional sizes; what Ocelot takes |
 | `docs/research/SHAPING.md` | Latin shaping: what CSS and HarfBuzz require, what Windows' fonts ask (measured), how browsers cache shaped text, options |
 | `docs/research/CONTEXTUAL_SUBSTITUTION.md` | GSUB types 5 and 6: the spec, how HarfBuzz runs nested lookups and its work budget, Windows' fonts measured, options |
 | `docs/research/LINE_BREAKING.md` | UAX #14 for Unicode 18, its test, how breakers run its rules (Unicode's state machine), what CSS adds, options |
