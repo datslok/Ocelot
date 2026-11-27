@@ -82,8 +82,8 @@ struct TestLine {
 };
 
 TestLine parseTestLine(std::string_view line) {
-    constexpr std::string_view breakMark = "÷";
-    constexpr std::string_view keepMark = "×";
+    constexpr std::string_view breakMark = "\xC3\xB7";
+    constexpr std::string_view keepMark = "\xC3\x97";
     TestLine parsed;
     std::string_view rest = line.substr(0, line.find('#'));
     while (!rest.empty()) {
@@ -167,7 +167,7 @@ TEST(lineBreakerMandatoryBreaks) {
     CHECK_EQUAL(listed(space.positions), std::string("2 3 "));
     CHECK(space.mandatory == (std::vector<bool>{false, true}));
     CHECK(breaksOf(u"a\u0085b").mandatory == (std::vector<bool>{true, true}));
-    CHECK(breaksOf(u"a b").mandatory == (std::vector<bool>{true, true}));
+    CHECK(breaksOf(u"a\u2028b").mandatory == (std::vector<bool>{true, true}));
     CHECK_EQUAL(listed(breaksOf(u"a\r\rb").positions), std::string("2 3 4 "));
 }
 

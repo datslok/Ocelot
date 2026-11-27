@@ -57,10 +57,10 @@ TEST(extendedPictographicEveryCodePoint) {
 // EN DASH from HH to BA; unassigned code points in the currency block default to PR, in planes 2 and 3 to ID.
 TEST(lineBreakKnownCharacters) {
     CHECK_EQUAL(unicode::nameOf(unicode::lineBreak(U'A')), std::string_view("AL"));
-    CHECK_EQUAL(unicode::nameOf(unicode::lineBreak(U'­')), std::string_view("HH"));
-    CHECK_EQUAL(unicode::nameOf(unicode::lineBreak(U'–')), std::string_view("BA"));
-    CHECK_EQUAL(unicode::nameOf(unicode::lineBreak(U'—')), std::string_view("B2"));
-    CHECK_EQUAL(unicode::nameOf(unicode::lineBreak(U'一')), std::string_view("ID"));
+    CHECK_EQUAL(unicode::nameOf(unicode::lineBreak(U'\u00AD')), std::string_view("HH"));
+    CHECK_EQUAL(unicode::nameOf(unicode::lineBreak(U'\u2013')), std::string_view("BA"));
+    CHECK_EQUAL(unicode::nameOf(unicode::lineBreak(U'\u2014')), std::string_view("B2"));
+    CHECK_EQUAL(unicode::nameOf(unicode::lineBreak(U'\u4E00')), std::string_view("ID"));
     CHECK_EQUAL(unicode::nameOf(unicode::lineBreak(U'\U0001F466')), std::string_view("EB"));
     CHECK_EQUAL(unicode::nameOf(unicode::lineBreak(0x20C1)), std::string_view("PR"));
     CHECK_EQUAL(unicode::nameOf(unicode::lineBreak(0x3FFFD)), std::string_view("ID"));
@@ -72,17 +72,17 @@ TEST(lineBreakKnownCharacters) {
 // UAX #11 (https://www.unicode.org/reports/tr11/): Latin letters narrow, CJK and emoji wide, SOFT HYPHEN ambiguous.
 TEST(eastAsianWidthKnownCharacters) {
     CHECK_EQUAL(unicode::nameOf(unicode::eastAsianWidth(U'A')), std::string_view("Na"));
-    CHECK_EQUAL(unicode::nameOf(unicode::eastAsianWidth(U'­')), std::string_view("A"));
-    CHECK_EQUAL(unicode::nameOf(unicode::eastAsianWidth(U'一')), std::string_view("W"));
+    CHECK_EQUAL(unicode::nameOf(unicode::eastAsianWidth(U'\u00AD')), std::string_view("A"));
+    CHECK_EQUAL(unicode::nameOf(unicode::eastAsianWidth(U'\u4E00')), std::string_view("W"));
     CHECK_EQUAL(unicode::nameOf(unicode::eastAsianWidth(U'\U0001F600')), std::string_view("W"));
     CHECK_EQUAL(unicode::nameOf(unicode::eastAsianWidth(U'\U000E0001')), std::string_view("N"));
 }
 
 TEST(generalCategoryKnownCharacters) {
     CHECK_EQUAL(unicode::nameOf(unicode::generalCategory(U'A')), std::string_view("Lu"));
-    CHECK_EQUAL(unicode::nameOf(unicode::generalCategory(U'­')), std::string_view("Cf"));
-    CHECK_EQUAL(unicode::nameOf(unicode::generalCategory(U'‐')), std::string_view("Pd"));
-    CHECK_EQUAL(unicode::nameOf(unicode::generalCategory(U'一')), std::string_view("Lo"));
+    CHECK_EQUAL(unicode::nameOf(unicode::generalCategory(U'\u00AD')), std::string_view("Cf"));
+    CHECK_EQUAL(unicode::nameOf(unicode::generalCategory(U'\u2010')), std::string_view("Pd"));
+    CHECK_EQUAL(unicode::nameOf(unicode::generalCategory(U'\u4E00')), std::string_view("Lo"));
     CHECK_EQUAL(unicode::nameOf(unicode::generalCategory(0x0378)), std::string_view("Cn"));
 }
 
@@ -90,9 +90,9 @@ TEST(generalCategoryKnownCharacters) {
 // reserved U+1FC00..U+1FFFD set aside for future ones, not letters; # is Emoji (a keycap's base) but not pictographic.
 TEST(extendedPictographicKnownCharacters) {
     CHECK(!unicode::isExtendedPictographic(U'#'));
-    CHECK(unicode::isExtendedPictographic(U'©'));
+    CHECK(unicode::isExtendedPictographic(U'\u00A9'));
     CHECK(unicode::isExtendedPictographic(U'\U0001F600'));
     CHECK(unicode::isExtendedPictographic(0x1FFFD));
     CHECK(!unicode::isExtendedPictographic(U'A'));
-    CHECK(!unicode::isExtendedPictographic(U'一'));
+    CHECK(!unicode::isExtendedPictographic(U'\u4E00'));
 }
