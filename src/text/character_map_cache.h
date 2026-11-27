@@ -13,8 +13,8 @@ namespace text {
 class CharacterMapCache {
 public:
     std::uint16_t glyphFor(const CharacterMap& map, char32_t codePoint) {
-        if (const auto glyph = glyphs.get(codePoint)) {
-            return static_cast<std::uint16_t>(*glyph);
+        if (std::uint32_t kept = 0; glyphs.get(codePoint, kept)) {
+            return static_cast<std::uint16_t>(kept);
         }
         const std::uint16_t glyph = map.glyphFor(codePoint);
         if (glyph != 0) {

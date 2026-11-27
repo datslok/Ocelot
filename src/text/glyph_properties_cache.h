@@ -19,8 +19,8 @@ public:
         if (!definitions.hasGlyphClasses) {
             return synthesizedProperties(codePoint, defaultIgnorable);
         }
-        if (const auto glyphClass = classes.get(glyph)) {
-            return {.glyphClass = static_cast<GlyphClass>(*glyphClass)};
+        if (std::uint32_t glyphClass = 0; classes.get(glyph, glyphClass)) {
+            return {.glyphClass = static_cast<GlyphClass>(glyphClass)};
         }
         const GlyphProperties properties = definitions.propertiesOf(glyph);
         if (properties.glyphClass != GlyphClass::Mark) {

@@ -2,7 +2,6 @@
 
 #include <array>
 #include <cstdint>
-#include <optional>
 #include <type_traits>
 
 namespace base {
@@ -28,18 +27,21 @@ public:
         entries.fill(empty);
     }
 
-    // The value kept for the key, or nothing.
-    std::optional<std::uint32_t> get(std::uint32_t key) const {
+    // Whether the key's value is kept, written to value when it is. A bool and a reference, as HarfBuzz's, not an
+    // optional: GCC built the optional on the stack in two stores read back as one load, which the CPU cannot forward,
+    // so each hit cost 8.5 ns instead of 0.7 (bench-shaping, shaping.md).
+    bool get(std::uint32_t key, std::uint32_t& value) const {
         if ((key >> keyBits) != 0) {
-            return std::nullopt;
+            return false;
         }
         const Entry entry = entries[key & slotMask];
         // An empty slot reads as a miss; when the bits fill the slot exactly, a key and value of all ones look empty
         // and are a miss too, as in HarfBuzz.
         if (entry == empty || (entry >> valueBits) != (key >> slotBits)) {
-            return std::nullopt;
+            return false;
         }
-        return entry & valueMask;
+        value = entry & valueMask;
+        return true;
     }
 
     // Keeps the value for the key in the key's slot, unless either is too wide.
