@@ -10,6 +10,7 @@ Every doc, one line each.
 | `docs/BUILDLOG.md` | Why things were built, what was tried and measured: the index of its parts |
 | `docs/buildlog/phase-00.md` | The build log: planning and phase 0 |
 | `docs/buildlog/phase-01.md` | The build log: phase 1 |
+| `docs/buildlog/phase-01-2.md` | The build log: phase 1, part 2 |
 | `docs/architecture/testing.md` | The test framework, `tests.exe` and its options, the progress bar, the visible runner |
 | `docs/architecture/base.md` | `src/base/`: UTF-8 decoding and encoding, rects, damage, the pixel buffer, CRC-32, byte views, hashing, the sRGB curve |
 | `docs/architecture/compression.md` | `src/compression/`: zlib streams of stored blocks, Adler-32 |

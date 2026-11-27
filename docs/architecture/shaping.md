@@ -1,6 +1,6 @@
 # Shaping
 
-Covers: `src/text/shaper`, `src/text/shaping_glyph.h`, `src/text/grapheme_clusters`, `src/text/modified_combining_class`, `src/text/lookup_plan`, `tests/lookup_plan_test.cpp`, `tests/harfbuzz_shaper`, `tests/shaper_comparison`, `tests/shaper_test.cpp`, `tests/mark_zeroing_test.cpp`, `tests/modified_combining_class_test.cpp`
+Covers: `src/text/shaper`, `src/text/shaping_glyph.h`, `src/text/grapheme_clusters`, `src/text/modified_combining_class`, `src/text/lookup_plan`, `tests/lookup_plan_test.cpp`, `tests/harfbuzz_shaper`, `tests/shaper_comparison`, `tests/shaper_test.cpp`, `tests/mark_zeroing_test.cpp`, `tests/modified_combining_class_test.cpp`, `benchmarks/shaping_benchmark.cpp`
 
 Turning a run of text into positioned glyphs. The plan, what CSS asks and what HarfBuzz does: `docs/research/SHAPING.md`. Kerning's tables: `kerning.md`; GSUB's substitutions and ligatures: `substitution.md`.
 
@@ -54,3 +54,21 @@ HarfBuzz 15.2.0, built from its one-file source as the library `harfbuzz` that o
 - **`shapeWithHarfBuzz(fontBytes, faceIndex, text, features)`:** a UTF-16 run shaped as left-to-right Latin in English, set rather than guessed so HarfBuzz picks the script `Kerning::read` picks. Each `HarfBuzzGlyph` holds the glyph, its cluster (the UTF-16 index it came from) and its advance and offsets in font units: a new HarfBuzz font's scale is its units per em.
 - **`latinSubstitutions`, the default features** of `shapeWithHarfBuzz` and `differenceFromHarfBuzz`, as `OpenedFont::latinShaper()` runs `latinSubstitutionFeatures` by default. **`kerningOnly`**, for tests of kerning alone (with `latinShaper({})`): every feature HarfBuzz's default shaper turns on for horizontal text, turned off but `kern`, as `hb-shape --features` writes them. Normalization has no feature to turn off, so tests keep to text it leaves alone.
 - **Its own tests** (`tests/harfbuzz_shaper_test.cpp`): Ahem's advances, clusters counting a pair of surrogates as two, DejaVu Sans' A and V kerned as our `Kerning` kerns them, and `fi` kept as two glyphs by `kerningOnly` but joined by HarfBuzz's defaults.
+
+## Speed (`benchmarks/shaping_benchmark.cpp`)
+
+`ninja bench-shaping` runs `benchmarks/shaping_benchmark`: nanoseconds a character, the median of 5 rounds of about 200000 characters each, release. About 2.5 minutes in all.
+
+- **Each stage alone,** over an English paragraph in DejaVu Sans, Arial, Calibri, Georgia, Segoe UI and Times New Roman, through the functions `Shaper::shape` calls: decoding with grapheme clusters, cmap, glyph classes (GDEF's or the character's), substitution, advances, kerning, then the whole `shape` to check they add up.
+- **Whole runs, ours and HarfBuzz's,** kerning alone and with Latin's substitutions, over three texts (prose, ligatures, letters with combining marks): substitution's own cost is the difference. HarfBuzz is set up once a face, as a browser keeps it, with the oracle's feature lists (`tests/harfbuzz_shaper.h`). Every system face; the named ones shown, then the faces furthest behind HarfBuzz's substitution.
+- **Growth:** the English text cut to 10, 100, 1000 and 10000 characters in Segoe UI.
+
+As measured (release, ns a character, English):
+
+| Face | Decode | cmap | Classes | Substitution | Advances | Kerning | Whole | HarfBuzz, whole |
+|---|---|---|---|---|---|---|---|---|
+| Georgia (0 GSUB lookups) | 1.0 | 22.5 | 8.4 | 0.2 | 5.8 | 22.0 | 64 | 11 |
+| Segoe UI (5) | 1.0 | 24.9 | 39.2 | 68.2 | 5.8 | 19.7 | 165 | 10 |
+| Calibri (3) | 1.0 | 31.3 | 43.3 | 120.7 | 5.7 | 120.1 | 331 | 40 |
+
+Ours is 5 to 10 times HarfBuzz's even kerning alone; the cost a character stays flat from 10 to 10000 characters. The fixes, one at a time: the roadmap's 3e3.

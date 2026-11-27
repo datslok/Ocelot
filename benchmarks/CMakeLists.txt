@@ -31,3 +31,28 @@ add_custom_target(bench-line-breaks
     DEPENDS line_break_benchmark
     USES_TERMINAL
 )
+
+add_executable(shaping_benchmark
+    shaping_benchmark.cpp
+)
+target_link_libraries(shaping_benchmark PRIVATE
+    text
+    platform
+    base
+    harfbuzz
+)
+# The repo's root, for the fonts the build fetched and the oracle's feature lists (tests/harfbuzz_shaper.h).
+target_include_directories(shaping_benchmark PRIVATE
+    ${CMAKE_SOURCE_DIR}
+)
+target_compile_definitions(shaping_benchmark PRIVATE
+    OCELOT_SOURCE_DIR="${CMAKE_SOURCE_DIR}"
+)
+
+# ninja bench-shaping: nanoseconds a character to shape Latin text, ours and HarfBuzz's, kerning alone and with
+# substitutions.
+add_custom_target(bench-shaping
+    COMMAND shaping_benchmark
+    DEPENDS shaping_benchmark
+    USES_TERMINAL
+)
