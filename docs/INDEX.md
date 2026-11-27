@@ -32,6 +32,7 @@ Every doc, one line each.
 | `docs/architecture/hooks.md` | `tools/hooks/`: the checks Claude Code runs around Claude's tool calls, how each answers, their tests |
 | `docs/research/BROWSER_UI.md` | Browser UI by evidence: pointing laws, tab and navigation studies, shortcuts, the address bar, readability, WCAG 2.2, open questions |
 | `docs/research/SHAPING.md` | Latin shaping: what CSS and HarfBuzz require, what Windows' fonts ask (measured), how browsers cache shaped text, options |
+| `docs/research/CONTEXTUAL_SUBSTITUTION.md` | GSUB types 5 and 6: the spec, how HarfBuzz runs nested lookups and its work budget, Windows' fonts measured, options |
 | `docs/research/LINE_BREAKING.md` | UAX #14 for Unicode 18, its test, how breakers run its rules (Unicode's state machine), what CSS adds, options |
 | `docs/research/BROWSER_PLAN.md` | How browsers are built, the ad blocker, plugins, what is not by hand, portability, testing, the phase plan |
 | `docs/research/FROM_GAMEENGINE.md` | What the workflow keeps from GameEngine, how it changes here, and why |

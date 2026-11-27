@@ -129,7 +129,12 @@ Milestone: a paragraph in a system font, crisp at any size.
         - [x] 3e3f. Pair subtables' Coverage and class caches as HarfBuzz's (first 8 a lookup, 512 bytes each)
           - [x] 3e3f1. A `MappingCache` each for Coverage index and both classes; tests over every face's pairs
           - [x] 3e3f2. Measured by `bench-shaping` when the PC is free; `shaping.md`'s table
-  - [ ] 4. GSUB contextual and chained contextual substitutions: `calt`, the rest of `ccmp`
+  - [ ] 4. GSUB contextual and chained contextual substitutions: `calt`, the rest of `ccmp` ([research](docs/research/CONTEXTUAL_SUBSTITUTION.md))
+    - [ ] 4a. A `GlyphBuffer` of input, output and `moveTo` as HarfBuzz's; piece 3's passes on it, results unchanged
+    - [ ] 4b. Reading types 5 and 6, all three formats each; every lookup a rule names read too
+    - [ ] 4c. Matching: input as ligatures, backtrack on the output, lookahead on the input; first rule wins
+    - [ ] 4d. Nested lookups under their own flag, HarfBuzz's length changes, nesting 64, a work budget
+    - [ ] 4e. Digests; tests against HarfBuzz on every face; measured by `bench-shaping`
   - [ ] 5. GPOS mark attachment (`mark`, `mkmk`), HarfBuzz's fallback placement, composing marks the font has
   - [ ] 6. A word cache per font, as Firefox's: words up to 32 characters, a budget in the settings
   - [ ] 7. Variation sequences: a base and its variation selector as one glyph by cmap format 14, as HarfBuzz

@@ -65,7 +65,7 @@ Read in HarfBuzz 15.2.0's source (`hb-ot-map.cc`, `hb-ot-layout-gsubgpos.hh`, `h
 
 Features `rvrn`, `ltra`, `ltrm`, `ccmp`, `locl`, `rlig`, `liga`, `clig` of `latn`'s default language system, else `DFLT`'s or `dflt`'s.
 
-- **Lookup types** (extensions resolved, counted per face): single 3, multiple 12, ligature 179, context 6, chained context 151; no alternate (3) or reverse chaining (8). 20 faces use only types 1, 2, 4; 78 also have contextual lookups (piece 4); 34 have none of these features, 12 no GSUB, 18 no `latn`/`DFLT`, 4 no default language system.
+- **Lookup types** (extensions resolved, counted per face): single 3, multiple 12, ligature 179, context 6, chained context 151; no alternate (3) or reverse chaining (8). 20 faces use only types 1, 2, 4; 78 also have contextual lookups (piece 4, [CONTEXTUAL_SUBSTITUTION.md](CONTEXTUAL_SUBSTITUTION.md)); 34 have none of these features, 12 no GSUB, 18 no `latn`/`DFLT`, 4 no default language system.
 - **Per face:** at most 11 lookups, median 2. Ligatures of up to 6 components. No empty multiple sequence, no required feature.
 - **Lookup flags:** 0 in 274, mark attachment classes (256, 512, 768) in 58, mark filtering sets (16) in 18, IgnoreMarks in 1: every kind kerning already skips by.
 - **Language systems under `latn`:** ROM 67, TRK 59, LTH 27, IPPH 16, MOL, AZE, CRT 2 each, ENG and five more 1; HarfBuzz's English ("ENG") is in one face, its lookups the default's. So `locl` matters only for those languages.
