@@ -73,7 +73,9 @@ bool pairSetsInside(base::ByteView table, std::uint32_t coveredCount, std::uint6
 
 } // namespace
 
-PairSubtable::PairSubtable(base::ByteView table, Coverage coverage) : table(table), coverage(coverage) {}
+PairSubtable::PairSubtable(base::ByteView table, Coverage coverage) : table(table), coverage(coverage) {
+    coverage.addTo(covered);
+}
 
 std::expected<PairSubtable, FontError> PairSubtable::read(base::ByteView subtable) {
     if (subtable.size() < 2) {
@@ -129,6 +131,9 @@ std::expected<PairSubtable, FontError> PairSubtable::read(base::ByteView subtabl
 }
 
 std::optional<PairAdjustment> PairSubtable::adjustment(std::uint16_t left, std::uint16_t right) const {
+    if (!covered.mayHave(left)) {
+        return std::nullopt;
+    }
     const auto coverageIndex = coverage.indexOf(left);
     if (!coverageIndex) {
         return std::nullopt;
@@ -181,7 +186,11 @@ PairAdjustment PairSubtable::adjustmentAt(std::uint64_t at) const {
 }
 
 PairLookup::PairLookup(const Lookup& lookup, std::vector<PairSubtable> subtables)
-    : lookupFlag(lookup.flag), filteringSet(lookup.markFilteringSet), subtables(std::move(subtables)) {}
+    : lookupFlag(lookup.flag), filteringSet(lookup.markFilteringSet), subtables(std::move(subtables)) {
+    for (const PairSubtable& subtable : this->subtables) {
+        covered.unite(subtable.coveredGlyphs());
+    }
+}
 
 std::expected<PairLookup, FontError> PairLookup::read(const Lookup& lookup) {
     // GPOS's lookup type 2, Pair Adjustment Positioning.

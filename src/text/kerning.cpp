@@ -32,23 +32,16 @@ std::vector<PairLookup> kernLookups(const LayoutTable& gpos, const LookupPlan& p
     return lookups;
 }
 
-// Whether a pass checks a pair's first glyph against its lookup flag: a pair lookup does (apply_forward checks the
-// current glyph), the kern table's machine does not (hb_kern_machine_t checks only the glyphs after it).
-enum class FirstGlyph {
-    Checked,
-    Unchecked,
-};
-
 // HarfBuzz's forward pass of a pair lookup (apply_forward, PairPosFormat1 and 2's apply) and of a kern subtable
-// (hb_kern_machine_t): a glyph skipped starts no pair, when the first glyph is checked; else its pair is the next
-// glyph neither skipped nor default-ignorable. A pair that does not match moves on one glyph; one that matches moves
+// (hb_kern_machine_t): a glyph that may not start a pair is passed over; else its pair is the next glyph neither
+// skipped nor default-ignorable. A pair that does not match moves on one glyph; one that matches moves
 // on to its second glyph, or past it when the pair positions the second glyph too. A kern subtable moves on to the
 // second glyph either way, the same, as the glyphs between are skipped.
-void forwardPass(std::span<const ShapingGlyph> glyphs, std::span<ValueRecord> adjustments, FirstGlyph firstGlyph,
-                 auto skips, auto adjustmentOf) {
+void forwardPass(std::span<const ShapingGlyph> glyphs, std::span<ValueRecord> adjustments, auto mayStart, auto skips,
+                 auto adjustmentOf) {
     std::size_t first = 0;
     while (first < glyphs.size()) {
-        if (firstGlyph == FirstGlyph::Checked && skips(glyphs[first])) {
+        if (!mayStart(glyphs[first])) {
             ++first;
             continue;
         }
@@ -103,19 +96,30 @@ void Kerning::apply(std::span<const ShapingGlyph> glyphs, std::span<ValueRecord>
     if (glyphs.size() != adjustments.size()) {
         throw std::invalid_argument("kerning's glyphs and adjustments of two lengths");
     }
+    // Kerning changes no glyph, so the run's digest is made once.
+    const GlyphDigest run = lookups.empty() ? GlyphDigest() : digestOf(glyphs);
     for (const PairLookup& lookup : lookups) {
+        if (!lookup.mayApplyIn(run)) {
+            continue;
+        }
         const auto skips = [&](const ShapingGlyph& glyph) {
             return definitions.skips(glyph.glyph, glyph.properties, lookup.flag(), lookup.markFilteringSet());
         };
-        forwardPass(glyphs, adjustments, FirstGlyph::Checked, skips,
+        // The digest first, as HarfBuzz's apply_forward, so a glyph no subtable covers costs no look at GDEF.
+        const auto mayStart = [&](const ShapingGlyph& glyph) {
+            return lookup.mayStartAt(glyph.glyph) && !skips(glyph);
+        };
+        forwardPass(glyphs, adjustments, mayStart, skips,
                     [&](std::uint16_t left, std::uint16_t right) { return lookup.adjustment(left, right); });
     }
-    // HarfBuzz runs the kern table as a lookup of flag IgnoreMarks (hb_kern_machine_t::kern).
+    // HarfBuzz runs the kern table as a lookup of flag IgnoreMarks (hb_kern_machine_t::kern), but its machine checks
+    // only the glyphs after the first, so any glyph may start a pair.
     const auto skipsMarks = [&](const ShapingGlyph& glyph) {
         return definitions.skips(glyph.glyph, glyph.properties, lookupFlag::ignoreMarks, 0);
     };
+    const auto anyGlyph = [](const ShapingGlyph&) { return true; };
     for (const KernSubtable& subtable : kernSubtables) {
-        forwardPass(glyphs, adjustments, FirstGlyph::Unchecked, skipsMarks,
+        forwardPass(glyphs, adjustments, anyGlyph, skipsMarks,
                     [&](std::uint16_t left, std::uint16_t right) { return subtable.adjustment(left, right); });
     }
 }

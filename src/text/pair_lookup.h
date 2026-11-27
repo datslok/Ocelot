@@ -4,6 +4,7 @@
 #include "text/class_def.h"
 #include "text/coverage.h"
 #include "text/font_error.h"
+#include "text/glyph_digest.h"
 #include "text/layout_table.h"
 
 #include <cstdint>
@@ -53,8 +54,14 @@ public:
     // The subtable from its start to the end of its table, as LayoutTable::lookup gives it.
     static std::expected<PairSubtable, FontError> read(base::ByteView subtable);
 
-    // What the subtable does to the pair; nothing when it does not match it, and the next subtable is asked.
+    // What the subtable does to the pair; nothing when it does not match it, and the next subtable is asked. The
+    // digest answers first, as HarfBuzz's hb_applicable_t::apply, so most left glyphs it does not cover cost no search.
     std::optional<PairAdjustment> adjustment(std::uint16_t left, std::uint16_t right) const;
+
+    // The left glyphs it may cover: its Coverage's digest.
+    const GlyphDigest& coveredGlyphs() const {
+        return covered;
+    }
 
 private:
     PairSubtable(base::ByteView table, Coverage coverage);
@@ -65,6 +72,7 @@ private:
 
     base::ByteView table;
     Coverage coverage;
+    GlyphDigest covered;
     std::uint16_t format = 0;
     std::uint16_t valueFormat1 = 0;
     std::uint16_t valueFormat2 = 0;
@@ -86,6 +94,17 @@ public:
     // What the lookup does to the pair, the glyphs side by side; nothing when no subtable matches it.
     std::optional<PairAdjustment> adjustment(std::uint16_t left, std::uint16_t right) const;
 
+    // False when no glyph of a run whose glyphs the digest holds can start a pair: no subtable covers any. The lookup
+    // is then skipped whole, as in HarfBuzz's hb_ot_map_t::apply.
+    bool mayApplyIn(const GlyphDigest& run) const {
+        return covered.mayIntersect(run);
+    }
+
+    // False when no subtable covers the glyph, which then starts no pair (HarfBuzz's apply_forward).
+    bool mayStartAt(std::uint16_t glyph) const {
+        return covered.mayHave(glyph);
+    }
+
     // The lookup flag, which says what glyphs kerning skips (lookupFlag).
     std::uint16_t flag() const {
         return lookupFlag;
@@ -101,6 +120,8 @@ private:
 
     std::uint16_t lookupFlag = 0;
     std::uint16_t filteringSet = 0;
+    // Its subtables' digests joined.
+    GlyphDigest covered;
     std::vector<PairSubtable> subtables;
 };
 

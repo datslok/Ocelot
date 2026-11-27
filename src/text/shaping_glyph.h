@@ -1,8 +1,10 @@
 #pragma once
 
 #include "text/glyph_definitions.h"
+#include "text/glyph_digest.h"
 
 #include <cstdint>
+#include <span>
 
 namespace text {
 
@@ -97,6 +99,15 @@ inline ShapingGlyph substituted(const ShapingGlyph& old, std::uint16_t glyph, co
         result.properties = {.glyphClass = classGuess};
     }
     return result;
+}
+
+// The digest of the run's glyphs, which lookups that cannot apply in it are skipped by.
+inline GlyphDigest digestOf(std::span<const ShapingGlyph> glyphs) {
+    GlyphDigest digest;
+    for (const ShapingGlyph& glyph : glyphs) {
+        digest.add(glyph.glyph);
+    }
+    return digest;
 }
 
 } // namespace text

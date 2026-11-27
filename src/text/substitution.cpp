@@ -107,15 +107,6 @@ void ligaturePass(const SubstitutionLookup& lookup, std::vector<ShapingGlyph>& g
     }
 }
 
-// The digest of the run's glyphs, which lookups that cannot apply in it are skipped by.
-GlyphDigest digestOf(std::span<const ShapingGlyph> glyphs) {
-    GlyphDigest digest;
-    for (const ShapingGlyph& glyph : glyphs) {
-        digest.add(glyph.glyph);
-    }
-    return digest;
-}
-
 } // namespace
 
 Substitution Substitution::read(const Font& font, std::uint32_t scriptTag, std::uint32_t languageTag,

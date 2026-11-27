@@ -1,5 +1,6 @@
 #include "font_builder.h"
 #include "font_dump.h"
+#include "gsub_font.h"
 #include "test.h"
 
 #include "base/byte_view.h"
@@ -235,6 +236,22 @@ TEST(pairLookupFirstMatchingSubtableWins) {
     CHECK(kernOf(lookup, 1, 5) == std::nullopt);
     CHECK(kernOf(lookup, 2, 5) == -77);
     CHECK(kernOf(lookup, 2, 4) == -13);
+}
+
+// A lookup's digest joins its subtables': it may start a pair at glyph 1 or 2, the two subtables', not at 3; it may
+// apply in a run holding either, not in one of 3s or an empty one.
+TEST(pairLookupDigest) {
+    const text::PairLookup lookup = readLookup({
+        test::pairPosFormat1(xAdvance, 0, test::coverageFormat1({1}), {{{.secondGlyph = 3}}}),
+        test::pairPosFormat1(xAdvance, 0, test::coverageFormat1({2}), {{{.secondGlyph = 3}}}),
+    });
+    CHECK(lookup.mayStartAt(1));
+    CHECK(lookup.mayStartAt(2));
+    CHECK(!lookup.mayStartAt(3));
+    CHECK(lookup.mayApplyIn(test::digestOf({3, 1})));
+    CHECK(lookup.mayApplyIn(test::digestOf({2})));
+    CHECK(!lookup.mayApplyIn(test::digestOf({3})));
+    CHECK(!lookup.mayApplyIn(test::digestOf({})));
 }
 
 // An extension lookup reads as the pair lookup it points to.

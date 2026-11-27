@@ -248,6 +248,25 @@ TEST(kerningLookupsAdd) {
     CHECK(advancesOf(font.read("latn"), {1, 1, 2, 1}) == (Advances{-1, -30, 0, 0}));
 }
 
+// A lookup sharing no glyph with the run is skipped whole and the next one still runs; in a lookup, a glyph only its
+// second subtable covers still starts a pair, as does glyph 1, which only the first covers.
+TEST(kerningSkipsByDigest) {
+    const KerningFont font({latinLookups({
+        {.type = 2,
+         .subtables = {test::pairPosFormat1(0x0004, 0, test::coverageFormat1({5}),
+                                            {{{.secondGlyph = 2, .first = {.xAdvance = -1}}}})}},
+        {.type = 2,
+         .subtables = {pairsAfterGlyph1({{2, -10}}),
+                       test::pairPosFormat1(0x0004, 0, test::coverageFormat1({3}),
+                                            {{{.secondGlyph = 2, .first = {.xAdvance = -20}}}})}},
+    })});
+    const text::Kerning kerning = font.read("latn");
+    CHECK(advancesOf(kerning, {1, 2}) == (Advances{-10, 0}));
+    CHECK(advancesOf(kerning, {3, 2}) == (Advances{-20, 0}));
+    CHECK(advancesOf(kerning, {1, 2, 3, 2}) == (Advances{-10, 0, -20, 0}));
+    CHECK(advancesOf(kerning, {5, 2, 1, 2}) == (Advances{-1, 0, -10, 0}));
+}
+
 // A pair that moves its second glyph ends there: the next pair starts after it, as HarfBuzz runs pair lookups.
 TEST(kerningSecondGlyphMovedStartsNoPair) {
     const auto lookup = [](std::uint16_t valueFormat2) {

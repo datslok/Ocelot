@@ -117,6 +117,8 @@ Milestone: a paragraph in a system font, crisp at any size.
           - [x] 3e3b2. Digests a subtable and lookup, a ligature's second glyphs; the run's digest; three skips
           - [x] 3e3b3. Measured by `bench-shaping` when the PC is free; `shaping.md`'s table
         - [ ] 3e3c. The same digest for GPOS pair subtables (Calibri's kerning 61 ns a character)
+          - [x] 3e3c1. Digests a pair subtable and lookup; a lookup skipped whole, a left glyph before its flag; tests
+          - [ ] 3e3c2. Measured by `bench-shaping` when the PC is free; `shaping.md`'s table
         - [ ] 3e3d. GDEF classes read once a glyph, not again in each lookup and pair
         - [ ] 3e3e. A cmap cache of 256 entries as HarfBuzz's (1 KB a shaper)
   - [ ] 4. GSUB contextual and chained contextual substitutions: `calt`, the rest of `ccmp`
