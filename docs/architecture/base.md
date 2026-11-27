@@ -2,7 +2,7 @@
 
 Covers: `src/base/`
 
-The lowest layer (`docs/LAYOUT.md`): small pieces every other folder may use, with no dependencies of its own. So far: UTF-8, rects, damage, the pixel buffer, CRC-32, byte views, hashing and the sRGB curve.
+The lowest layer (`docs/LAYOUT.md`): small pieces every other folder may use, with no dependencies of its own. So far: UTF-8, rects, damage, the pixel buffer, CRC-32, byte views, the direct-mapped cache, hashing and the sRGB curve.
 
 ## UTF-8 (`base/utf8.h`)
 
@@ -26,6 +26,15 @@ Bytes to code points and back, to the WHATWG Encoding spec: https://encoding.spe
 **Output is code points (`std::u32string`):** what fonts (`cmap`), shaping and line breaking need. It lives only until the next step has read it. How the DOM and JS store strings (likely 8-bit or UTF-16, as JS strings are UTF-16) is decided with phase 2's research; that output will come from the same state machine.
 
 Not yet: a fast path for runs of ASCII (measure first), and stripping a byte-order mark (with encoding sniffing, phase 2).
+
+## UTF-16 (`base/utf16.h`)
+
+Reading the code points of UTF-16 text in place, as the line breaker and the shaper take it.
+
+- **`codePointAt(text, position)`** gives the `CodePointRead` there, its code point and its `length` in code units: 2 for a high surrogate before a low one, else 1.
+- **A surrogate alone is read as itself,** so each caller decides what it means: the line breaker classes it (SG), the shaper draws U+FFFD.
+- **`isHighSurrogate`, `isLowSurrogate`, `isSurrogate`:** the ranges D800 to DBFF, DC00 to DFFF, and both.
+- **Tests** (`tests/utf16_test.cpp`): BMP characters, the first and last pairs, each kind of lone surrogate, the ranges' edges.
 
 ## Rects (`base/rect.h`)
 
@@ -64,8 +73,19 @@ The picture the engine draws into: rows top-down with no padding, one `Pixel` (`
 
 - **One check bad input can fail:** `slice(offset, length)` and `sliceFrom(offset)` give nothing when any byte lies outside. Both are 64-bit, and the offset is compared first, so an offset and length from a file cannot wrap around when added.
 - **Slice, then read freely:** a format slices each structure out at the size it needs, then reads inside. A read past the view's end is then a bug in our reading code, not in the input: it throws `std::out_of_range` rather than read memory the view does not own.
+- **Reads inline:** every font table search passes through them, so they live in the header; the check stays on each read, only its throw (`throwOutside`) is out of line. As calls they cost shaping half its time (`docs/architecture/shaping.md`, "Speed").
 - **The bytes must outlive the view.**
-- Tests (`tests/byte_view_test.cpp`): byte order, signs, slices inside and out (wrapping numbers included), reads past the end throwing, a slice's own bounds.
+- Tests (`tests/byte_view_test.cpp`): byte order, signs, slices inside and out (wrapping numbers included), reads past the end throwing and reads ending exactly at it not, a slice's own bounds.
+
+## The direct-mapped cache (`base/direct_mapped_cache.h`)
+
+`DirectMappedCache<keyBits, valueBits, slotBits = 8>`, HarfBuzz's `hb_cache_t` (`hb-cache.hh`): small values by small keys, for lookups that cost a table search, as a glyph's classes.
+
+- **One slot a key's low bits:** the slot keeps the key's high bits beside the value, so `get(key, value)` is one read and one compare; `set` overwrites, so of two keys sharing a slot the later is kept.
+- **Never a wrong answer:** a key or value wider than its bits is not kept; an empty slot is all ones and a miss, as is the one key and value that fill a slot with all ones.
+- **A bool and the value by reference,** as HarfBuzz's `get`, not a `std::optional`: GCC built the optional on the stack in two stores read back as one load, which the CPU cannot forward, so a hit cost 8.5 ns, not 0.7.
+- **Size:** 2^slotBits slots of the smallest unsigned integer holding both: 512 bytes for 16-bit glyphs to 3-bit classes, 1 KB for 21-bit code points to 16-bit glyphs.
+- **Tests** (`tests/direct_mapped_cache_test.cpp`): misses when empty or cleared, a shared slot both ways round, too-wide keys and values left out, a slot filled exactly, the sizes.
 
 ## Hashing (`base/hash.h`)
 

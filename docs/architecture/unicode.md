@@ -26,8 +26,9 @@ Character data generated from the Unicode Character Database, which `tools/fetch
 `tools/generate_unicode.py <ranges file> <name> <output folder>` reads a file in the UCD's format (`0041..005A ; Value # comment`) and writes `<name>.h` and `<name>.cpp`; CMake runs it at build time into `build/<preset>/generated/`, included from there.
 
 - **Defaults:** the `# @missing:` lines (UAX #44 §4.2.10) apply first, in file order, the first covering 0000..10FFFF; data lines override them. A file without them, as `DerivedGeneralCategory.txt`, must list every code point.
-- **One binary property** of a file naming several (`--binary Extended_Pictographic` over `emoji-data.txt`): the lines naming it are `Yes`, every other code point `No`, as the file says of each property.
-- **Names,** in namespace `unicode`: `line_break` gives `enum class LineBreak`, its enumerators spelt as the file spells its values (`LineBreak::AL`, rule 4) and numbered in the order first named, `lineBreakNames`, `lineBreakTrie`, the lookup `lineBreak(codePoint)` and `nameOf(LineBreak)`, the value as text. A binary property gives `isExtendedPictographic(codePoint)`, a `bool`.
+- **One binary property** of a file naming several (`--binary Extended_Pictographic` over `emoji-data.txt`, `--binary Default_Ignorable_Code_Point` over `DerivedCoreProperties.txt`): the lines naming it are `Yes`, every other code point `No`, as the file says of each property. Lines of three fields, an enumerated property in the same file (`DerivedCoreProperties.txt`'s Indic_Conjunct_Break, `@missing` line included), are left out.
+- **A numeric property** (`--numeric PropertyValueAliases.txt ccc` over `DerivedCombiningClass.txt`): values are decimal numbers, stored as they are, but an `@missing` line's, a name there (`Not_Reordered`), read as its number in `PropertyValueAliases.txt` (`ccc; 0; NR; Not_Reordered`). Past 255, what the trie's byte holds, is refused.
+- **Names,** in namespace `unicode`: `line_break` gives `enum class LineBreak`, its enumerators spelt as the file spells its values (`LineBreak::AL`, rule 4) and numbered in the order first named, `lineBreakNames`, `lineBreakTrie`, the lookup `lineBreak(codePoint)` and `nameOf(LineBreak)`, the value as text. A binary property gives `isExtendedPictographic(codePoint)`, a `bool`; a numeric one `canonicalCombiningClass(codePoint)`, a `std::uint8_t`.
 - **Kept in step:** the generated `.cpp` asserts the C++ reader's block and chunk shifts are the ones the trie was built for.
 - **Refused:** lines that are not `code points ; value`, code points not in upper-case hex or past U+10FFFF, backwards ranges, values that are not C++ names, a first `@missing` line not over everything, a file without one that leaves a code point out, a binary property the file never names, more than 256 values (`GenerateError`, `TrieError`; the build stops).
 
@@ -41,9 +42,12 @@ Character data generated from the Unicode Character Database, which `tools/fetch
 | `eastAsianWidth(c)` | `EastAsianWidth.txt` | 6 (`N`, `Na`, `A`, `W`, `F`, `H`) | 9137 |
 | `generalCategory(c)` | `DerivedGeneralCategory.txt` | 30 (`Lu`, `Cn`...) | 29879 |
 | `isExtendedPictographic(c)` | `emoji-data.txt` | yes or no | 4915 |
+| `isDefaultIgnorableCodePoint(c)` | `DerivedCoreProperties.txt` | yes or no | 3580 |
+| `canonicalCombiningClass(c)` | `DerivedCombiningClass.txt` | 56 numbers (0, 1, 6 to 36, 84...240) | 8344 |
 
 - **General_Category from the derived file,** the user's pick: the same format as the others, every code point listed, made by Unicode from `UnicodeData.txt`, whose own layout (15 fields, ranges as First and Last lines) would need a reader of its own, wanted later for case mapping.
-- **Cost:** 70814 bytes of read-only data in the program, paged in only where text touches it; nothing at idle.
+- **Canonical_Combining_Class** for shaping: which marks HarfBuzz reorders and when CGJ blocks a ligature (`text/modified_combining_class`, `shaping.md`), later normalization. Every class but 0 is a mark's (General_Category M) in Unicode 18, which a test checks.
+- **Cost:** 82738 bytes of read-only data in the program, paged in only where text touches it; nothing at idle.
 
 ## Break machines
 
@@ -61,7 +65,7 @@ Character data generated from the Unicode Character Database, which `tools/fetch
 
 - **The run:** from the last break in `START`, read a symbol a code point and follow the transitions, remembering the last accepting place and its break type; when a lookahead was recorded and a state accepts it, the break goes there. With no transition, the break goes at the last accepting place, and the next call starts again from it.
 - **Ends:** no break before the first code unit (LB2), the end always a mandatory break (LB3), no break at all in an empty text, as the paper's loop gives. The end's symbol is read once: a machine with a transition from the end on to more ends would otherwise loop.
-- **Surrogates:** a pair is one code point, so no break falls inside it; a lone surrogate is read as itself, class SG, which LB1 resolves to AL.
+- **Surrogates:** read by `base::codePointAt` (`base.md`): a pair is one code point, so no break falls inside it; a lone surrogate is read as itself, class SG, which LB1 resolves to AL.
 - **Stalls:** the paper leaves the break unset when the machine fails before any state accepted; we break after one character, not mandatory, and count it in `stallCount()` (the user's pick). Unicode's machine never stalls on its test.
 - **Cost:** grows with the text broken so far, as layout asks; the characters read past a break are read again by the next call. No allocation, a few words of state, nothing at idle. `LineBreaker(text, machine)` runs another machine, as the tests' stalling one.
 ## Speed

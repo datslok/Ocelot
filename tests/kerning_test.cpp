@@ -7,6 +7,7 @@
 #include "text/kerning.h"
 #include "text/layout_table.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <format>
@@ -53,21 +54,32 @@ public:
     KerningFont(const KerningFont&) = delete;
     KerningFont& operator=(const KerningFont&) = delete;
 
-    text::Kerning read(std::string_view script) const {
+    // The kerning for the script and language ("" for none).
+    text::Kerning read(std::string_view script, std::string_view language = "") const {
         const auto font = text::openFont(base::ByteView(bytes));
         if (!font) {
             throw std::runtime_error(std::format("font refused: {}", text::nameOf(font.error())));
         }
-        return text::Kerning::read(*font, text::tagOf(script));
+        return text::Kerning::read(*font, text::tagOf(script), language.empty() ? 0 : text::tagOf(language));
     }
 
 private:
     std::vector<std::uint8_t> bytes;
 };
 
-std::vector<text::ValueRecord> kerned(const text::Kerning& kerning, const std::vector<std::uint16_t>& glyphs) {
+// The glyphs kerned, the ones listed in ignorable standing for default-ignorables, each of GDEF's classes.
+std::vector<text::ValueRecord> kerned(const text::Kerning& kerning, const std::vector<std::uint16_t>& glyphs,
+                                      const std::vector<std::uint16_t>& ignorable = {}) {
+    std::vector<text::ShapingGlyph> toKern;
+    for (std::uint16_t glyph : glyphs) {
+        toKern.push_back({
+            .glyph = glyph,
+            .defaultIgnorable = std::ranges::contains(ignorable, glyph),
+            .properties = kerning.glyphDefinitions().propertiesOf(glyph),
+        });
+    }
     std::vector<text::ValueRecord> adjustments(glyphs.size());
-    kerning.apply(glyphs, adjustments);
+    kerning.apply(toKern, adjustments);
     return adjustments;
 }
 
@@ -236,6 +248,25 @@ TEST(kerningLookupsAdd) {
     CHECK(advancesOf(font.read("latn"), {1, 1, 2, 1}) == (Advances{-1, -30, 0, 0}));
 }
 
+// A lookup sharing no glyph with the run is skipped whole and the next one still runs; in a lookup, a glyph only its
+// second subtable covers still starts a pair, as does glyph 1, which only the first covers.
+TEST(kerningSkipsByDigest) {
+    const KerningFont font({latinLookups({
+        {.type = 2,
+         .subtables = {test::pairPosFormat1(0x0004, 0, test::coverageFormat1({5}),
+                                            {{{.secondGlyph = 2, .first = {.xAdvance = -1}}}})}},
+        {.type = 2,
+         .subtables = {pairsAfterGlyph1({{2, -10}}),
+                       test::pairPosFormat1(0x0004, 0, test::coverageFormat1({3}),
+                                            {{{.secondGlyph = 2, .first = {.xAdvance = -20}}}})}},
+    })});
+    const text::Kerning kerning = font.read("latn");
+    CHECK(advancesOf(kerning, {1, 2}) == (Advances{-10, 0}));
+    CHECK(advancesOf(kerning, {3, 2}) == (Advances{-20, 0}));
+    CHECK(advancesOf(kerning, {1, 2, 3, 2}) == (Advances{-10, 0, -20, 0}));
+    CHECK(advancesOf(kerning, {5, 2, 1, 2}) == (Advances{-1, 0, -10, 0}));
+}
+
 // A pair that moves its second glyph ends there: the next pair starts after it, as HarfBuzz runs pair lookups.
 TEST(kerningSecondGlyphMovedStartsNoPair) {
     const auto lookup = [](std::uint16_t valueFormat2) {
@@ -303,11 +334,21 @@ TEST(kerningDropsBrokenLookupAlone) {
     CHECK(advancesOf(kerning, {1, 2}) == (Advances{-20, 0}));
 }
 
+// The language's language system decides the lookups: ROM kerns by lookup 1, any other language by the default's 0.
+TEST(kerningPicksLanguageSystem) {
+    const KerningFont font({test::layoutTable(
+        {{.tag = "latn", .defaultFeatures = {{0}}, .languages = {{.tag = "ROM ", .features = {1}}}}},
+        {{.tag = "kern", .lookups = {0}}, {.tag = "kern", .lookups = {1}}}, {kernOneTwo(-10), kernOneTwo(-30)})});
+    CHECK(advancesOf(font.read("latn"), {1, 2}) == (Advances{-10, 0}));
+    CHECK(advancesOf(font.read("latn", "ROM "), {1, 2}) == (Advances{-30, 0}));
+    CHECK(advancesOf(font.read("latn", "TRK "), {1, 2}) == (Advances{-10, 0}));
+}
+
 // Spans of two lengths are the caller's bug.
 TEST(kerningSpansOfTwoLengthsThrow) {
     const KerningFont font({latinLookups({kernOneTwo(-20)})});
     const text::Kerning kerning = font.read("latn");
-    const std::vector<std::uint16_t> glyphs = {1, 2};
+    const std::vector<text::ShapingGlyph> glyphs = {{.glyph = 1}, {.glyph = 2}};
     std::vector<text::ValueRecord> adjustments(1);
     bool threw = false;
     try {
@@ -319,19 +360,6 @@ TEST(kerningSpansOfTwoLengthsThrow) {
 }
 
 namespace {
-
-// The font's tables, each a copy of its bytes, as test::fontFile takes them.
-std::vector<test::FontTable> tablesOf(const std::vector<std::uint8_t>& bytes) {
-    const auto font = text::openFont(base::ByteView(bytes));
-    REQUIRE(font.has_value());
-    std::vector<test::FontTable> tables;
-    for (const text::TableRecord& record : font->directory.records) {
-        const auto start = bytes.begin() + static_cast<std::ptrdiff_t>(record.offset);
-        tables.push_back(
-            {.tag = text::tagName(record.tag), .bytes = {start, start + static_cast<std::ptrdiff_t>(record.length)}});
-    }
-    return tables;
-}
 
 // A kern table of one subtable kerning glyphs 1 and 2 by the value.
 test::FontTable kernOneTwoTable(std::int16_t value) {
@@ -353,7 +381,7 @@ std::string sourceOf(const text::Kerning& kerning) {
 // splits it.
 TEST(kerningDejaVuSansByKernTable) {
     const std::vector<test::FontTable> tables =
-        test::withoutTable(tablesOf(test::readFontBytes(test::dejaVuSans)), "GPOS");
+        test::withoutTable(test::tablesOf(test::readFontBytes(test::dejaVuSans)), "GPOS");
     const KerningFont font(test::fontFile(tables));
     const test::FontDump dump = test::readFontDump(test::dejaVuSans);
     const auto isMark = [&](std::uint16_t glyph) {
@@ -413,7 +441,8 @@ TEST(kerningFallsBackToKernTable) {
     CHECK_EQUAL(sourceOf(KerningFont(std::vector<test::FontTable>{}).read("latn")), "none");
 }
 
-// The kern table skips marks, as HarfBuzz runs it with IgnoreMarks, whatever GDEF says otherwise; its subtables add.
+// The kern table skips marks, as HarfBuzz runs it with IgnoreMarks, whatever GDEF says otherwise, but a mark starts a
+// pair all the same (hb_kern_machine_t checks only the glyphs after the first); its subtables add.
 TEST(kerningKernTableSkipsMarksAndAdds) {
     const test::FontTable gdef = test::gdefTable({.glyphClassDef = test::classDefFormat1(1, {1, 1, 3})});
     const KerningFont font({gdef, kernOneTwoTable(-50)});
@@ -421,7 +450,20 @@ TEST(kerningKernTableSkipsMarksAndAdds) {
     CHECK(adjustments[0] == (text::ValueRecord{.xAdvance = -25}));
     CHECK(adjustments[1] == text::ValueRecord{});
     CHECK(adjustments[2] == (text::ValueRecord{.xPlacement = -25, .xAdvance = -25}));
+    const KerningFont markFirst({gdef, test::kernTable({{.pairs = {{.left = 3, .right = 2, .value = -50}}}})});
+    CHECK(advancesOf(markFirst.read("latn"), {3, 2}) == (Advances{-25, -25}));
     const KerningFont twoSubtables({test::kernTable(
         {{.pairs = {{.left = 1, .right = 2, .value = -10}}}, {.pairs = {{.left = 1, .right = 2, .value = -21}}}})});
     CHECK(advancesOf(twoSubtables.read("latn"), {1, 2}) == (Advances{-16, -15}));
+}
+
+// Glyph 3 a default-ignorable: no pair takes it as its second glyph, so 1 kerns against the 2 past it, however many
+// lie between, in GPOS and the kern table alike; as a first glyph it is any glyph, as HarfBuzz's.
+TEST(kerningSeesPastDefaultIgnorables) {
+    const KerningFont gpos({latinLookups({kernOneTwo(-20)})});
+    CHECK(kerned(gpos.read("latn"), {1, 3, 3, 2}, {3})[0].xAdvance == -20);
+    CHECK(kerned(gpos.read("latn"), {1, 3, 2}, {})[0].xAdvance == 0);
+    const KerningFont kernTable({kernOneTwoTable(-40)});
+    CHECK(kerned(kernTable.read("latn"), {1, 3, 2}, {3})[0].xAdvance == -20);
+    CHECK(kerned(gpos.read("latn"), {1, 2}, {1})[0].xAdvance == -20);
 }

@@ -39,6 +39,7 @@ add_executable(tests
     framework_test.cpp
     progress_test.cpp
     utf8_test.cpp
+    utf16_test.cpp
     rect_test.cpp
     damage_test.cpp
     pixel_buffer_test.cpp
@@ -66,7 +67,10 @@ add_executable(tests
     line_break_machine_test.cpp
     line_breaker_test.cpp
     byte_view_test.cpp
+    direct_mapped_cache_test.cpp
     font_builder.cpp
+    context_builder.cpp
+    context_fonts.cpp
     font_dump.cpp
     font_directory_test.cpp
     font_header_tables_test.cpp
@@ -75,12 +79,32 @@ add_executable(tests
     glyph_outline_test.cpp
     glyph_data_test.cpp
     coverage_test.cpp
+    glyph_digest_test.cpp
+    glyph_buffer_test.cpp
     class_def_test.cpp
     glyph_definitions_test.cpp
     layout_table_test.cpp
+    lookup_plan_test.cpp
     pair_lookup_test.cpp
     kern_table_test.cpp
     kerning_test.cpp
+    harfbuzz_shaper.cpp
+    harfbuzz_shaper_test.cpp
+    grapheme_clusters_test.cpp
+    shaper_comparison.cpp
+    shaper_test.cpp
+    mark_zeroing_test.cpp
+    gsub_font.cpp
+    substitution_test.cpp
+    glyph_matcher_test.cpp
+    context_match_test.cpp
+    ligature_test.cpp
+    context_subtable_test.cpp
+    nested_lookup_test.cpp
+    contextual_substitution_test.cpp
+    context_digest_test.cpp
+    work_budget_test.cpp
+    modified_combining_class_test.cpp
     flatten_test.cpp
     rasterizer_test.cpp
     exact_coverage.cpp
@@ -95,6 +119,7 @@ add_executable(tests
     reference_picture.cpp
     reference_picture_test.cpp
     text_line.cpp
+    text_line_test.cpp
     reference_text_test.cpp
     test_settings.cpp
     eye_text_test.cpp
@@ -111,6 +136,7 @@ target_link_libraries(tests PRIVATE
     core
     platform
     app
+    harfbuzz
 )
 target_include_directories(tests PRIVATE ${CMAKE_BINARY_DIR}/generated)
 # The values past a plain list: where the repo is, so tests read their data files from wherever tests.exe starts

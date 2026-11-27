@@ -12,6 +12,8 @@
 
 namespace text {
 
+struct KernTable;
+
 // One format 0 subtable of the kern table (https://learn.microsoft.com/en-us/typography/opentype/spec/kern,
 // https://developer.apple.com/fonts/TrueType-Reference-Manual/RM06/Chap6kern.html): pairs {left, right, value}
 // sorted by left then right, checked strictly increasing when read, so a pair is one binary search. Views the font
@@ -31,11 +33,22 @@ public:
     }
 
 private:
-    friend std::expected<std::vector<KernSubtable>, FontError> readKernTable(const Font& font);
+    friend std::expected<KernTable, FontError> readKernTable(const Font& font);
     KernSubtable(base::ByteView pairs, std::uint16_t pairTotal);
 
     base::ByteView pairs;
     std::uint16_t pairTotal = 0;
+};
+
+// The kern table's subtables that kern horizontal text, and what its other subtables change about marks.
+struct KernTable {
+    std::vector<KernSubtable> subtables;
+    // A format 1 subtable, Apple's state machine, which we do not run: HarfBuzz then leaves marks' advances alone
+    // (hb_ot_layout_has_machine_kerning).
+    bool hasStateMachine = false;
+    // A cross-stream subtable, which we do not run: HarfBuzz then leaves zeroed marks' offsets alone
+    // (hb_ot_layout_has_cross_kerning).
+    bool hasCrossStream = false;
 };
 
 // The kern table's subtables that kern horizontal text, in the file's order, each applied in turn, values adding.
@@ -44,6 +57,6 @@ private:
 // alone; when its header is cut short, or its length cannot reach the next, the ones after it are lost too. The
 // last subtable's length is not read: fonts past 64 KB overflow it. MissingTable without kern; BadKern for a header
 // cut short or of another version.
-std::expected<std::vector<KernSubtable>, FontError> readKernTable(const Font& font);
+std::expected<KernTable, FontError> readKernTable(const Font& font);
 
 } // namespace text

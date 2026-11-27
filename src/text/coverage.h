@@ -2,6 +2,7 @@
 
 #include "base/byte_view.h"
 #include "text/font_error.h"
+#include "text/glyph_digest.h"
 
 #include <cstdint>
 #include <expected>
@@ -15,11 +16,18 @@ namespace text {
 // wrong. Views the font file's bytes, which must outlive it.
 class Coverage {
 public:
+    // One covering no glyph.
+    Coverage() = default;
+
     // The table starting at the subtable's offset to it; its length is read from it.
     static std::expected<Coverage, FontError> read(base::ByteView fromOffset);
 
     // The glyph's Coverage Index, or nothing when the table does not cover it.
     std::optional<std::uint32_t> indexOf(std::uint16_t glyph) const;
+
+    // Every glyph it covers added to the digest, as HarfBuzz's collect_coverage: format 1's one by one, format 2's
+    // a range at a time.
+    void addTo(GlyphDigest& digest) const;
 
     // How many glyphs it covers: the Coverage Indices run from 0 to one less.
     std::uint32_t size() const {

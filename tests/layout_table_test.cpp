@@ -6,6 +6,7 @@
 #include "text/font.h"
 #include "text/layout_table.h"
 
+#include <algorithm>
 #include <cstdint>
 #include <format>
 #include <stdexcept>
@@ -14,7 +15,8 @@
 #include <vector>
 
 // GPOS's lists: every DejaVu Sans script's kern lookups and each such lookup's type, flag and subtables against
-// fontTools' dump; then features joined, extensions followed, and each refusal, on tables written by hand.
+// fontTools' dump; then language systems, the first feature of a tag winning, extensions followed, and each refusal,
+// on tables written by hand.
 
 namespace {
 
@@ -55,6 +57,15 @@ private:
     std::vector<std::uint8_t> bytes;
 };
 
+// The lookups of the first feature of this tag in the script's language system for the language (0 for none).
+std::vector<std::uint16_t> lookupsOf(const text::LayoutTable& table, std::string_view script, std::uint32_t feature,
+                                     std::string_view language = "") {
+    const text::LanguageSystem system =
+        table.languageSystem(text::tagOf(script), language.empty() ? 0 : text::tagOf(language));
+    const auto index = table.featureIndex(system, feature);
+    return index ? table.featureLookups(*index) : std::vector<std::uint16_t>{};
+}
+
 std::vector<test::LayoutLookup> plainLookups(std::size_t count) {
     return std::vector<test::LayoutLookup>(count, test::LayoutLookup{.subtables = {{0, 1}}});
 }
@@ -74,7 +85,9 @@ TEST(layoutTableDejaVuSansKernLookups) {
     const text::LayoutTable gpos = font.read();
     const test::FontDump dump = test::readFontDump(test::dejaVuSans);
     for (const auto& [tag, lookups] : dump.kernScripts()) {
-        CHECK(gpos.lookupIndices(text::tagOf(tag), kern) == lookups);
+        auto found = lookupsOf(gpos, tag, kern);
+        std::ranges::sort(found);
+        CHECK(found == lookups);
     }
     for (const auto& [index, dumped] : dump.kernLookups()) {
         const auto lookup = gpos.lookup(index);
@@ -83,13 +96,13 @@ TEST(layoutTableDejaVuSansKernLookups) {
         CHECK_EQUAL(lookup->flag, dumped.flag);
         CHECK_EQUAL(lookup->subtables.size(), std::size_t{dumped.subtables});
     }
-    CHECK(gpos.lookupIndices(text::tagOf("zzzz"), kern).empty());
+    CHECK(lookupsOf(gpos, "zzzz", kern).empty());
     CHECK_EQUAL(gpos.lookupCount(), 16);
 }
 
-// A script's features of the tag joined, sorted and each lookup once; other features left out; a script without a
-// default language system, or not listed, has none.
-TEST(layoutTableJoinsFeatures) {
+// A language system's first feature of the tag wins, its lookups in its own order; other features left out; a script
+// without a default language system, or not listed, has none.
+TEST(layoutTableFirstFeatureWins) {
     const GposFont font(test::layoutTable(
         {
             {.tag = "latn", .defaultFeatures = {{0, 1, 2}}},
@@ -99,11 +112,11 @@ TEST(layoutTableJoinsFeatures) {
         {{.tag = "kern", .lookups = {3, 1}}, {.tag = "mark", .lookups = {0}}, {.tag = "kern", .lookups = {1, 2}}},
         plainLookups(4)));
     const text::LayoutTable gpos = font.read();
-    CHECK(gpos.lookupIndices(text::tagOf("latn"), kern) == (std::vector<std::uint16_t>{1, 2, 3}));
-    CHECK(gpos.lookupIndices(text::tagOf("latn"), text::tagOf("mark")) == (std::vector<std::uint16_t>{0}));
-    CHECK(gpos.lookupIndices(text::tagOf("DFLT"), kern) == (std::vector<std::uint16_t>{1, 2}));
-    CHECK(gpos.lookupIndices(text::tagOf("cyrl"), kern).empty());
-    CHECK(gpos.lookupIndices(text::tagOf("grek"), kern).empty());
+    CHECK(lookupsOf(gpos, "latn", kern) == (std::vector<std::uint16_t>{3, 1}));
+    CHECK(lookupsOf(gpos, "latn", text::tagOf("mark")) == (std::vector<std::uint16_t>{0}));
+    CHECK(lookupsOf(gpos, "DFLT", kern) == (std::vector<std::uint16_t>{1, 2}));
+    CHECK(lookupsOf(gpos, "cyrl", kern).empty());
+    CHECK(lookupsOf(gpos, "grek", kern).empty());
     CHECK_EQUAL(gpos.lookupCount(), 4);
 }
 
@@ -125,12 +138,15 @@ TEST(layoutTableHasFeature) {
         {{.tag = "latn", .defaultFeatures = {{0}}}, {.tag = "cyrl", .defaultFeatures = {{1}}}, {.tag = "grek"}},
         {{.tag = "kern", .lookups = {}}, {.tag = "mark", .lookups = {0}}}, plainLookups(1)));
     const text::LayoutTable gpos = font.read();
-    CHECK(gpos.hasFeature(text::tagOf("latn"), kern));
-    CHECK(!gpos.hasFeature(text::tagOf("latn"), text::tagOf("mark")));
-    CHECK(gpos.hasFeature(text::tagOf("cyrl"), text::tagOf("mark")));
-    CHECK(!gpos.hasFeature(text::tagOf("cyrl"), kern));
-    CHECK(!gpos.hasFeature(text::tagOf("grek"), kern));
-    CHECK(!gpos.hasFeature(text::tagOf("arab"), kern));
+    const auto has = [&](std::string_view script, std::uint32_t feature) {
+        return gpos.featureIndex(gpos.languageSystem(text::tagOf(script), 0), feature).has_value();
+    };
+    CHECK(has("latn", kern));
+    CHECK(!has("latn", text::tagOf("mark")));
+    CHECK(has("cyrl", text::tagOf("mark")));
+    CHECK(!has("cyrl", kern));
+    CHECK(!has("grek", kern));
+    CHECK(!has("arab", kern));
 }
 
 // The first record of a tag listed twice decides.
@@ -138,7 +154,115 @@ TEST(layoutTableFirstScriptRecordWins) {
     const GposFont font(
         test::layoutTable({{.tag = "latn", .defaultFeatures = {{0}}}, {.tag = "latn", .defaultFeatures = {{1}}}},
                           {{.tag = "kern", .lookups = {0}}, {.tag = "kern", .lookups = {1}}}, plainLookups(2)));
-    CHECK(font.read().lookupIndices(text::tagOf("latn"), kern) == (std::vector<std::uint16_t>{0}));
+    CHECK(lookupsOf(font.read(), "latn", kern) == (std::vector<std::uint16_t>{0}));
+}
+
+// The language system asked for, else the one tagged dflt, else the default; none for a script without any, or not
+// listed. Each keeps its required feature.
+TEST(layoutTableLanguageSystems) {
+    const GposFont font(test::layoutTable(
+        {
+            {.tag = "latn",
+             .defaultFeatures = {{0}},
+             .languages = {{.tag = "ROM ", .features = {1}, .requiredFeature = 2}, {.tag = "TRK ", .features = {2}}}},
+            {.tag = "cyrl",
+             .defaultFeatures = {{0}},
+             .defaultRequiredFeature = 1,
+             .languages = {{.tag = "dflt", .features = {2}}}},
+            {.tag = "grek", .languages = {{.tag = "ELL ", .features = {1}}}},
+        },
+        {{.tag = "kern", .lookups = {0}}, {.tag = "kern", .lookups = {1}}, {.tag = "kern", .lookups = {2}}},
+        plainLookups(3)));
+    const text::LayoutTable gpos = font.read();
+    CHECK(lookupsOf(gpos, "latn", kern) == (std::vector<std::uint16_t>{0}));
+    CHECK(lookupsOf(gpos, "latn", kern, "ROM ") == (std::vector<std::uint16_t>{1}));
+    CHECK(lookupsOf(gpos, "latn", kern, "TRK ") == (std::vector<std::uint16_t>{2}));
+    CHECK(lookupsOf(gpos, "latn", kern, "DEU ") == (std::vector<std::uint16_t>{0}));
+    CHECK(lookupsOf(gpos, "cyrl", kern) == (std::vector<std::uint16_t>{2}));
+    CHECK(lookupsOf(gpos, "cyrl", kern, "SRB ") == (std::vector<std::uint16_t>{2}));
+    CHECK(lookupsOf(gpos, "grek", kern, "ELL ") == (std::vector<std::uint16_t>{1}));
+    CHECK(lookupsOf(gpos, "grek", kern).empty());
+    CHECK(lookupsOf(gpos, "arab", kern, "ARA ").empty());
+    CHECK(gpos.languageSystem(text::tagOf("latn"), text::tagOf("ROM ")).requiredFeature() == 2);
+    CHECK(!gpos.languageSystem(text::tagOf("latn"), 0).requiredFeature().has_value());
+    CHECK(!gpos.languageSystem(text::tagOf("cyrl"), 0).requiredFeature().has_value());
+    CHECK_EQUAL(gpos.featureTag(2), kern);
+}
+
+// The script asked for, else DFLT, dflt and latn in that order, as HarfBuzz.
+TEST(layoutTableChosenScript) {
+    const auto chosen = [](const std::vector<std::string>& tags, std::string_view asked) {
+        std::vector<test::LayoutScript> scripts;
+        for (const std::string& tag : tags) {
+            scripts.push_back({.tag = tag});
+        }
+        const GposFont font(test::layoutTable(scripts, {}, {}));
+        const auto script = font.read().chosenScript(text::tagOf(asked));
+        return script ? *script : 0;
+    };
+    CHECK_EQUAL(chosen({"cyrl", "latn"}, "cyrl"), text::tagOf("cyrl"));
+    CHECK_EQUAL(chosen({"latn", "dflt", "DFLT"}, "grek"), text::tagOf("DFLT"));
+    CHECK_EQUAL(chosen({"latn", "dflt"}, "grek"), text::tagOf("dflt"));
+    CHECK_EQUAL(chosen({"latn"}, "grek"), text::tagOf("latn"));
+    CHECK_EQUAL(chosen({"cyrl"}, "grek"), 0u);
+}
+
+namespace {
+
+// A latn kern feature of lookup 0, and these variations of it; lookups 1 to 3 its alternates'.
+text::LayoutTable variedTable(const std::vector<test::LayoutVariation>& variations, std::vector<std::uint8_t>& bytes) {
+    const auto table = test::layoutTable({{.tag = "latn", .defaultFeatures = {{0}}}}, {{.tag = "kern", .lookups = {0}}},
+                                         plainLookups(4), "GPOS", variations);
+    bytes = test::fontFile(test::withTable(test::minimalFont(), table));
+    const auto font = text::openFont(base::ByteView(bytes));
+    REQUIRE(font.has_value());
+    const auto gpos = text::readGpos(*font);
+    REQUIRE(gpos.has_value());
+    return *gpos;
+}
+
+std::vector<std::uint16_t> variedLookups(const std::vector<test::LayoutVariation>& variations) {
+    std::vector<std::uint8_t> bytes;
+    return lookupsOf(variedTable(variations, bytes), "latn", kern);
+}
+
+} // namespace
+
+// The first record whose conditions hold at the default instance (every axis at 0) substitutes the feature: a range
+// holding 0 does, one not holding it does not, an empty set does; a condition of another format never holds.
+TEST(layoutTableFeatureVariationsAtDefault) {
+    using Variation = test::LayoutVariation;
+    const Variation positive = {.conditions = {{.minimum = 1, .maximum = 16384}},
+                                .substitutions = {{.feature = 0, .lookups = {1}}}};
+    const Variation spanning = {.conditions = {{.axis = 1, .minimum = -100, .maximum = 100}},
+                                .substitutions = {{.feature = 0, .lookups = {2}}}};
+    const Variation always = {.substitutions = {{.feature = 0, .lookups = {3}}}};
+    const Variation otherFormat = {.conditions = {{.format = 2}}, .substitutions = {{.feature = 0, .lookups = {1}}}};
+    CHECK(variedLookups({positive}) == (std::vector<std::uint16_t>{0}));
+    CHECK(variedLookups({positive, spanning}) == (std::vector<std::uint16_t>{2}));
+    CHECK(variedLookups({spanning, always}) == (std::vector<std::uint16_t>{2}));
+    CHECK(variedLookups({always}) == (std::vector<std::uint16_t>{3}));
+    CHECK(variedLookups({otherFormat}) == (std::vector<std::uint16_t>{0}));
+    const Variation edges = {.conditions = {{.minimum = 0, .maximum = 0}, {.axis = 2, .minimum = -1, .maximum = 0}},
+                             .substitutions = {{.feature = 0, .lookups = {1, 3}}}};
+    CHECK(variedLookups({edges}) == (std::vector<std::uint16_t>{1, 3}));
+}
+
+// A broken FeatureVariations reads as none, the table kept: a substitution naming a feature past the FeatureList, or
+// a lookup past the LookupList, or its offset past the table.
+TEST(layoutTableBrokenFeatureVariationsReadAsNone) {
+    using Variation = test::LayoutVariation;
+    CHECK(variedLookups({{.substitutions = {{.feature = 1, .lookups = {1}}}}}) == (std::vector<std::uint16_t>{0}));
+    CHECK(variedLookups({{.substitutions = {{.feature = 0, .lookups = {4}}}}}) == (std::vector<std::uint16_t>{0}));
+    auto table =
+        test::layoutTable({{.tag = "latn", .defaultFeatures = {{0}}}}, {{.tag = "kern", .lookups = {0}}},
+                          plainLookups(4), "GPOS", {Variation{.substitutions = {{.feature = 0, .lookups = {1}}}}});
+    table.bytes[10] = 0x7F;
+    const GposFont font(table);
+    CHECK(lookupsOf(font.read(), "latn", kern) == (std::vector<std::uint16_t>{0}));
+    auto cut = table;
+    cut.bytes.resize(12);
+    CHECK_EQUAL(refusalOf(GposFont(cut).gpos()), "BadLayoutTable");
 }
 
 // A lookup's type, flag and subtables, each a view from its own start; the mark filtering set when the flag says so.
@@ -236,6 +360,18 @@ TEST(layoutTableRefusals) {
     const auto pastLookups = test::layoutTable({{.tag = "latn", .defaultFeatures = {{0}}}},
                                                {{.tag = "kern", .lookups = {1}}}, plainLookups(1));
     CHECK_EQUAL(refusalOf(GposFont(pastLookups).gpos()), "BadLayoutTable");
+    const auto requiredPast =
+        test::layoutTable({{.tag = "latn", .defaultFeatures = {{0}}, .defaultRequiredFeature = 1}},
+                          {{.tag = "kern", .lookups = {0}}}, plainLookups(1));
+    CHECK_EQUAL(refusalOf(GposFont(requiredPast).gpos()), "BadLayoutTable");
+    const auto languagePast =
+        test::layoutTable({{.tag = "latn", .defaultFeatures = {{0}}, .languages = {{.tag = "ROM ", .features = {1}}}}},
+                          {{.tag = "kern", .lookups = {0}}}, plainLookups(1));
+    CHECK_EQUAL(refusalOf(GposFont(languagePast).gpos()), "BadLayoutTable");
+    const auto languageRequiredPast = test::layoutTable(
+        {{.tag = "latn", .defaultFeatures = {{0}}, .languages = {{.tag = "ROM ", .requiredFeature = 3}}}},
+        {{.tag = "kern", .lookups = {0}}}, plainLookups(1));
+    CHECK_EQUAL(refusalOf(GposFont(languageRequiredPast).gpos()), "BadLayoutTable");
     CHECK_EQUAL(refusalOf(GposFont(test::layoutTable({{.tag = "latn", .defaultFeatures = {{0}}}},
                                                      {{.tag = "kern", .lookups = {0}}}, plainLookups(1)))
                               .gpos()),
@@ -261,7 +397,7 @@ TEST(layoutTableNullListsAreEmpty) {
     const GposFont font(test::FontTable{.tag = "GPOS", .bytes = header.bytes});
     const text::LayoutTable gpos = font.read();
     CHECK_EQUAL(gpos.lookupCount(), 0);
-    CHECK(gpos.lookupIndices(text::tagOf("latn"), kern).empty());
+    CHECK(lookupsOf(gpos, "latn", kern).empty());
 }
 
 TEST(layoutTableWithoutGpos) {
@@ -272,12 +408,15 @@ TEST(layoutTableWithoutGpos) {
 // Cut at every length, the table is refused or reads, and every lookup of one that reads is read or refused: nothing
 // throws.
 TEST(layoutTableEveryCutNeverThrows) {
-    const auto whole =
-        test::layoutTable({{.tag = "latn", .defaultFeatures = {{0, 1}}}, {.tag = "DFLT", .defaultFeatures = {{1}}}},
-                          {{.tag = "kern", .lookups = {0, 2}}, {.tag = "kern", .lookups = {1}}},
-                          {{.subtables = {{0, 1}}},
-                           {.flag = 0x10, .subtables = {{0, 2}}, .markFilteringSet = 3},
-                           {.type = 9, .subtables = {test::extensionSubtable(2, {0, 1})}}});
+    const auto whole = test::layoutTable({{.tag = "latn",
+                                           .defaultFeatures = {{0, 1}},
+                                           .defaultRequiredFeature = 1,
+                                           .languages = {{.tag = "ROM ", .features = {1}, .requiredFeature = 0}}},
+                                          {.tag = "DFLT", .defaultFeatures = {{1}}}},
+                                         {{.tag = "kern", .lookups = {0, 2}}, {.tag = "kern", .lookups = {1}}},
+                                         {{.subtables = {{0, 1}}},
+                                          {.flag = 0x10, .subtables = {{0, 2}}, .markFilteringSet = 3},
+                                          {.type = 9, .subtables = {test::extensionSubtable(2, {0, 1})}}});
     std::size_t read = 0;
     for (std::size_t length = 0; length <= whole.bytes.size(); ++length) {
         auto cut = whole;
@@ -288,7 +427,7 @@ TEST(layoutTableEveryCutNeverThrows) {
             continue;
         }
         ++read;
-        static_cast<void>(gpos->lookupIndices(text::tagOf("latn"), kern));
+        static_cast<void>(lookupsOf(*gpos, "latn", kern, "ROM "));
         for (std::uint16_t index = 0; index < gpos->lookupCount(); ++index) {
             static_cast<void>(gpos->lookup(index));
         }

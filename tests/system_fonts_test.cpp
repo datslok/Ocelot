@@ -1,3 +1,4 @@
+#include "file_names.h"
 #include "test.h"
 
 #include "base/byte_view.h"
@@ -21,21 +22,9 @@
 
 namespace {
 
-std::string lowercase(std::string text) {
-    std::ranges::transform(text, text.begin(),
-                           [](unsigned char character) { return static_cast<char>(std::tolower(character)); });
-    return text;
-}
-
-// The path as UTF-8: path::string() goes through the system's code page, which may not hold every name.
-std::string utf8Of(const std::filesystem::path& path) {
-    const std::u8string text = path.u8string();
-    return {reinterpret_cast<const char*>(text.data()), text.size()};
-}
-
 bool lists(const std::vector<platform::SystemFontFace>& faces, const std::string& fileName, std::uint32_t faceIndex) {
     return std::ranges::any_of(faces, [&](const platform::SystemFontFace& face) {
-        return lowercase(utf8Of(face.path.filename())) == fileName && face.faceIndex == faceIndex;
+        return test::lowercaseFileName(face.path) == fileName && face.faceIndex == faceIndex;
     });
 }
 
@@ -65,7 +54,7 @@ std::string refusalOf(const platform::SystemFontFace& face) {
             return std::format("glyph {} refused: {}", glyph, text::nameOf(drawn.error()));
         }
     }
-    static_cast<void>(text::Kerning::read(*font, text::tagOf("latn")));
+    static_cast<void>(text::Kerning::read(*font, text::tagOf("latn"), 0));
     return "";
 }
 
@@ -92,7 +81,7 @@ TEST(systemFontsEveryFaceReads) {
     for (const platform::SystemFontFace& face : faces) {
         const std::string refusal = refusalOf(face);
         if (!refusal.empty() && refused++ == 0) {
-            firstRefusal = std::format("{} #{}: {}", utf8Of(face.path), face.faceIndex, refusal);
+            firstRefusal = std::format("{} #{}: {}", test::utf8Of(face.path), face.faceIndex, refusal);
         }
     }
     CHECK_EQUAL(firstRefusal, std::string());

@@ -87,13 +87,68 @@ Milestone: a paragraph in a system font, crisp at any size.
   - [x] 2. Generated tables: a code point trie of the machine's symbols (their set expressions over the UCD), its transitions
   - [x] 3. The breaker: each break, allowed or mandatory, over UTF-16, one at a time; all of `LineBreakTest.txt` passing
   - [x] 4. Speed: one symbol a character measured against four property lookups
-- [ ] Latin shaping, every feature CSS requires: `latin-shaping`, [plan](docs/research/SHAPING.md)
-  - [ ] 1. `uharfbuzz` fetched by SHA-256 as the tests' oracle; a run of text to glyphs, advances and kerning
-  - [ ] 2. Glyph classes from General_Category when a font has no GDEF's, as HarfBuzz, so kerning skips marks
-  - [ ] 3. GSUB single, multiple and ligature substitutions: `ccmp`, `locl`, `rlig`, `liga`, `clig`
-  - [ ] 4. GSUB contextual and chained contextual substitutions: `calt`, the rest of `ccmp`
-  - [ ] 5. GPOS mark attachment (`mark`, `mkmk`), HarfBuzz's fallback placement, composing marks the font has
-  - [ ] 6. A word cache per font, as Firefox's: words up to 32 characters, a budget in the settings
+- [x] Latin shaping, what system fonts' text needs: `latin-shaping`, [plan](docs/research/SHAPING.md)
+  - [x] 1. HarfBuzz as the tests' oracle; a run of text to glyphs, advances and kerning
+    - [x] 1a. HarfBuzz 15.2.0 fetched by SHA-256, built from its one-file source as a library only the tests link
+    - [x] 1b. `text::Shaper`: UTF-16 to glyphs, clusters, advances, kerning; symbol fonts' cmap; HarfBuzz's in every font
+    - [x] 1c. The tests' text lines drawn shaped; their reference pictures saved again on the user's go
+    - [x] 1d. HarfBuzz's fallbacks: missing spaces as the font's space, sized from the em; U+2011 as U+2010; ignorables hidden
+  - [x] 2. Marks as HarfBuzz treats them
+    - [x] 2a. Grapheme clusters: marks, ZWJ sequences, emoji modifiers, flag pairs, tags merged into the cluster before
+    - [x] 2b. Glyph classes from General_Category when a font has no GDEF's, marks' advances zeroed
+  - [x] 3. GSUB single, multiple and ligature substitutions: `ccmp`, `locl`, `rlig`, `liga`, `clig`
+    - [x] 3a. GSUB read, its lookups picked as HarfBuzz: two stages, sorted, the language system by OpenType tag
+    - [x] 3b. Glyphs that change: advances after substitution, classes updated; single and multiple substitutions
+      - [x] 3b1. One glyph record from cmap to positions, for kerning too; advances read after substitution
+      - [x] 3b2. Single and multiple substitutions in passes over two lists; classes updated; the features `Shaper::read` runs
+    - [x] 3c. Ligatures: HarfBuzz's skipping (ZWJ skipped; ZWNJ, CGJ block), clusters merged, ligature ids and components
+      - [x] 3c1. A growth cap as HarfBuzz's (512 x the run, at least 65536 glyphs): the lookup passing it undone, the rest not run
+      - [x] 3c2. Canonical_Combining_Class in `unicode/`, HarfBuzz's modified classes; checked by HarfBuzz's mark order
+      - [x] 3c3. Ligatures checked whole; matching (flag, ignorables, ZWJ, ZWNJ, CGJ), the first one wins, clusters merged
+      - [x] 3c4. Ligature ids 1 to 7 and components as HarfBuzz's; parts of two ligatures never joined; classes after a ligature
+    - [x] 3d. HarfBuzz's features on in the tests, ligature texts, every face; contextual ones known until piece 4
+    - [x] 3e. Shaping speed: 5 to 10 x HarfBuzz's even kerning alone, so each cost found and fixed, one at a time
+      - [x] 3e1. `bench-shaping`: ns a character, kerning alone and with substitutions, ours and HarfBuzz's, every face
+      - [x] 3e2. Each stage timed alone (decoding, cmap, classes, substitution, advances, kerning) to find the costs
+      - [x] 3e3. The fixes 3e2 points at, each measured: now 1.4 to 3.3 x HarfBuzz's; Calibri's `liga` left
+        - [x] 3e3a. `ByteView`'s reads inline, the check kept, the throw out of line; measured again
+        - [x] 3e3b. HarfBuzz's digest (3 x 64-bit masks): GSUB lookups and subtables that cannot match skipped
+          - [x] 3e3b1. `GlyphDigest` and `Coverage::addTo`: never a false no, over every face's Coverage tables
+          - [x] 3e3b2. Digests a subtable and lookup, a ligature's second glyphs; the run's digest; three skips
+          - [x] 3e3b3. Measured by `bench-shaping` when the PC is free; `shaping.md`'s table
+        - [x] 3e3c. The same digest for GPOS pair subtables (Calibri's kerning 61 ns a character)
+          - [x] 3e3c1. Digests a pair subtable and lookup; a lookup skipped whole, a left glyph before its flag; tests
+          - [x] 3e3c2. Measured by `bench-shaping` when the PC is free; `shaping.md`'s table
+        - [x] 3e3d. A glyph's GDEF classes cheaper to read (already read once a glyph): 16 ns a character in Segoe UI
+          - [x] 3e3d1. The mark attachment class read for marks alone, as HarfBuzz's `get_glyph_props`; measured
+          - [x] 3e3d2. A 256-slot cache of non-marks' classes in the shaper, as HarfBuzz's (512 bytes); measured
+        - [x] 3e3e. A cmap cache of 256 entries as HarfBuzz's (1 KB a shaper), the cache 3e3d2 makes
+          - [x] 3e3e1. `CharacterMapCache`: found glyphs kept, as HarfBuzz; the shaper and bench use it; tests
+          - [x] 3e3e2. Measured by `bench-shaping`: hits 8.5 ns, `get`'s `std::optional` stalls on the stack
+          - [x] 3e3e3. `DirectMappedCache::get` as HarfBuzz's, a bool and the value by reference; measured again
+        - [x] 3e3f. Pair subtables' Coverage and class caches as HarfBuzz's (first 8 a lookup, 512 bytes each)
+          - [x] 3e3f1. A `MappingCache` each for Coverage index and both classes; tests over every face's pairs
+          - [x] 3e3f2. Measured by `bench-shaping` when the PC is free; `shaping.md`'s table
+  - [x] 4. GSUB contextual and chained contextual substitutions: `calt`, the rest of `ccmp` ([research](docs/research/CONTEXTUAL_SUBSTITUTION.md))
+    - [x] 4a. A `GlyphBuffer` of input, output and `moveTo` as HarfBuzz's; piece 3's passes on it, results unchanged
+      - [x] 4a1. The buffer, its tests; the shaper keeps one; the single, multiple and ligature passes on it
+      - [x] 4a2. Measured by `bench-shaping` against before, when the PC is free
+    - [x] 4b. Reading types 5 and 6, all three formats each; every lookup a rule names read too
+      - [x] 4b1. A context subtable reader of all six formats, checked whole; hand-built fonts, DejaVu against fontTools
+      - [x] 4b2. Lookups kept by index, the ones records name read from a work list; every system face reads
+    - [x] 4c. Matching: input as ligatures, backtrack on the output, lookahead on the input; first rule wins
+      - [x] 4c1. One input matcher for ligatures and rules (`match_input`), out of `ligation.cpp`; results unchanged
+      - [x] 4c2. A rule matched: input, lookahead, backtrack (`context_match`'s skipping); first rule of a set wins
+    - [x] 4d. Nested lookups under their own flag, HarfBuzz's length changes, nesting 64, a work budget
+      - [x] 4d1. Single and multiple substitutions applied a glyph at a time on the buffer; results unchanged
+      - [x] 4d2. A rule's records applied: nested lookups under their own flag, HarfBuzz's length changes, nesting 64; `calt` on
+      - [x] 4d3. HarfBuzz's work budget; running out undoes the contextual lookup, as the cap and nesting do
+        - [x] 4d3a. The budget's size; passes, nested lookups, skipped records and moved glyphs charged; tests
+        - [x] 4d3c. A font doubling its lookup stops at the budget: 17 deep fit, 18 run out, as HarfBuzz
+    - [x] 4e. Contextual lookups' digests checked; measured by `bench-shaping` when the PC is free
+      - [x] 4e1. Hand-built: all three formats' digests from the first input Coverage, joined; skips; tests
+      - [x] 4e2. Every system face: each glyph a contextual lookup's first input covers, its digest may have
+      - [x] 4e3. Measured by `bench-shaping` when the PC is free; `shaping.md`'s table
 
 ## Phase 2: HTML
 
@@ -111,6 +166,7 @@ Milestone: a saved page, styled and scrollable; Acid1.
 - [ ] CSS tokenizer and parser (Syntax 3)
 - [ ] Selectors 4 matching (right to left, ancestor Bloom filter, rule buckets), the cascade, computed values
 - [ ] Layout tree; block and inline formatting contexts, line boxes
+- [ ] A word cache per font, as Firefox's: words up to 32 characters, a budget in the settings: `word-cache`
 - [ ] Paint into a display list, CPU rasterizer, reference pages (shared across machines, checked by the suite)
 - [ ] `--dump layout` and `--dump png`, 800 by 600 by default, as Chrome and Ladybird
 - [ ] F4 overlay: each frame's style, layout, paint and raster times
@@ -128,6 +184,12 @@ Milestone: browsing Wikipedia and Hacker News without JS; Acid2.
 - [ ] Private windows: nothing to disk (history, cookies, cache, storage in memory, dropped on close), research first
 - [ ] PNG, JPEG, GIF decoders
 - [ ] Web fonts; glyphs flagged as overlapping drawn 4 × 4, as FreeType ([plan](docs/research/RASTERIZER.md))
+- [ ] Latin shaping, the rest, for pages and their fonts: `latin-shaping-2`, [plan](docs/research/SHAPING.md)
+  - [ ] 1. The work budget's other charges: skipped runs (1 in 32), a ligature's walk back, renumbered marks, cluster merges
+  - [ ] 2. GPOS mark attachment (`mark`, `mkmk`), HarfBuzz's fallback placement, composing marks the font has
+  - [ ] 3. Variation sequences: a base and its variation selector as one glyph by cmap format 14, as HarfBuzz
+  - [ ] 4. GPOS single and contextual positioning (types 1, 7, 8) in `kern`, `calt` and the rest; Bahnschrift's hyphen
+  - [ ] 5. Contextual speed-ups as HarfBuzz: format 2's classes kept in the buffer, big rule sets match two glyphs first
 - [ ] Floats, positioning, tables
 
 ## Phase 5: Ad blocker

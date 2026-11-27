@@ -20,13 +20,14 @@ import fetch  # noqa: E402
 import fetch_break_machines  # noqa: E402
 import fetch_fonts  # noqa: E402
 import fetch_fonttools  # noqa: E402
+import fetch_harfbuzz  # noqa: E402
 import fetch_sdl  # noqa: E402
 import fetch_ucd  # noqa: E402
 
 
-def make_tar(path, members):
-    """A .tar.gz at path holding {name: bytes}."""
-    with tarfile.open(path, "w:gz") as archive:
+def make_tar(path, members, compression="gz"):
+    """A .tar.gz at path holding {name: bytes}, or another compression tarfile writes ("xz")."""
+    with tarfile.open(path, f"w:{compression}") as archive:
         for name, data in members.items():
             info = tarfile.TarInfo(name)
             info.size = len(data)
@@ -64,7 +65,7 @@ class Checksum(FetchTest):
     # Each script pins a version, a 64-digit checksum and the URL of that version; a list of downloads one of each a
     # download.
     def test_each_release_is_pinned(self):
-        for script in (fetch_sdl, fetch_ucd, fetch_fonttools):
+        for script in (fetch_sdl, fetch_ucd, fetch_fonttools, fetch_harfbuzz):
             self.assertEqual(len(script.SHA256), 64, script.__name__)
             self.assertIn(script.VERSION, script.URL, script.__name__)
         for download in fetch_fonts.FONTS + fetch_break_machines.MACHINES:
@@ -91,6 +92,12 @@ class UnpackTar(FetchTest):
         self.assertEqual((self.target / "src/a.c").read_bytes(), b"y")
         self.assertTrue(fetch.is_current(self.target, "9.9.9"))
         self.assertFalse(fetch.is_current(self.target, "9.9.10"))
+
+    # HarfBuzz's releases are .tar.xz: the compression is read from the file, not its name.
+    def test_unpacks_xz(self):
+        make_tar(self.archive, {"harfbuzz-9.9.9/src/hb.h": b"z"}, compression="xz")
+        fetch.unpack_tar(self.archive, self.target, "9.9.9")
+        self.assertEqual((self.target / "src/hb.h").read_bytes(), b"z")
 
     # A downloaded archive is untrusted: a name reaching outside the target is refused.
     def test_refuses_escaping_names(self):

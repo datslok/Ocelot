@@ -75,7 +75,9 @@ TEST(byteViewReadPastEndThrows) {
     CHECK(readThrows([&] { view.i16(5); }));
     CHECK(readThrows([&] { view.u32(3); }));
     CHECK(readThrows([&] { view.u32(std::numeric_limits<std::size_t>::max()); }));
+    CHECK(!readThrows([&] { view.u8(5); }));
     CHECK(!readThrows([&] { view.u16(4); }));
+    CHECK(!readThrows([&] { view.u32(2); }));
 }
 
 // A slice reads from its own start and ends at its own end, not the whole view's.

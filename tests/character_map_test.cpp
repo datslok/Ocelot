@@ -1,9 +1,13 @@
+#include "file_names.h"
 #include "font_builder.h"
 #include "font_dump.h"
 #include "test.h"
 
 #include "base/byte_view.h"
+#include "platform/mapped_file.h"
+#include "platform/system_fonts.h"
 #include "text/character_map.h"
+#include "text/character_map_cache.h"
 #include "text/font.h"
 
 #include <cstdint>
@@ -14,7 +18,8 @@
 #include <vector>
 
 // cmap: characters to glyphs. Every subtable of formats 4 and 12 in the test fonts checked at every code point
-// against fontTools' dumps; the subtable the spec prefers; then each format's paths and each refusal, by hand.
+// against fontTools' dumps; the subtable the spec prefers; then each format's paths and each refusal, by hand; then
+// the shaper's cache in front of it, against the map itself in every system face.
 
 namespace {
 
@@ -64,6 +69,10 @@ public:
 
     std::uint16_t glyphFor(char32_t codePoint) const {
         return map.glyphFor(codePoint);
+    }
+
+    const text::CharacterMap& characterMap() const {
+        return map;
     }
 
 private:
@@ -196,6 +205,27 @@ TEST(characterMapFormat4Delta) {
     CHECK_EQUAL(map.glyphFor(0x43), 3);
     CHECK_EQUAL(map.glyphFor(0xFFF0), 16);
     CHECK_EQUAL(map.glyphFor(0xFFFF), 31);
+}
+
+// The symbol encoding's glyphs sit at U+F000 and above: U+0041 finds U+F041's, unless it has its own; nothing past
+// U+00FF does, and a Unicode subtable never looks there.
+// (idDelta wraps modulo 65536: U+F041 plus 0x0FC9 is glyph 10, U+F141 plus 0x0ED3 glyph 20.)
+TEST(characterMapSymbolEncoding) {
+    const std::vector<std::uint8_t> symbols = test::format4Subtable({
+        {.startCode = 0x42, .endCode = 0x42, .idDelta = 50 - 0x42},
+        {.startCode = 0xF041, .endCode = 0xF042, .idDelta = 0x0FC9},
+        {.startCode = 0xF141, .endCode = 0xF141, .idDelta = 0x0ED3},
+        {.startCode = 0xFFFF, .endCode = 0xFFFF, .idDelta = 1},
+    });
+    const MappedFont symbol = mapped({{.platformID = 3, .encodingID = 0, .subtable = symbols}});
+    CHECK_EQUAL(symbol.glyphFor(0x41), 10);
+    CHECK_EQUAL(symbol.glyphFor(0xF041), 10);
+    CHECK_EQUAL(symbol.glyphFor(0x42), 50);
+    CHECK_EQUAL(symbol.glyphFor(0x141), 0);
+    CHECK_EQUAL(symbol.glyphFor(0x43), 0);
+    const MappedFont unicode = mapped({{.platformID = 3, .encodingID = 1, .subtable = symbols}});
+    CHECK_EQUAL(unicode.glyphFor(0x41), 0);
+    CHECK_EQUAL(unicode.glyphFor(0xF041), 10);
 }
 
 // Between segments, before the first, past U+FFFF: no glyph.
@@ -386,4 +416,113 @@ TEST(characterMapNeverThrows) {
     // Enough changed tables still read for glyphFor to run on them: 1396 of the 4000 do; the rest break a rule and are
     // refused.
     CHECK(read > 1000);
+}
+
+namespace {
+
+// The code points each system face is asked for: every one to U+2FFF (the alphabets, punctuation and symbols text
+// uses most), then every 251st to U+10FFFF, so each of the cache's slots sees keys of many high bits.
+std::vector<char32_t> sampledCodePoints() {
+    std::vector<char32_t> codePoints;
+    for (char32_t codePoint = 0; codePoint < 0x3000; ++codePoint) {
+        codePoints.push_back(codePoint);
+    }
+    for (char32_t codePoint = 0x3000; codePoint <= lastCodePoint; codePoint += 251) {
+        codePoints.push_back(codePoint);
+    }
+    return codePoints;
+}
+
+// The first code point the cache answers differently from the map, or "": each asked twice in a row (the second
+// from the cache), then all again, when each slot holds a later key.
+std::string firstCacheDifference(const text::CharacterMap& map, const std::vector<char32_t>& codePoints) {
+    text::CharacterMapCache cache;
+    for (int pass = 0; pass < 2; ++pass) {
+        for (const char32_t codePoint : codePoints) {
+            const std::uint16_t want = map.glyphFor(codePoint);
+            const int asks = pass == 0 ? 2 : 1;
+            for (int ask = 0; ask < asks; ++ask) {
+                if (const std::uint16_t got = cache.glyphFor(map, codePoint); got != want) {
+                    return std::format("U+{:04X} gave {}, not {}", static_cast<std::uint32_t>(codePoint), got, want);
+                }
+            }
+        }
+    }
+    return "";
+}
+
+} // namespace
+
+// U+0041 and U+0141 share a slot (their low 8 bits): each finds its own glyph, asked in turn and again; U+0241, which
+// the font lacks, finds none after either.
+TEST(characterMapCacheSharedSlot) {
+    const MappedFont font = mapped({{.subtable = test::format4Subtable({
+                                         {.startCode = 0x41, .endCode = 0x41, .idDelta = 5 - 0x41},
+                                         {.startCode = 0x141, .endCode = 0x141, .idDelta = 7 - 0x141},
+                                         {.startCode = 0xFFFF, .endCode = 0xFFFF, .idDelta = 1},
+                                     })}});
+    text::CharacterMapCache cache;
+    for (int round = 0; round < 2; ++round) {
+        CHECK_EQUAL(cache.glyphFor(font.characterMap(), 0x41), 5);
+        CHECK_EQUAL(cache.glyphFor(font.characterMap(), 0x41), 5);
+        CHECK_EQUAL(cache.glyphFor(font.characterMap(), 0x141), 7);
+        CHECK_EQUAL(cache.glyphFor(font.characterMap(), 0x141), 7);
+        CHECK_EQUAL(cache.glyphFor(font.characterMap(), 0x241), 0);
+    }
+    CHECK_EQUAL(cache.glyphFor(font.characterMap(), 0x41), 5);
+    CHECK_EQUAL(cache.glyphFor(font.characterMap(), 0x241), 0);
+    CHECK_EQUAL(cache.glyphFor(font.characterMap(), 0x241), 0);
+}
+
+// The symbol encoding's U+0041 finds U+F041's glyph through the cache too, and U+F041 its own, sharing that slot.
+TEST(characterMapCacheSymbolEncoding) {
+    const MappedFont symbol = mapped({{.platformID = 3,
+                                       .encodingID = 0,
+                                       .subtable = test::format4Subtable({
+                                           {.startCode = 0xF041, .endCode = 0xF041, .idDelta = 0x0FC9},
+                                           {.startCode = 0xFFFF, .endCode = 0xFFFF, .idDelta = 1},
+                                       })}});
+    text::CharacterMapCache cache;
+    for (int round = 0; round < 2; ++round) {
+        CHECK_EQUAL(cache.glyphFor(symbol.characterMap(), 0x41), 10);
+        CHECK_EQUAL(cache.glyphFor(symbol.characterMap(), 0xF041), 10);
+        CHECK_EQUAL(cache.glyphFor(symbol.characterMap(), 0x42), 0);
+    }
+}
+
+// A code point past 21 bits is never kept, and finds what the map finds: none.
+TEST(characterMapCacheWideCodePoint) {
+    const MappedFont font = mapped({{.subtable = letterA}});
+    text::CharacterMapCache cache;
+    CHECK_EQUAL(cache.glyphFor(font.characterMap(), 0x41), 1);
+    CHECK_EQUAL(cache.glyphFor(font.characterMap(), 0x200041), 0);
+    CHECK_EQUAL(cache.glyphFor(font.characterMap(), 0xFFFFFFFF), 0);
+    CHECK_EQUAL(cache.glyphFor(font.characterMap(), 0x41), 1);
+}
+
+// Every system face's preferred cmap, through the cache, gives what the map gives at every sampled code point.
+TEST(characterMapCacheAsMapInSystemFaces) {
+    const std::vector<char32_t> codePoints = sampledCodePoints();
+    int checked = 0;
+    std::vector<std::string> wrong;
+    for (const platform::SystemFontFace& face : platform::listSystemFonts()) {
+        const auto file = platform::MappedFile::open(face.path);
+        REQUIRE(file.has_value());
+        const auto font = text::openFont(base::ByteView(file->bytes()), face.faceIndex);
+        REQUIRE(font.has_value());
+        const auto map = text::readCharacterMap(*font);
+        if (!map) {
+            continue;
+        }
+        ++checked;
+        if (const std::string difference = firstCacheDifference(*map, codePoints); !difference.empty()) {
+            wrong.push_back(
+                std::format("{} face {}: {}", test::lowercaseFileName(face.path), face.faceIndex, difference));
+        }
+    }
+    CHECK(checked > 100);
+    CHECK_EQUAL(wrong.size(), 0u);
+    for (std::size_t index = 0; index < wrong.size() && index < 10; ++index) {
+        CHECK_EQUAL(wrong[index], "");
+    }
 }

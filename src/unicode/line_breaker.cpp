@@ -1,5 +1,7 @@
 #include "unicode/line_breaker.h"
 
+#include "base/utf16.h"
+
 #include <array>
 #include <cstdint>
 
@@ -9,27 +11,9 @@ namespace {
 
 constexpr std::size_t noPosition = static_cast<std::size_t>(-1);
 
-bool isHighSurrogate(char16_t unit) {
-    return unit >= 0xD800 && unit <= 0xDBFF;
-}
-
-bool isLowSurrogate(char16_t unit) {
-    return unit >= 0xDC00 && unit <= 0xDFFF;
-}
-
 } // namespace
 
 LineBreaker::LineBreaker(std::span<const char16_t> text, const BreakMachine& machine) : text(text), machine(machine) {}
-
-char32_t LineBreaker::codePointAt(std::size_t position, std::size_t& length) const {
-    const char16_t unit = text[position];
-    if (isHighSurrogate(unit) && position + 1 < text.size() && isLowSurrogate(text[position + 1])) {
-        length = 2;
-        return 0x10000 + ((static_cast<char32_t>(unit) - 0xD800) << 10) + (text[position + 1] - 0xDC00);
-    }
-    length = 1;
-    return unit;
-}
 
 // The paper's Get_Breaks (§9.3.2), one turn of its Find_All_Breaks loop a call; its line numbers in the comments.
 std::optional<BreakOpportunity> LineBreaker::next() {
@@ -50,9 +34,9 @@ std::optional<BreakOpportunity> LineBreaker::next() {
         // again for ever if a machine had a transition from the end on to more ends.
         std::uint8_t symbol = machine.endOfText;
         if (position < text.size()) {
-            std::size_t length = 0;
-            symbol = machine.symbol(codePointAt(position, length));
-            position += length;
+            const base::CodePointRead read = base::codePointAt(text, position);
+            symbol = machine.symbol(read.codePoint);
+            position += read.length;
         } else if (endRead) {
             break;
         } else {
@@ -82,9 +66,7 @@ std::optional<BreakOpportunity> LineBreaker::next() {
     // 33. The paper leaves the last accepting position unset when none was met; we break after one character.
     if (lastAccepting == noPosition) {
         ++stalls;
-        std::size_t length = 0;
-        codePointAt(lastBreak, length);
-        lastBreak += length;
+        lastBreak += base::codePointAt(text, lastBreak).length;
         return BreakOpportunity{.position = lastBreak, .mandatory = false};
     }
     lastBreak = lastAccepting;

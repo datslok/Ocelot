@@ -1,8 +1,13 @@
+#include "file_names.h"
 #include "font_builder.h"
 #include "font_dump.h"
+#include "gsub_font.h"
 #include "test.h"
 
 #include "base/byte_view.h"
+#include "platform/mapped_file.h"
+#include "platform/system_fonts.h"
+#include "text/character_map.h"
 #include "text/font.h"
 #include "text/layout_table.h"
 #include "text/pair_lookup.h"
@@ -19,7 +24,8 @@
 #include <vector>
 
 // Pair adjustment lookups: every pair DejaVu Sans's kern lookups move against fontTools' dump; then each format, the
-// first matching subtable deciding, extensions, and each refusal, on subtables written by hand.
+// first matching subtable deciding, extensions, and each refusal, on subtables written by hand; then the subtables'
+// caches, by hand and against no cache in every system face.
 
 namespace {
 
@@ -47,10 +53,29 @@ text::Lookup lookupOf(const std::vector<std::vector<std::uint8_t>>& subtables, s
     return lookup;
 }
 
-text::PairLookup readLookup(const std::vector<std::vector<std::uint8_t>>& subtables) {
+text::PairLookup readOrFail(const std::vector<std::vector<std::uint8_t>>& subtables) {
     const auto lookup = text::PairLookup::read(lookupOf(subtables));
     REQUIRE(lookup.has_value());
     return *lookup;
+}
+
+// The bytes a BuiltLookup views, made before it.
+struct SubtableBytes {
+    std::vector<std::vector<std::uint8_t>> subtableBytes;
+};
+
+// A pair lookup and the subtables it views, kept together, as a lookup views bytes that must outlive it. Not
+// copyable: a copy would view the other's bytes.
+class BuiltLookup : private SubtableBytes, public text::PairLookup {
+public:
+    explicit BuiltLookup(std::vector<std::vector<std::uint8_t>> bytes)
+        : SubtableBytes{std::move(bytes)}, text::PairLookup(readOrFail(subtableBytes)) {}
+    BuiltLookup(const BuiltLookup&) = delete;
+    BuiltLookup& operator=(const BuiltLookup&) = delete;
+};
+
+BuiltLookup readLookup(std::vector<std::vector<std::uint8_t>> subtables) {
+    return BuiltLookup(std::move(subtables));
 }
 
 std::string_view refusalOf(const std::vector<std::uint8_t>& subtable) {
@@ -144,7 +169,7 @@ TEST(pairLookupDejaVuSansEveryPair) {
 // Format 1: a covered first glyph's PairSet lists its second glyphs, each found by binary search; a second glyph it
 // does not list, or a first glyph not covered, is no match.
 TEST(pairLookupFormat1Pairs) {
-    const text::PairLookup lookup = readLookup({test::pairPosFormat1(
+    const BuiltLookup lookup = readLookup({test::pairPosFormat1(
         xAdvance, 0, test::coverageFormat1({3, 8}),
         {
             {{.secondGlyph = 2, .first = {.xAdvance = -20}}, {.secondGlyph = 5, .first = {.xAdvance = -50}}},
@@ -170,7 +195,7 @@ TEST(pairLookupFormat1Pairs) {
 // Format 2: a covered first glyph matches every second glyph, unlisted glyphs being class 0 on either side; a first
 // glyph not covered does not, whatever its class.
 TEST(pairLookupFormat2Classes) {
-    const text::PairLookup lookup = readLookup({test::pairPosFormat2(classPairs())});
+    const BuiltLookup lookup = readLookup({test::pairPosFormat2(classPairs())});
     CHECK(kernOf(lookup, 1, 3) == -12);
     CHECK(kernOf(lookup, 2, 4) == -13);
     CHECK(kernOf(lookup, 2, 5) == -13);
@@ -220,7 +245,7 @@ TEST(pairLookupValueFormats) {
 TEST(pairLookupFirstMatchingSubtableWins) {
     auto pastMatrix = classPairs();
     pastMatrix.classDef2 = test::classDefFormat1(3, {1, 2, 3});
-    const text::PairLookup lookup = readLookup({
+    const BuiltLookup lookup = readLookup({
         test::pairPosFormat1(xAdvance, 0, test::coverageFormat1({1}),
                              {{{.secondGlyph = 3, .first = {.xAdvance = 0}}, {.secondGlyph = 6}}}),
         test::pairPosFormat2(pastMatrix),
@@ -235,6 +260,22 @@ TEST(pairLookupFirstMatchingSubtableWins) {
     CHECK(kernOf(lookup, 1, 5) == std::nullopt);
     CHECK(kernOf(lookup, 2, 5) == -77);
     CHECK(kernOf(lookup, 2, 4) == -13);
+}
+
+// A lookup's digest joins its subtables': it may start a pair at glyph 1 or 2, the two subtables', not at 3; it may
+// apply in a run holding either, not in one of 3s or an empty one.
+TEST(pairLookupDigest) {
+    const BuiltLookup lookup = readLookup({
+        test::pairPosFormat1(xAdvance, 0, test::coverageFormat1({1}), {{{.secondGlyph = 3}}}),
+        test::pairPosFormat1(xAdvance, 0, test::coverageFormat1({2}), {{{.secondGlyph = 3}}}),
+    });
+    CHECK(lookup.mayStartAt(1));
+    CHECK(lookup.mayStartAt(2));
+    CHECK(!lookup.mayStartAt(3));
+    CHECK(lookup.mayApplyIn(test::digestOf({3, 1})));
+    CHECK(lookup.mayApplyIn(test::digestOf({2})));
+    CHECK(!lookup.mayApplyIn(test::digestOf({3})));
+    CHECK(!lookup.mayApplyIn(test::digestOf({})));
 }
 
 // An extension lookup reads as the pair lookup it points to.
@@ -332,5 +373,180 @@ TEST(pairLookupEveryCutNeverThrows) {
             }
         }
         CHECK_EQUAL(read, 1u);
+    }
+}
+
+namespace {
+
+// Format 1 covering glyphs 1 to 301, each glyph's PairSet kerning it before glyph 1 by minus its own number: glyph 256
+// is Coverage index 255, the one a cache keeps for "not covered", and glyph 301 index 300, too wide to keep.
+BuiltLookup manyLeftGlyphs() {
+    std::vector<std::uint16_t> covered;
+    std::vector<std::vector<test::PairRecord>> pairSets;
+    for (std::uint16_t glyph = 1; glyph <= 301; ++glyph) {
+        covered.push_back(glyph);
+        pairSets.push_back({{.secondGlyph = 1, .first = {.xAdvance = static_cast<std::int16_t>(-glyph)}}});
+    }
+    return readLookup({test::pairPosFormat1(xAdvance, 0, test::coverageFormat1(covered), pairSets)});
+}
+
+// Format 2 whose glyph 1 is class 300 on the side given and glyph 257, sharing its slot, class 5; one class on the
+// other side. Cell (class) kerns by -(class + 1).
+BuiltLookup wideClasses(bool onFirstSide) {
+    const auto wide = test::classDefFormat2({
+        {.startGlyph = 1, .endGlyph = 1, .value = 300},
+        {.startGlyph = 257, .endGlyph = 257, .value = 5},
+    });
+    test::PairPosFormat2 fields{
+        .coverage = test::coverageFormat1({1, 2, 257}),
+        .classDef1 = onFirstSide ? wide : test::classDefFormat1(0, {}),
+        .classDef2 = onFirstSide ? test::classDefFormat1(0, {}) : wide,
+        .class1Count = static_cast<std::uint16_t>(onFirstSide ? 301 : 1),
+        .class2Count = static_cast<std::uint16_t>(onFirstSide ? 1 : 301),
+    };
+    for (std::int16_t glyphClass = 0; glyphClass <= 300; ++glyphClass) {
+        fields.matrix.push_back(
+            {test::PairValue{.xAdvance = static_cast<std::int16_t>(-glyphClass - 1)}, test::PairValue{}});
+    }
+    return readLookup({test::pairPosFormat2(fields)});
+}
+
+// The glyphs of printable ASCII and Latin-1's letters the face maps.
+std::vector<std::uint16_t> latinGlyphs(const text::Font& font) {
+    std::vector<std::uint16_t> glyphs;
+    const auto map = text::readCharacterMap(font);
+    if (!map) {
+        return glyphs;
+    }
+    for (char32_t codePoint = 0x20; codePoint <= 0xFF; ++codePoint) {
+        if (codePoint >= 0x7F && codePoint < 0xC0) {
+            continue;
+        }
+        if (const std::uint16_t glyph = map->glyphFor(codePoint); glyph != 0) {
+            glyphs.push_back(glyph);
+        }
+    }
+    return glyphs;
+}
+
+// The first pair a pair subtable of the table answers differently through its caches than without, or "": each pair
+// of the glyphs asked twice in a row (the second from the caches), then all again, when the slots hold later glyphs.
+std::string firstCachedDifference(const text::LayoutTable& gpos, const std::vector<std::uint16_t>& glyphs,
+                                  std::size_t& checked) {
+    for (std::uint16_t index = 0; index < gpos.lookupCount(); ++index) {
+        const auto lookup = gpos.lookup(index);
+        if (!lookup || lookup->type != 2) {
+            continue;
+        }
+        for (const base::ByteView& bytes : lookup->subtables) {
+            const auto subtable = text::PairSubtable::read(bytes);
+            if (!subtable) {
+                continue;
+            }
+            ++checked;
+            std::vector<text::MappingCache> caches(subtable->cacheCount());
+            for (int pass = 0; pass < 2; ++pass) {
+                for (const std::uint16_t left : glyphs) {
+                    for (const std::uint16_t right : glyphs) {
+                        const auto want = subtable->adjustment(left, right);
+                        for (int ask = 0; ask < (pass == 0 ? 2 : 1); ++ask) {
+                            if (subtable->adjustment(left, right, caches.data()) != want) {
+                                return std::format("lookup {} pair {} {}", index, left, right);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    return "";
+}
+
+} // namespace
+
+// Through the Coverage cache: glyphs sharing a slot (45 and 301, 46 and 302), indices 255 and 300 that are not kept,
+// and glyphs not covered (302, 0), each asked in turn and again, give what the subtable says.
+TEST(pairLookupCoverageCache) {
+    const BuiltLookup lookup = manyLeftGlyphs();
+    for (int round = 0; round < 3; ++round) {
+        CHECK(kernOf(lookup, 45, 1) == -45);
+        CHECK(kernOf(lookup, 301, 1) == -301);
+        CHECK(kernOf(lookup, 256, 1) == -256);
+        CHECK(kernOf(lookup, 302, 1) == std::nullopt);
+        CHECK(kernOf(lookup, 46, 1) == -46);
+        CHECK(kernOf(lookup, 0, 1) == std::nullopt);
+        CHECK(kernOf(lookup, 255, 1) == -255);
+        CHECK(kernOf(lookup, 45, 2) == std::nullopt);
+    }
+}
+
+// Through the class caches: class 300 is not kept, class 5 of glyph 257 sharing its slot is; on either side.
+TEST(pairLookupClassCaches) {
+    const BuiltLookup first = wideClasses(true);
+    const BuiltLookup second = wideClasses(false);
+    for (int round = 0; round < 3; ++round) {
+        CHECK(kernOf(first, 1, 9) == -301);
+        CHECK(kernOf(first, 257, 9) == -6);
+        CHECK(kernOf(first, 2, 9) == -1);
+        CHECK(kernOf(second, 2, 1) == -301);
+        CHECK(kernOf(second, 2, 257) == -6);
+        CHECK(kernOf(second, 2, 9) == -1);
+    }
+}
+
+// Subtables past the eighth have no caches and still answer. Each of ten covers its own left glyph (1 to 10),
+// formats 1 and 2 in turn so the caches each takes differ, and kerns it before glyph 50 by minus ten and its number;
+// glyph 1 and glyph 257 of the first subtable's slot never match the others.
+TEST(pairLookupPastCachedSubtables) {
+    std::vector<std::vector<std::uint8_t>> subtables;
+    for (std::uint16_t index = 0; index < 10; ++index) {
+        const auto left = static_cast<std::uint16_t>(1 + index);
+        const auto kern = static_cast<std::int16_t>(-10 - left);
+        const test::PairPosFormat2 classes{
+            .coverage = test::coverageFormat1({left}),
+            .classDef1 = test::classDefFormat1(0, {}),
+            .classDef2 = test::classDefFormat1(0, {}),
+            .class1Count = 1,
+            .class2Count = 1,
+            .matrix = {{test::PairValue{.xAdvance = kern}, test::PairValue{}}},
+        };
+        subtables.push_back(index % 2 == 0 ? test::pairPosFormat1(xAdvance, 0, test::coverageFormat1({left}),
+                                                                  {{{.secondGlyph = 50, .first = {.xAdvance = kern}}}})
+                                           : test::pairPosFormat2(classes));
+    }
+    const BuiltLookup lookup = readLookup(subtables);
+    for (int round = 0; round < 2; ++round) {
+        for (std::uint16_t left = 1; left <= 10; ++left) {
+            CHECK(kernOf(lookup, left, 50) == -10 - left);
+        }
+        CHECK(kernOf(lookup, 257, 50) == std::nullopt);
+        CHECK(kernOf(lookup, 11, 50) == std::nullopt);
+    }
+}
+
+// Every pair subtable of every system face's GPOS, over the pairs of its Latin glyphs, answers through its caches as
+// without them.
+TEST(pairLookupCachesAsNoCacheInSystemFaces) {
+    std::size_t checked = 0;
+    std::vector<std::string> wrong;
+    for (const platform::SystemFontFace& face : platform::listSystemFonts()) {
+        const auto file = platform::MappedFile::open(face.path);
+        REQUIRE(file.has_value());
+        const auto font = text::openFont(base::ByteView(file->bytes()), face.faceIndex);
+        REQUIRE(font.has_value());
+        const auto gpos = text::readGpos(*font);
+        if (!gpos) {
+            continue;
+        }
+        if (const std::string difference = firstCachedDifference(*gpos, latinGlyphs(*font), checked);
+            !difference.empty()) {
+            wrong.push_back(
+                std::format("{} face {}: {}", test::lowercaseFileName(face.path), face.faceIndex, difference));
+        }
+    }
+    CHECK(checked > 200);
+    CHECK_EQUAL(wrong.size(), 0u);
+    for (std::size_t index = 0; index < wrong.size() && index < 10; ++index) {
+        CHECK_EQUAL(wrong[index], "");
     }
 }

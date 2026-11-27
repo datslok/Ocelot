@@ -18,7 +18,8 @@ public:
     static std::expected<CharacterMap, FontError> read(base::ByteView fromOffset, std::uint16_t platformID,
                                                        std::uint16_t encodingID, std::uint16_t numGlyphs);
 
-    // The glyph for the character; 0, .notdef, when the font has none or names a glyph past numGlyphs.
+    // The glyph for the character; 0, .notdef, when the font has none or names a glyph past numGlyphs. In the symbol
+    // encoding (3, 0), a character up to U+00FF without one is looked up again at U+F000 above it, as Windows does.
     std::uint16_t glyphFor(char32_t codePoint) const;
 
     std::uint16_t platformID() const {
@@ -35,6 +36,8 @@ private:
     CharacterMap(base::ByteView subtable, std::uint16_t platformID, std::uint16_t encodingID, std::uint16_t format,
                  std::uint32_t entryCount, std::uint16_t numGlyphs);
 
+    // The subtable's own glyph for the character, nothing more.
+    std::uint16_t lookUp(char32_t codePoint) const;
     std::uint16_t format4Glyph(char32_t codePoint) const;
     std::uint16_t format12Glyph(char32_t codePoint) const;
     // The glyph, or 0 when it is past the font's glyphs: later tables are read by glyph number.

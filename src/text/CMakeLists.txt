@@ -11,9 +11,22 @@ add_library(text STATIC
     class_def.cpp
     glyph_definitions.cpp
     layout_table.cpp
+    lookup_plan.cpp
     pair_lookup.cpp
     kern_table.cpp
     kerning.cpp
+    ligature_subtable.cpp
+    context_subtable.cpp
+    substitution_lookup.cpp
+    glyph_matcher.cpp
+    context_match.cpp
+    context_apply.cpp
+    ligation.cpp
+    substitution_pass.cpp
+    substitution.cpp
+    grapheme_clusters.cpp
+    modified_combining_class.cpp
+    shaper.cpp
     flatten.cpp
     rasterizer.cpp
     text_settings.cpp
@@ -24,4 +37,5 @@ add_library(text STATIC
 target_link_libraries(text PUBLIC
     base
     core
+    unicode
 )

@@ -1,6 +1,7 @@
 #include "text/glyph_definitions.h"
 
 #include "text/layout_table.h"
+#include "unicode/general_category.h"
 
 #include <utility>
 
@@ -21,7 +22,7 @@ constexpr std::uint64_t markGlyphSetsHeaderSize = 4;
 
 // The class definition at the header's Offset16, one listing no glyph for a null offset: "from beginning of GDEF
 // header (may be NULL)". Without the null check the header itself would be read as a table.
-std::expected<ClassDef, FontError> classDefAt(base::ByteView gdef, std::uint64_t offsetAt) {
+std::expected<ClassDef, FontError> optionalClassDefAt(base::ByteView gdef, std::uint64_t offsetAt) {
     const std::uint16_t offset = gdef.u16(offsetAt);
     if (offset == 0) {
         return ClassDef();
@@ -70,8 +71,9 @@ std::expected<std::vector<Coverage>, FontError> markGlyphSetsAt(base::ByteView g
 // that does not hold it, which "supersedes any mark attachment class", else by an attachment class other than the
 // flag's. HarfBuzz checks in the same order (check_glyph_property, match_properties_mark). A set index past the sets
 // holds no glyph, as HarfBuzz reads it, so its marks are all skipped.
-bool GlyphDefinitions::skips(std::uint16_t glyph, std::uint16_t lookupFlag, std::uint16_t markFilteringSet) const {
-    const auto glyphClass = static_cast<GlyphClass>(glyphClasses.classOf(glyph));
+bool GlyphDefinitions::skips(std::uint16_t glyph, GlyphProperties properties, std::uint16_t lookupFlag,
+                             std::uint16_t markFilteringSet) const {
+    const GlyphClass glyphClass = properties.glyphClass;
     if (glyphClass == GlyphClass::Base) {
         return (lookupFlag & lookupFlag::ignoreBaseGlyphs) != 0;
     }
@@ -88,7 +90,22 @@ bool GlyphDefinitions::skips(std::uint16_t glyph, std::uint16_t lookupFlag, std:
         return markFilteringSet >= markGlyphSets.size() || !markGlyphSets[markFilteringSet].indexOf(glyph);
     }
     const std::uint16_t attachmentClass = (lookupFlag & lookupFlag::markAttachmentTypeMask) >> 8;
-    return attachmentClass != 0 && markAttachClasses.classOf(glyph) != attachmentClass;
+    return attachmentClass != 0 && properties.markAttachClass != attachmentClass;
+}
+
+// The attachment class read for marks alone, as HarfBuzz's: skips reads it for nothing else, and a second search for
+// every glyph was half the cost.
+GlyphProperties GlyphDefinitions::propertiesOf(std::uint16_t glyph) const {
+    const auto glyphClass = static_cast<GlyphClass>(glyphClasses.classOf(glyph));
+    if (glyphClass != GlyphClass::Mark) {
+        return {.glyphClass = glyphClass};
+    }
+    return {.glyphClass = glyphClass, .markAttachClass = markAttachClasses.classOf(glyph)};
+}
+
+GlyphProperties synthesizedProperties(char32_t codePoint, bool defaultIgnorable) {
+    const bool mark = unicode::generalCategory(codePoint) == unicode::GeneralCategory::Mn && !defaultIgnorable;
+    return {.glyphClass = mark ? GlyphClass::Mark : GlyphClass::Base};
 }
 
 std::expected<GlyphDefinitions, FontError> readGlyphDefinitions(const Font& font) {
@@ -109,8 +126,8 @@ std::expected<GlyphDefinitions, FontError> readGlyphDefinitions(const Font& font
         }
         markGlyphSetsOffset = version12->u16(markGlyphSetsDefAt);
     }
-    auto glyphClasses = classDefAt(*table, glyphClassDefAt);
-    auto markAttachClasses = classDefAt(*table, markAttachClassDefAt);
+    auto glyphClasses = optionalClassDefAt(*table, glyphClassDefAt);
+    auto markAttachClasses = optionalClassDefAt(*table, markAttachClassDefAt);
     auto markGlyphSets = markGlyphSetsAt(*table, markGlyphSetsOffset);
     if (!glyphClasses) {
         return std::unexpected(glyphClasses.error());
@@ -125,6 +142,7 @@ std::expected<GlyphDefinitions, FontError> readGlyphDefinitions(const Font& font
         .glyphClasses = *glyphClasses,
         .markAttachClasses = *markAttachClasses,
         .markGlyphSets = std::move(*markGlyphSets),
+        .hasGlyphClasses = table->u16(glyphClassDefAt) != 0,
     };
 }
 

@@ -9,6 +9,7 @@
 #include "platform/system_fonts.h"
 #include "text/glyph_cache.h"
 #include "text/mask_gamma.h"
+#include "text/shaper.h"
 #include "text/text_settings.h"
 
 #include <algorithm>
@@ -29,7 +30,7 @@ namespace {
 
 // Chrome's default 16 px among the sizes pages use most.
 constexpr std::uint32_t sizes[] = {12, 13, 14, 16, 20, 24};
-constexpr std::u32string_view sample = U"The quick brown fox jumps over the lazy dog. 0123456789";
+constexpr std::u16string_view sample = u"The quick brown fox jumps over the lazy dog. 0123456789";
 constexpr int pictureWidth = 720;
 constexpr std::int32_t left = 10;
 
@@ -75,12 +76,14 @@ int pictureHeight() {
 base::PixelBuffer eyePicture(const test::OpenedFont& font, base::Pixel background, base::Pixel color,
                              const text::MaskGamma& gamma) {
     text::GlyphCache cache(1 << 20);
+    text::Shaper shaper = font.latinShaper();
     base::PixelBuffer picture(pictureWidth, pictureHeight());
     picture.fill(picture.bounds(), background);
     std::int32_t lineTop = 0;
     for (std::uint32_t size : sizes) {
         const std::int32_t baseline = lineTop + static_cast<std::int32_t>(size * 6 / 5);
-        test::drawTextLine(picture, font, 0, sample, {.pixels = size, .color = color}, left, baseline, cache, gamma);
+        test::drawTextLine(picture, font, shaper, 0, sample, {.pixels = size, .color = color}, left, baseline, cache,
+                           gamma);
         lineTop += static_cast<std::int32_t>(size * 3 / 2);
     }
     return picture;

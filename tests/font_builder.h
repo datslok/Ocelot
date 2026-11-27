@@ -163,10 +163,21 @@ struct GdefFields {
 // GDEF of these fields, each table after the header in the order above.
 FontTable gdefTable(const GdefFields& fields);
 
-// A script of a GPOS or GSUB table: its tag and its default language system's feature indices, or none.
+// A language system of a script other than its default: its tag, feature indices and required feature (0xFFFF for
+// none).
+struct LayoutLanguage {
+    std::string tag;
+    std::vector<std::uint16_t> features = {};
+    std::uint16_t requiredFeature = 0xFFFF;
+};
+
+// A script of a GPOS or GSUB table: its tag, its default language system's feature indices (or none) and required
+// feature, and its other language systems, in the order given.
 struct LayoutScript {
     std::string tag;
     std::optional<std::vector<std::uint16_t>> defaultFeatures = std::nullopt;
+    std::uint16_t defaultRequiredFeature = 0xFFFF;
+    std::vector<LayoutLanguage> languages = {};
 };
 
 struct LayoutFeature {
@@ -182,10 +193,30 @@ struct LayoutLookup {
     std::optional<std::uint16_t> markFilteringSet = std::nullopt;
 };
 
-// A GPOS (or GSUB, by tag) version 1.0: the header, then the ScriptList, FeatureList and LookupList one after the
-// other, each table after its list's records.
+// A condition of a FeatureVariationRecord: format 1's axis range in F2DOT14, or another format's bare header.
+struct LayoutCondition {
+    std::uint16_t format = 1;
+    std::uint16_t axis = 0;
+    std::int16_t minimum = 0;
+    std::int16_t maximum = 0;
+};
+
+// A FeatureTableSubstitutionRecord: the feature index and its alternate feature's lookups.
+struct LayoutSubstitution {
+    std::uint16_t feature = 0;
+    std::vector<std::uint16_t> lookups = {};
+};
+
+struct LayoutVariation {
+    std::vector<LayoutCondition> conditions = {};
+    std::vector<LayoutSubstitution> substitutions = {};
+};
+
+// A GPOS (or GSUB, by tag): the header, then the ScriptList, FeatureList and LookupList one after the other, each
+// table after its list's records. Version 1.0, or 1.1 with these feature variations after the lists when any.
 FontTable layoutTable(const std::vector<LayoutScript>& scripts, const std::vector<LayoutFeature>& features,
-                      const std::vector<LayoutLookup>& lookups, std::string tag = "GPOS");
+                      const std::vector<LayoutLookup>& lookups, std::string tag = "GPOS",
+                      const std::vector<LayoutVariation>& variations = {});
 
 // An Extension subtable, format 1, pointing at the subtable right after its 8 bytes.
 std::vector<std::uint8_t> extensionSubtable(std::uint16_t extensionLookupType,
@@ -228,6 +259,31 @@ struct PairPosFormat2 {
 
 std::vector<std::uint8_t> pairPosFormat2(const PairPosFormat2& fields);
 
+// Single substitution format 1: the 6-byte header, then the Coverage; each covered glyph becomes itself plus the
+// delta.
+std::vector<std::uint8_t> singleSubstFormat1(const std::vector<std::uint8_t>& coverage, std::int16_t deltaGlyphID);
+
+// Single substitution format 2: the header and the substitutes as given, then the Coverage.
+std::vector<std::uint8_t> singleSubstFormat2(const std::vector<std::uint8_t>& coverage,
+                                             const std::vector<std::uint16_t>& substitutes);
+
+// One Ligature table: its glyph and the components after the first; componentCount as the components say unless
+// given, so a test can break it.
+struct LigatureEntry {
+    std::uint16_t glyph = 0;
+    std::vector<std::uint16_t> laterComponents = {};
+    std::optional<std::uint16_t> componentCount = std::nullopt;
+};
+
+// Ligature substitution format 1: the header and its LigatureSet offsets, the Coverage, then each LigatureSet (its
+// count and Ligature offsets) followed by its Ligatures.
+std::vector<std::uint8_t> ligatureSubstFormat1(const std::vector<std::uint8_t>& coverage,
+                                               const std::vector<std::vector<LigatureEntry>>& sets);
+
+// Multiple substitution format 1: the header and its Sequence offsets, the Coverage, then each Sequence as given.
+std::vector<std::uint8_t> multipleSubstFormat1(const std::vector<std::uint8_t>& coverage,
+                                               const std::vector<std::vector<std::uint16_t>>& sequences);
+
 struct KernPair {
     std::uint16_t left = 0;
     std::uint16_t right = 0;
@@ -258,5 +314,9 @@ std::vector<FontTable> withTable(std::vector<FontTable> tables, FontTable table)
 
 // The tables without the one of this tag.
 std::vector<FontTable> withoutTable(std::vector<FontTable> tables, std::string_view tag);
+
+// A font file's tables, each a copy of its bytes, as fontFile takes them, so a test can drop or change one of a real
+// font. A font that does not open throws std::invalid_argument.
+std::vector<FontTable> tablesOf(const std::vector<std::uint8_t>& fontBytes);
 
 } // namespace test

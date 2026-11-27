@@ -13,4 +13,5 @@ Split at entry boundaries, the text unchanged. Each part stays under 30 KB; past
 | Part | Covers |
 |---|---|
 | `docs/buildlog/phase-00.md` | Planning and phase 0: foundations |
-| `docs/buildlog/phase-01.md` | Phase 1: text |
+| `docs/buildlog/phase-01.md` | Phase 1: text, up to Latin shaping's 3d |
+| `docs/buildlog/phase-01-2.md` | Phase 1: text, from Latin shaping's 3e |

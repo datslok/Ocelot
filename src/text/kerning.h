@@ -4,6 +4,7 @@
 #include "text/glyph_definitions.h"
 #include "text/kern_table.h"
 #include "text/pair_lookup.h"
+#include "text/shaping_glyph.h"
 
 #include <cstdint>
 #include <span>
@@ -17,15 +18,33 @@ namespace text {
 class Kerning {
 public:
     // GPOS's lookups when the script, else DFLT, dflt or latn, the first GPOS lists, as HarfBuzz picks
-    // (hb_ot_layout_table_select_script), has a kern feature. A broken lookup is dropped alone, and lookups of other
-    // types (single and contextual positioning) are not run yet (docs/research/KERNING.md). Else the kern table's
-    // subtables: when GPOS is missing or broken, no script is chosen, or the chosen one has no kern feature, as
-    // HarfBuzz decides (hb_ot_shape_planner_t::compile); a kern feature whose lookups are all broken still counts.
-    // A broken GDEF reads as none, so no glyph is skipped: HarfBuzz reads broken tables as empty.
-    static Kerning read(const Font& font, std::uint32_t scriptTag);
+    // (LayoutTable::chosenScript), has a kern feature in the language's language system (an OpenType language
+    // system tag, 0 for none; LayoutTable::languageSystem); the lookups as HarfBuzz orders them (lookup_plan.h). A
+    // broken lookup is dropped alone, and lookups of other types (single and contextual positioning) are not run yet
+    // (docs/research/KERNING.md). Else the kern table's subtables: when GPOS is missing or broken, no script is chosen,
+    // or the chosen one has no kern feature, as HarfBuzz decides (hb_ot_shape_planner_t::compile); a kern feature whose
+    // lookups are all broken still counts. A broken GDEF reads as none, so no glyph is skipped: HarfBuzz reads broken
+    // tables as empty.
+    static Kerning read(const Font& font, std::uint32_t scriptTag, std::uint32_t languageTag);
 
     // Adds each glyph's kerning to its adjustment, the glyphs in logical order; the two spans must be of one length.
-    void apply(std::span<const std::uint16_t> glyphs, std::span<ValueRecord> adjustments) const;
+    void apply(std::span<const ShapingGlyph> glyphs, std::span<ValueRecord> adjustments) const;
+
+    // Whether marks' advances are zeroed after kerning (zero_marks in hb_ot_shape_planner_t::compile): not when
+    // kerning by a kern table that has a state machine, which HarfBuzz leaves marks to.
+    bool zeroesMarks() const {
+        return marksZeroed;
+    }
+
+    // Whether a mark zeroed moves back by the advance it had, staying where it was drawn
+    // (adjust_mark_positioning_when_zeroing): only without GPOS to place it, and not beside cross-stream kerning.
+    bool shiftsZeroedMarks() const {
+        return zeroedMarksShifted;
+    }
+
+    const GlyphDefinitions& glyphDefinitions() const {
+        return definitions;
+    }
 
     // How many GPOS pair lookups it runs.
     std::size_t lookupCount() const {
@@ -38,11 +57,14 @@ public:
     }
 
 private:
-    Kerning(std::vector<PairLookup> lookups, std::vector<KernSubtable> kernSubtables, GlyphDefinitions definitions);
+    Kerning(std::vector<PairLookup> lookups, std::vector<KernSubtable> kernSubtables, GlyphDefinitions definitions,
+            bool marksZeroed, bool zeroedMarksShifted);
 
     std::vector<PairLookup> lookups;
     std::vector<KernSubtable> kernSubtables;
     GlyphDefinitions definitions;
+    bool marksZeroed = true;
+    bool zeroedMarksShifted = false;
 };
 
 } // namespace text

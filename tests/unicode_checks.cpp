@@ -85,6 +85,22 @@ std::vector<std::uint8_t> ucdValues(std::string_view text, std::span<const std::
     return values;
 }
 
+std::vector<std::uint8_t> ucdNumbers(std::string_view text, std::string_view missingName, std::uint8_t missingNumber) {
+    std::vector<std::uint8_t> values(codePointLimit, unlisted);
+    forEachRange(text, [&](const Range& range) {
+        std::uint8_t number = missingNumber;
+        if (range.value != missingName) {
+            const auto [end, error] =
+                std::from_chars(range.value.data(), range.value.data() + range.value.size(), number);
+            if (error != std::errc{} || end != range.value.data() + range.value.size()) {
+                throw std::runtime_error(std::format("not a number of a byte: '{}'", range.value));
+            }
+        }
+        std::fill(values.begin() + range.first, values.begin() + range.last + 1, number);
+    });
+    return values;
+}
+
 std::vector<std::uint8_t> ucdBinaryValues(std::string_view text, std::string_view property) {
     std::vector<std::uint8_t> values(codePointLimit, 0);
     forEachRange(text, [&](const Range& range) {

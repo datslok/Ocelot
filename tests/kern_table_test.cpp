@@ -31,7 +31,7 @@ public:
     KernFont(const KernFont&) = delete;
     KernFont& operator=(const KernFont&) = delete;
 
-    std::expected<std::vector<text::KernSubtable>, text::FontError> table() const {
+    std::expected<text::KernTable, text::FontError> table() const {
         const auto font = text::openFont(base::ByteView(bytes));
         if (!font) {
             throw std::runtime_error(std::format("font refused: {}", text::nameOf(font.error())));
@@ -41,9 +41,9 @@ public:
 
     // The subtables, which must read.
     std::vector<text::KernSubtable> read() const {
-        const auto subtables = table();
-        REQUIRE(subtables.has_value());
-        return *subtables;
+        const auto kern = table();
+        REQUIRE(kern.has_value());
+        return kern->subtables;
     }
 
 private:
@@ -192,6 +192,27 @@ TEST(kernTableLeavesOutSubtables) {
               true)) == (std::vector<std::uint16_t>{4, 5}));
 }
 
+namespace {
+
+// Whether the table read says it has a state machine and a cross-stream subtable, as "machine cross".
+std::string notedOf(const test::FontTable& kern) {
+    const auto read = KernFont(kern).table();
+    REQUIRE(read.has_value());
+    return std::format("{} {}", read->hasStateMachine ? "machine" : "-", read->hasCrossStream ? "cross" : "-");
+}
+
+} // namespace
+
+// The subtables we do not run that still change marks (text/kern_table.h): a format 1 anywhere, a cross-stream
+// subtable of either header's flag, read or not.
+TEST(kernTableNotesStateMachineAndCrossStream) {
+    CHECK_EQUAL(notedOf(test::kernTable({threePairs})), "- -");
+    CHECK_EQUAL(notedOf(test::kernTable({threePairs, {.format = 1, .otherFormat = {0, 0}}})), "machine -");
+    CHECK_EQUAL(notedOf(test::kernTable({pairsOfCount(2, 0x05), threePairs})), "- cross");
+    CHECK_EQUAL(notedOf(test::kernTable({pairsOfCount(2, 0x40)}, true)), "- cross");
+    CHECK_EQUAL(notedOf(test::kernTable({pairsOfCount(2, 0x04)}, true)), "- -");
+}
+
 // A subtable's length finds the next, bytes between them unread; the last one's length is not read, as fonts past
 // 64 KB wrap it (16 on Windows) or clamp it (Corbel Bold), whatever it says.
 TEST(kernTableLengths) {
@@ -287,11 +308,11 @@ TEST(kernTableEveryCutNeverThrows) {
             auto cut = whole;
             cut.bytes.resize(length);
             const KernFont font(cut);
-            const auto subtables = font.table();
-            if (!subtables) {
+            const auto kern = font.table();
+            if (!kern) {
                 continue;
             }
-            for (const text::KernSubtable& subtable : *subtables) {
+            for (const text::KernSubtable& subtable : kern->subtables) {
                 for (std::uint16_t left = 0; left < 6; ++left) {
                     for (std::uint16_t right = 0; right < 6; ++right) {
                         static_cast<void>(subtable.adjustment(left, right));

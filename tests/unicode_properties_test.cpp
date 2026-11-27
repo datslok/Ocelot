@@ -1,6 +1,8 @@
 #include "test.h"
 #include "unicode_checks.h"
 
+#include "unicode/canonical_combining_class.h"
+#include "unicode/default_ignorable_code_point.h"
 #include "unicode/east_asian_width.h"
 #include "unicode/extended_pictographic.h"
 #include "unicode/general_category.h"
@@ -46,6 +48,24 @@ TEST(generalCategoryEveryCodePoint) {
         valuesOf("extracted/DerivedGeneralCategory.txt", unicode::generalCategoryNames);
     CHECK_EQUAL(std::ranges::count(expected, test::unlisted), 0);
     checkEveryCodePoint(unicode::generalCategoryTrie, expected);
+}
+
+// Its @missing line names Not_Reordered, class 0 (PropertyValueAliases.txt: "ccc; 0; NR; Not_Reordered").
+TEST(canonicalCombiningClassEveryCodePoint) {
+    const std::string text = test::readSourceFile("build/third_party/UCD/extracted/DerivedCombiningClass.txt");
+    checkEveryCodePoint(unicode::canonicalCombiningClassTrie, test::ucdNumbers(text, "Not_Reordered", 0));
+}
+
+// UAX #44's classes (https://www.unicode.org/reports/tr44/#Canonical_Combining_Class_Values): letters and unassigned
+// code points 0, COMBINING ACUTE ACCENT Above (230), COMBINING GRAVE ACCENT BELOW Below (220), HEBREW POINT SHEVA 10,
+// COMBINING GRAPHEME JOINER 0.
+TEST(canonicalCombiningClassKnownCharacters) {
+    CHECK_EQUAL(unicode::canonicalCombiningClass(U'A'), 0);
+    CHECK_EQUAL(unicode::canonicalCombiningClass(0x0378), 0);
+    CHECK_EQUAL(unicode::canonicalCombiningClass(0x0301), 230);
+    CHECK_EQUAL(unicode::canonicalCombiningClass(0x0316), 220);
+    CHECK_EQUAL(unicode::canonicalCombiningClass(0x05B0), 10);
+    CHECK_EQUAL(unicode::canonicalCombiningClass(0x034F), 0);
 }
 
 TEST(extendedPictographicEveryCodePoint) {
@@ -95,4 +115,17 @@ TEST(extendedPictographicKnownCharacters) {
     CHECK(unicode::isExtendedPictographic(0x1FFFD));
     CHECK(!unicode::isExtendedPictographic(U'A'));
     CHECK(!unicode::isExtendedPictographic(U'\u4E00'));
+}
+
+// DerivedCoreProperties.txt: the soft hyphen, zero-width space, joiners and marks, variation selectors and the
+// reserved E0000..E0FFF are default-ignorable; the space, letters and a visible format-like character are not. Read
+// from its binary lines only, past the file's enumerated InCB lines.
+TEST(defaultIgnorableKnownCharacters) {
+    for (char32_t ignorable :
+         {0x00ADu, 0x034Fu, 0x115Fu, 0x200Bu, 0x200Du, 0x2065u, 0xFE0Fu, 0xFEFFu, 0xE0000u, 0xE0FFFu}) {
+        CHECK(unicode::isDefaultIgnorableCodePoint(ignorable));
+    }
+    for (char32_t visible : {0x0020u, 0x0041u, 0x00ACu, 0x00AEu, 0x0915u, 0x2010u, 0x1D172u, 0xE1000u}) {
+        CHECK(!unicode::isDefaultIgnorableCodePoint(visible));
+    }
 }

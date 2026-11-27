@@ -8,14 +8,29 @@ namespace text {
 
 namespace {
 
-// majorVersion, minorVersion, scriptListOffset, featureListOffset, lookupListOffset; version 1.1's
-// featureVariationsOffset after them is not read.
+// majorVersion, minorVersion, scriptListOffset, featureListOffset, lookupListOffset; version 1.1 adds
+// featureVariationsOffset (Offset32).
 constexpr std::uint64_t headerSize = 10;
+constexpr std::uint64_t version11HeaderSize = 14;
+// FeatureVariations: majorVersion, minorVersion, featureVariationRecordCount (u32), then records of a
+// conditionSetOffset and a featureTableSubstitutionOffset, both Offset32.
+constexpr std::uint64_t featureVariationsHeaderSize = 8;
+constexpr std::uint64_t featureVariationRecordSize = 8;
+// A FeatureTableSubstitution: majorVersion, minorVersion, substitutionCount, then records of a featureIndex and an
+// alternateFeatureOffset (Offset32).
+constexpr std::uint64_t substitutionHeaderSize = 6;
+constexpr std::uint64_t substitutionRecordSize = 6;
+// Condition format 1: format, axisIndex, filterRangeMinValue, filterRangeMaxValue (F2DOT14).
+constexpr std::uint64_t axisRangeConditionSize = 8;
 constexpr std::uint16_t majorVersion = 1;
 // A ScriptRecord or FeatureRecord: a tag and an Offset16.
 constexpr std::uint64_t recordSize = 6;
 // lookupOrderOffset, requiredFeatureIndex, featureIndexCount.
 constexpr std::uint64_t langSysHeaderSize = 6;
+constexpr std::uint16_t noRequiredFeature = 0xFFFF;
+// A Script table's defaultLangSysOffset and langSysCount, then its LangSysRecords: a tag and an Offset16.
+constexpr std::uint64_t scriptHeaderSize = 4;
+constexpr std::uint32_t defaultLanguageTag = tagOf("dflt");
 // featureParamsOffset, lookupIndexCount.
 constexpr std::uint64_t featureHeaderSize = 4;
 // lookupType, lookupFlag, subTableCount.
@@ -54,38 +69,59 @@ std::optional<base::ByteView> arrayTableAt(base::ByteView parent, std::uint16_t 
     return table;
 }
 
-// The script's default language system (#script-table, #language-system-table), after its Script table; nothing when
-// it has none. Other language systems are not read yet, so not checked.
-std::optional<base::ByteView> defaultLangSys(base::ByteView script) {
-    const std::uint16_t defaultLangSysOffset = script.u16(0);
-    if (defaultLangSysOffset == 0) {
+// A language system at an Offset16 from its Script table (#script-table, #language-system-table), its required
+// feature and feature indices each naming a feature of the FeatureList; nothing when broken.
+std::optional<base::ByteView> langSysAt(base::ByteView script, std::uint16_t offset, std::uint16_t featureCount) {
+    const auto langSys = arrayTableAt(script, offset, langSysHeaderSize);
+    if (!langSys) {
         return std::nullopt;
     }
-    return arrayTableAt(script, defaultLangSysOffset, langSysHeaderSize);
+    const std::uint16_t required = langSys->u16(2);
+    if (required != noRequiredFeature && required >= featureCount) {
+        return std::nullopt;
+    }
+    for (std::uint32_t feature = 0; feature < langSys->u16(4); ++feature) {
+        if (langSys->u16(langSysHeaderSize + 2 * feature) >= featureCount) {
+            return std::nullopt;
+        }
+    }
+    return langSys;
 }
 
-// Each script's Script table holds its header, and its default language system its feature indices, each naming a
-// feature of the FeatureList.
+// Each script's Script table holds its header and its LangSysRecords, and every language system it names, the
+// default and each record's, is whole.
 bool scriptsInside(base::ByteView scriptList, std::uint16_t featureCount) {
     for (std::uint32_t index = 0; index < countOf(scriptList); ++index) {
         const auto script = scriptList.sliceFrom(scriptList.u16(2 + recordSize * index + 4));
-        if (!script || script->size() < 4) {
+        if (!script || script->size() < scriptHeaderSize) {
             return false;
         }
-        if (script->u16(0) == 0) {
-            continue;
-        }
-        const auto langSys = defaultLangSys(*script);
-        if (!langSys) {
+        const std::uint16_t languageCount = script->u16(2);
+        if (!script->slice(0, scriptHeaderSize + recordSize * languageCount)) {
             return false;
         }
-        for (std::uint32_t feature = 0; feature < langSys->u16(4); ++feature) {
-            if (langSys->u16(langSysHeaderSize + 2 * feature) >= featureCount) {
+        if (script->u16(0) != 0 && !langSysAt(*script, script->u16(0), featureCount)) {
+            return false;
+        }
+        for (std::uint32_t language = 0; language < languageCount; ++language) {
+            const std::uint16_t offset = script->u16(scriptHeaderSize + recordSize * language + 4);
+            if (!langSysAt(*script, offset, featureCount)) {
                 return false;
             }
         }
     }
     return true;
+}
+
+// The first LangSysRecord of the tag, as a linear search like the ScriptRecords'; nothing when none has it.
+std::optional<base::ByteView> languageRecord(base::ByteView script, std::uint32_t languageTag) {
+    for (std::uint32_t index = 0; index < script.u16(2); ++index) {
+        const std::uint64_t at = scriptHeaderSize + recordSize * index;
+        if (script.u32(at) == languageTag) {
+            return *script.sliceFrom(script.u16(at + 4));
+        }
+    }
+    return std::nullopt;
 }
 
 // Each Feature table holds its lookup indices, each naming a lookup of the LookupList.
@@ -102,6 +138,96 @@ bool featuresInside(base::ByteView featureList, std::uint16_t lookupCount) {
         }
     }
     return true;
+}
+
+// A condition set holds at the default instance, every axis at its default, normalized 0: each condition of format 1
+// has 0 in its range (chapter2 #condition-table-format-1-font-variation-axis-range). HarfBuzz also evaluates formats 2
+// to 5, a proposed extension the OpenType spec does not list; here, as for any unknown format, they do not hold.
+// Nothing when the set is broken.
+std::optional<bool> holdsAtDefault(base::ByteView conditionSet) {
+    if (conditionSet.size() < 2 || !conditionSet.slice(0, 2 + 4 * std::uint64_t{conditionSet.u16(0)})) {
+        return std::nullopt;
+    }
+    bool holds = true;
+    for (std::uint32_t index = 0; index < conditionSet.u16(0); ++index) {
+        const auto condition = conditionSet.sliceFrom(conditionSet.u32(2 + 4 * std::uint64_t{index}));
+        if (!condition || condition->size() < 2) {
+            return std::nullopt;
+        }
+        if (condition->u16(0) != 1) {
+            holds = false;
+            continue;
+        }
+        if (condition->size() < axisRangeConditionSize) {
+            return std::nullopt;
+        }
+        holds = holds && condition->i16(4) <= 0 && 0 <= condition->i16(6);
+    }
+    return holds;
+}
+
+// A FeatureTableSubstitution whose records each name a feature of the FeatureList and an alternate Feature table
+// holding its lookup indices, each naming a lookup of the LookupList.
+bool substitutionInside(base::ByteView substitution, std::uint16_t featureCount, std::uint16_t lookupCount) {
+    if (substitution.size() < substitutionHeaderSize || substitution.u16(0) != 1) {
+        return false;
+    }
+    const std::uint16_t count = substitution.u16(4);
+    if (!substitution.slice(0, substitutionHeaderSize + substitutionRecordSize * count)) {
+        return false;
+    }
+    for (std::uint32_t index = 0; index < count; ++index) {
+        const std::uint64_t at = substitutionHeaderSize + substitutionRecordSize * index;
+        if (substitution.u16(at) >= featureCount) {
+            return false;
+        }
+        const auto feature = substitution.sliceFrom(substitution.u32(at + 2));
+        if (!feature || feature->size() < featureHeaderSize ||
+            !feature->slice(0, featureHeaderSize + 2 * std::uint64_t{feature->u16(2)})) {
+            return false;
+        }
+        for (std::uint32_t lookup = 0; lookup < feature->u16(2); ++lookup) {
+            if (feature->u16(featureHeaderSize + 2 * lookup) >= lookupCount) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
+// The FeatureTableSubstitution of the first FeatureVariationRecord whose conditions hold at the default instance, as
+// HarfBuzz picks one with no coordinates set (FeatureVariations::find_index); every record checked whole first.
+// Nothing for none, a null offset, or a broken table: HarfBuzz's sanitizer drops a broken one, leaving the table.
+std::optional<base::ByteView> defaultSubstitution(base::ByteView table, std::uint32_t offset,
+                                                  std::uint16_t featureCount, std::uint16_t lookupCount) {
+    if (offset == 0) {
+        return std::nullopt;
+    }
+    const auto variations = table.sliceFrom(offset);
+    if (!variations || variations->size() < featureVariationsHeaderSize || variations->u16(0) != 1) {
+        return std::nullopt;
+    }
+    const std::uint32_t count = variations->u32(4);
+    if (!variations->slice(0, featureVariationsHeaderSize + featureVariationRecordSize * std::uint64_t{count})) {
+        return std::nullopt;
+    }
+    std::optional<base::ByteView> chosen;
+    for (std::uint32_t index = 0; index < count; ++index) {
+        const std::uint64_t at = featureVariationsHeaderSize + featureVariationRecordSize * std::uint64_t{index};
+        const auto conditions = variations->sliceFrom(variations->u32(at));
+        const auto substitution = variations->sliceFrom(variations->u32(at + 4));
+        if (!conditions || !substitution || !substitutionInside(*substitution, featureCount, lookupCount)) {
+            return std::nullopt;
+        }
+        const auto holds = holdsAtDefault(*conditions);
+        if (!holds) {
+            return std::nullopt;
+        }
+        if (*holds && !chosen) {
+            chosen = substitution;
+        }
+    }
+    return chosen;
 }
 
 struct Extended {
@@ -125,10 +251,28 @@ std::expected<Extended, FontError> followExtension(base::ByteView extension, std
 
 } // namespace
 
+std::optional<std::uint16_t> LanguageSystem::requiredFeature() const {
+    if (table.size() == 0 || table.u16(2) == noRequiredFeature) {
+        return std::nullopt;
+    }
+    return table.u16(2);
+}
+
+std::uint16_t LanguageSystem::featureCount() const {
+    return table.size() == 0 ? 0 : table.u16(4);
+}
+
+std::uint16_t LanguageSystem::featureIndex(std::uint16_t entry) const {
+    if (entry >= featureCount()) {
+        throw std::out_of_range("a feature entry past the language system's");
+    }
+    return table.u16(langSysHeaderSize + 2 * std::uint64_t{entry});
+}
+
 LayoutTable::LayoutTable(base::ByteView scriptList, base::ByteView featureList, base::ByteView lookupList,
-                         std::uint16_t extensionType)
-    : scriptList(scriptList), featureList(featureList), lookupList(lookupList), extensionType(extensionType),
-      lookupTotal(countOf(lookupList)) {}
+                         std::optional<base::ByteView> substitution, std::uint16_t extensionType)
+    : scriptList(scriptList), featureList(featureList), lookupList(lookupList), substitution(substitution),
+      extensionType(extensionType), lookupTotal(countOf(lookupList)) {}
 
 std::expected<LayoutTable, FontError> LayoutTable::read(base::ByteView table, std::uint16_t extensionType) {
     const auto header = table.slice(0, headerSize);
@@ -142,7 +286,16 @@ std::expected<LayoutTable, FontError> LayoutTable::read(base::ByteView table, st
         !scriptsInside(*scripts, countOf(*features))) {
         return std::unexpected(FontError::BadLayoutTable);
     }
-    return LayoutTable(*scripts, *features, *lookups, extensionType);
+    std::uint32_t variationsOffset = 0;
+    if (header->u16(2) >= 1) {
+        const auto version11 = table.slice(0, version11HeaderSize);
+        if (!version11) {
+            return std::unexpected(FontError::BadLayoutTable);
+        }
+        variationsOffset = version11->u32(10);
+    }
+    const auto substitution = defaultSubstitution(table, variationsOffset, countOf(*features), countOf(*lookups));
+    return LayoutTable(*scripts, *features, *lookups, substitution, extensionType);
 }
 
 // The first ScriptRecord of the tag, as a linear search: the spec asks the records sorted by tag, but a few dozen at
@@ -162,39 +315,78 @@ bool LayoutTable::hasScript(std::uint32_t scriptTag) const {
     return script(scriptTag).has_value();
 }
 
-// The Feature tables of the tag the script's default language system lists, in its order. Every language system and
-// Feature table was checked when the table was read.
-std::vector<base::ByteView> LayoutTable::features(std::uint32_t scriptTag, std::uint32_t featureTag) const {
-    std::vector<base::ByteView> found;
+std::optional<std::uint32_t> LayoutTable::chosenScript(std::uint32_t scriptTag) const {
+    for (std::uint32_t tag : {scriptTag, tagOf("DFLT"), tagOf("dflt"), tagOf("latn")}) {
+        if (hasScript(tag)) {
+            return tag;
+        }
+    }
+    return std::nullopt;
+}
+
+// Every language system was checked when the table was read.
+LanguageSystem LayoutTable::languageSystem(std::uint32_t scriptTag, std::uint32_t languageTag) const {
     const auto scriptTable = script(scriptTag);
-    const auto langSys = scriptTable ? defaultLangSys(*scriptTable) : std::nullopt;
-    if (!langSys) {
-        return found;
+    if (!scriptTable) {
+        return LanguageSystem();
     }
-    for (std::uint32_t entry = 0; entry < langSys->u16(4); ++entry) {
-        const std::uint64_t featureAt = 2 + recordSize * langSys->u16(langSysHeaderSize + 2 * entry);
-        if (featureList.u32(featureAt) == featureTag) {
-            found.push_back(*featureList.sliceFrom(featureList.u16(featureAt + 4)));
+    if (languageTag != 0) {
+        if (const auto record = languageRecord(*scriptTable, languageTag)) {
+            return LanguageSystem(*record);
         }
     }
-    return found;
+    if (const auto record = languageRecord(*scriptTable, defaultLanguageTag)) {
+        return LanguageSystem(*record);
+    }
+    if (scriptTable->u16(0) == 0) {
+        return LanguageSystem();
+    }
+    return LanguageSystem(*scriptTable->sliceFrom(scriptTable->u16(0)));
 }
 
-bool LayoutTable::hasFeature(std::uint32_t scriptTag, std::uint32_t featureTag) const {
-    return !features(scriptTag, featureTag).empty();
-}
-
-std::vector<std::uint16_t> LayoutTable::lookupIndices(std::uint32_t scriptTag, std::uint32_t featureTag) const {
-    std::vector<std::uint16_t> indices;
-    for (const base::ByteView& feature : features(scriptTag, featureTag)) {
-        for (std::uint32_t lookup = 0; lookup < feature.u16(2); ++lookup) {
-            indices.push_back(feature.u16(featureHeaderSize + 2 * lookup));
+std::optional<std::uint16_t> LayoutTable::featureIndex(const LanguageSystem& languageSystem,
+                                                       std::uint32_t featureTag) const {
+    for (std::uint16_t entry = 0; entry < languageSystem.featureCount(); ++entry) {
+        const std::uint16_t index = languageSystem.featureIndex(entry);
+        if (this->featureTag(index) == featureTag) {
+            return index;
         }
     }
-    std::ranges::sort(indices);
-    const auto repeated = std::ranges::unique(indices);
-    indices.erase(repeated.begin(), repeated.end());
-    return indices;
+    return std::nullopt;
+}
+
+// Indices come from a language system, checked against the FeatureList when the table was read; any other is the
+// caller's bug.
+std::uint32_t LayoutTable::featureTag(std::uint16_t featureIndex) const {
+    if (featureIndex >= countOf(featureList)) {
+        throw std::out_of_range("a feature index past the FeatureList");
+    }
+    return featureList.u32(2 + recordSize * featureIndex);
+}
+
+// The default instance's alternate Feature table when its FeatureVariations substitutes one (records sorted by feature
+// index, the first of the index taken), else the FeatureList's; both checked when the table was read.
+base::ByteView LayoutTable::featureTable(std::uint16_t featureIndex) const {
+    static_cast<void>(featureTag(featureIndex));
+    if (substitution) {
+        for (std::uint32_t index = 0; index < substitution->u16(4); ++index) {
+            const std::uint64_t at = substitutionHeaderSize + substitutionRecordSize * index;
+            if (substitution->u16(at) == featureIndex) {
+                return *substitution->sliceFrom(substitution->u32(at + 2));
+            }
+        }
+    }
+    return *featureList.sliceFrom(featureList.u16(2 + recordSize * featureIndex + 4));
+}
+
+std::vector<std::uint16_t> LayoutTable::featureLookups(std::uint16_t featureIndex) const {
+    const base::ByteView feature = featureTable(featureIndex);
+    std::vector<std::uint16_t> lookups;
+    lookups.reserve(feature.u16(2));
+    for (std::uint32_t lookup = 0; lookup < feature.u16(2); ++lookup) {
+        lookups.push_back(feature.u16(featureHeaderSize + 2 * lookup));
+    }
+    return lookups;
 }
 
 // The Lookup table (#lookup-table): its header, subtable offsets and, with useMarkFilteringSet, the set's index, all
@@ -253,6 +445,40 @@ std::expected<LayoutTable, FontError> readGpos(const Font& font) {
     }
     // GPOS's Extension Positioning is lookup type 9.
     return LayoutTable::read(*table, 9);
+}
+
+std::expected<base::ByteView, FontError> subtableTableAt(base::ByteView subtable, std::uint64_t offsetAt) {
+    const std::uint16_t offset = subtable.u16(offsetAt);
+    const auto table = offset == 0 ? std::nullopt : subtable.sliceFrom(offset);
+    if (!table) {
+        return std::unexpected(FontError::BadLookup);
+    }
+    return *table;
+}
+
+std::expected<Coverage, FontError> coverageAt(base::ByteView subtable, std::uint64_t offsetAt) {
+    const auto table = subtableTableAt(subtable, offsetAt);
+    if (!table) {
+        return std::unexpected(table.error());
+    }
+    return Coverage::read(*table);
+}
+
+std::expected<ClassDef, FontError> classDefAt(base::ByteView subtable, std::uint64_t offsetAt) {
+    const auto table = subtableTableAt(subtable, offsetAt);
+    if (!table) {
+        return std::unexpected(table.error());
+    }
+    return ClassDef::read(*table);
+}
+
+std::expected<LayoutTable, FontError> readGsub(const Font& font) {
+    const auto table = font.directory.find(tagOf("GSUB"));
+    if (!table) {
+        return std::unexpected(FontError::MissingTable);
+    }
+    // GSUB's Extension Substitution is lookup type 7.
+    return LayoutTable::read(*table, 7);
 }
 
 } // namespace text

@@ -45,6 +45,20 @@ add_custom_command(
     DEPENDS ${GENERATOR} ${UCD}/emoji/emoji-data.txt
 )
 add_custom_command(
+    OUTPUT ${GENERATED}/default_ignorable_code_point.h ${GENERATED}/default_ignorable_code_point.cpp
+    COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_SOURCE_DIR}/tools/generate_unicode.py
+        ${UCD}/DerivedCoreProperties.txt default_ignorable_code_point ${GENERATED}
+        --binary Default_Ignorable_Code_Point
+    DEPENDS ${GENERATOR} ${UCD}/DerivedCoreProperties.txt
+)
+add_custom_command(
+    OUTPUT ${GENERATED}/canonical_combining_class.h ${GENERATED}/canonical_combining_class.cpp
+    COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_SOURCE_DIR}/tools/generate_unicode.py
+        ${UCD}/extracted/DerivedCombiningClass.txt canonical_combining_class ${GENERATED}
+        --numeric ${UCD}/PropertyValueAliases.txt ccc
+    DEPENDS ${GENERATOR} ${UCD}/extracted/DerivedCombiningClass.txt ${UCD}/PropertyValueAliases.txt
+)
+add_custom_command(
     OUTPUT ${GENERATED}/line_break_machine.h ${GENERATED}/line_break_machine.cpp
     COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_SOURCE_DIR}/tools/generate_break_machine.py
         ${UCD} ${MACHINES} LineBreak line_break_machine ${GENERATED}
@@ -59,6 +73,8 @@ add_library(unicode STATIC
     ${GENERATED}/east_asian_width.cpp
     ${GENERATED}/general_category.cpp
     ${GENERATED}/extended_pictographic.cpp
+    ${GENERATED}/default_ignorable_code_point.cpp
+    ${GENERATED}/canonical_combining_class.cpp
     ${GENERATED}/line_break_machine.cpp
     line_breaker.cpp
 )
