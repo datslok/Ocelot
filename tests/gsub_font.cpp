@@ -26,9 +26,10 @@ OpenedFont gsubFont(const GsubFontFields& fields) {
     for (std::uint16_t index = 0; index < fields.lookups.size(); ++index) {
         lookupIndices.push_back(index);
     }
-    tables =
-        withTable(tables, layoutTable({{.tag = "latn", .defaultFeatures = {{0}}}},
-                                      {{.tag = fields.feature, .lookups = lookupIndices}}, fields.lookups, "GSUB"));
+    tables = withTable(tables,
+                       layoutTable({{.tag = "latn", .defaultFeatures = {{0}}}},
+                                   {{.tag = fields.feature, .lookups = fields.featureLookups.value_or(lookupIndices)}},
+                                   fields.lookups, "GSUB"));
     for (const auto& table : {fields.gdef, fields.kern}) {
         if (table) {
             tables = withTable(tables, *table);

@@ -133,9 +133,9 @@ Milestone: a paragraph in a system font, crisp at any size.
     - [x] 4a. A `GlyphBuffer` of input, output and `moveTo` as HarfBuzz's; piece 3's passes on it, results unchanged
       - [x] 4a1. The buffer, its tests; the shaper keeps one; the single, multiple and ligature passes on it
       - [x] 4a2. Measured by `bench-shaping` against before, when the PC is free
-    - [ ] 4b. Reading types 5 and 6, all three formats each; every lookup a rule names read too
+    - [x] 4b. Reading types 5 and 6, all three formats each; every lookup a rule names read too
       - [x] 4b1. A context subtable reader of all six formats, checked whole; hand-built fonts, DejaVu against fontTools
-      - [ ] 4b2. Lookups kept by index, the ones records name read from a work list; every system face reads
+      - [x] 4b2. Lookups kept by index, the ones records name read from a work list; every system face reads
     - [ ] 4c. Matching: input as ligatures, backtrack on the output, lookahead on the input; first rule wins
     - [ ] 4d. Nested lookups under their own flag, HarfBuzz's length changes, nesting 64, a work budget
     - [ ] 4e. Digests; tests against HarfBuzz on every face; measured by `bench-shaping`

@@ -97,6 +97,7 @@ add_executable(tests
     substitution_test.cpp
     ligature_test.cpp
     context_subtable_test.cpp
+    nested_lookup_test.cpp
     modified_combining_class_test.cpp
     flatten_test.cpp
     rasterizer_test.cpp

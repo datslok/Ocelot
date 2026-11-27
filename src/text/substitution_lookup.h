@@ -1,6 +1,7 @@
 #pragma once
 
 #include "base/byte_view.h"
+#include "text/context_subtable.h"
 #include "text/coverage.h"
 #include "text/font_error.h"
 #include "text/glyph_digest.h"
@@ -16,12 +17,25 @@
 namespace text {
 
 // The GSUB lookup types read so far (https://learn.microsoft.com/en-us/typography/opentype/spec/gsub
-// #table-organization); contextual ones come with roadmap piece 4.
+// #table-organization); alternate (3) and reverse chaining (8) are not, as Latin's features use neither.
 namespace substitutionType {
 constexpr std::uint16_t single = 1;
 constexpr std::uint16_t multiple = 2;
 constexpr std::uint16_t ligature = 4;
+constexpr std::uint16_t context = 5;
+constexpr std::uint16_t chainedContext = 6;
 } // namespace substitutionType
+
+// Whether the type is one SubstitutionLookup reads.
+constexpr bool isReadSubstitutionType(std::uint16_t type) {
+    return type == substitutionType::single || type == substitutionType::multiple ||
+           type == substitutionType::ligature || type == substitutionType::context ||
+           type == substitutionType::chainedContext;
+}
+
+// How a lookup's pass runs: one glyph replaced by its Replacement (single, multiple), ligatures made, or contexts
+// matched (types 5 and 6, which apply other lookups).
+enum class SubstitutionKind : std::uint8_t { Replacing, Ligature, Contextual };
 
 // The glyphs a subtable puts in one glyph's place, in order: none (the glyph deleted), one or more.
 class Replacement {
@@ -78,8 +92,8 @@ private:
     std::uint16_t numGlyphs = 0;
 };
 
-// A single, multiple or ligature substitution lookup: its subtables in order, the first that applies at a glyph
-// deciding (GSUB #lookup-table, as HarfBuzz's apply_forward). Views the font file's bytes, which must outlive it.
+// A single, multiple, ligature or contextual substitution lookup: its subtables in order, the first that applies at a
+// glyph deciding (GSUB #lookup-table, as HarfBuzz's apply_forward). Views the font file's bytes, which must outlive it.
 class SubstitutionLookup {
 public:
     // Each subtable checked; the first broken one's error refuses the whole lookup, which substitution then drops
@@ -101,14 +115,22 @@ public:
         return covered.mayHave(glyph);
     }
 
-    // Whether it is a ligature lookup, whose subtables are ligatureSubtables().
-    bool makesLigatures() const {
-        return ligatureLookup;
+    // A ligature lookup's subtables are ligatureSubtables(), a contextual one's contextSubtables().
+    SubstitutionKind kind() const {
+        return lookupKind;
     }
 
     std::span<const LigatureSubtable> ligatureSubtables() const {
         return ligatures;
     }
+
+    std::span<const ContextSubtable> contextSubtables() const {
+        return contexts;
+    }
+
+    // Every lookup a contextual lookup's records name, appended (ContextSubtable::appendLookupIndices); none for the
+    // other kinds.
+    void appendLookupIndices(std::vector<std::uint16_t>& indices) const;
 
     // The lookup flag, which says what glyphs it skips (lookupFlag).
     std::uint16_t flag() const {
@@ -121,8 +143,7 @@ public:
     }
 
 private:
-    SubstitutionLookup(const Lookup& lookup, std::vector<SubstitutionSubtable> subtables,
-                       std::vector<LigatureSubtable> ligatureSubtables);
+    explicit SubstitutionLookup(const Lookup& lookup);
 
     std::uint16_t lookupFlag = 0;
     std::uint16_t filteringSet = 0;
@@ -131,7 +152,8 @@ private:
     GlyphDigest seconds = GlyphDigest::full();
     std::vector<SubstitutionSubtable> subtables;
     std::vector<LigatureSubtable> ligatures;
-    bool ligatureLookup = false;
+    std::vector<ContextSubtable> contexts;
+    SubstitutionKind lookupKind = SubstitutionKind::Replacing;
 };
 
 } // namespace text

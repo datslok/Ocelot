@@ -13,25 +13,50 @@ namespace text {
 
 namespace {
 
-// The planned lookups, stage by stage, of the types read so far.
-std::vector<SubstitutionLookup> plannedLookups(const LayoutTable& gsub, const LookupPlan& plan,
-                                               std::uint16_t numGlyphs) {
-    std::vector<SubstitutionLookup> lookups;
+// The planned lookups, then every lookup the contextual ones among them name, and those theirs: each read once, off a
+// work list, so a lookup naming itself, or a ring of them, ends; HarfBuzz's nesting limit bounds applying them (piece
+// 4d). A lookup of a type not read, broken (dropped alone) or past the list keeps no slot, and a record naming it
+// then does nothing, as in HarfBuzz.
+Substitution::ReadLookups readReachable(const LayoutTable& gsub, const LookupPlan& plan, std::uint16_t numGlyphs) {
+    Substitution::ReadLookups read{.lookups = {}, .slots = std::vector<std::uint16_t>(gsub.lookupCount(), noSlot)};
+    std::vector<bool> seen(gsub.lookupCount());
+    std::vector<std::uint16_t> work;
+    for (const std::vector<std::uint16_t>& stage : plan.stages) {
+        work.insert(work.end(), stage.begin(), stage.end());
+    }
+    while (!work.empty()) {
+        const std::uint16_t index = work.back();
+        work.pop_back();
+        if (index >= gsub.lookupCount() || seen[index]) {
+            continue;
+        }
+        seen[index] = true;
+        const auto lookup = gsub.lookup(index);
+        if (!lookup || !isReadSubstitutionType(lookup->type)) {
+            continue;
+        }
+        auto substitution = SubstitutionLookup::read(*lookup, numGlyphs);
+        if (!substitution) {
+            continue;
+        }
+        substitution->appendLookupIndices(work);
+        read.slots[index] = static_cast<std::uint16_t>(read.lookups.size());
+        read.lookups.push_back(std::move(*substitution));
+    }
+    return read;
+}
+
+// The slots of the plan's lookups that were read, stage by stage, in the order they run.
+std::vector<std::uint16_t> plannedSlots(const LookupPlan& plan, const std::vector<std::uint16_t>& slots) {
+    std::vector<std::uint16_t> planned;
     for (const std::vector<std::uint16_t>& stage : plan.stages) {
         for (std::uint16_t index : stage) {
-            const auto lookup = gsub.lookup(index);
-            const bool read =
-                lookup && (lookup->type == substitutionType::single || lookup->type == substitutionType::multiple ||
-                           lookup->type == substitutionType::ligature);
-            if (!read) {
-                continue;
-            }
-            if (auto substitutions = SubstitutionLookup::read(*lookup, numGlyphs)) {
-                lookups.push_back(std::move(*substitutions));
+            if (index < slots.size() && slots[index] != noSlot) {
+                planned.push_back(slots[index]);
             }
         }
     }
-    return lookups;
+    return planned;
 }
 
 // A sequence of more than one glyph (Sequence::apply): each piece numbered as a component of the glyph unless that
@@ -114,28 +139,42 @@ Substitution Substitution::read(const Font& font, std::uint32_t scriptTag, std::
                                 std::span<const PlannedFeature> features) {
     const auto gsub = readGsub(font);
     if (!gsub) {
-        return Substitution({});
+        return Substitution({}, {});
     }
     const LookupPlan plan = planLookups(*gsub, LayoutKind::Gsub, scriptTag, languageTag, features);
-    return Substitution(plannedLookups(*gsub, plan, font.maxp.numGlyphs));
+    ReadLookups read = readReachable(*gsub, plan, font.maxp.numGlyphs);
+    std::vector<std::uint16_t> planned = plannedSlots(plan, read.slots);
+    return Substitution(std::move(read), std::move(planned));
+}
+
+Substitution::Substitution(ReadLookups read, std::vector<std::uint16_t> planned)
+    : lookups(std::move(read.lookups)), slots(std::move(read.slots)), planned(std::move(planned)) {}
+
+const SubstitutionLookup* Substitution::lookup(std::uint16_t index) const {
+    if (index >= slots.size() || slots[index] == noSlot) {
+        return nullptr;
+    }
+    return &lookups[slots[index]];
 }
 
 // A lookup that would grow the run past the cap is undone and none after it runs. HarfBuzz leaves its buffer half
 // written then and positions nothing (successful false); ours keeps the run as it was before that lookup, kerned.
 void Substitution::apply(GlyphBuffer& buffer, const GlyphDefinitions& definitions) const {
     // No run's digest for a face without lookups (Georgia's 1.3 ns a character).
-    if (lookups.empty()) {
+    if (planned.empty()) {
         return;
     }
     const std::size_t cap = std::max(buffer.glyphs().size() * growthFactor, leastGrowthCap);
     // HarfBuzz's serial starts again with each run (hb_buffer_t::enter).
     LigatureIds ids;
     GlyphDigest run = digestOf(buffer.glyphs());
-    for (const SubstitutionLookup& lookup : lookups) {
-        if (!lookup.mayApplyIn(run)) {
+    for (std::uint16_t slot : planned) {
+        const SubstitutionLookup& lookup = lookups[slot];
+        // Matched from piece 4c on; read now so the lookups their records name are.
+        if (lookup.kind() == SubstitutionKind::Contextual || !lookup.mayApplyIn(run)) {
             continue;
         }
-        if (lookup.makesLigatures()) {
+        if (lookup.kind() == SubstitutionKind::Ligature) {
             ligaturePass(lookup, buffer, definitions, ids);
         } else if (!pass(lookup, buffer, definitions, cap)) {
             return;
