@@ -252,6 +252,22 @@ class Formatting(unittest.TestCase):
             self.assertEqual(source.read_bytes(),
                              b"int f(int a) {\n    if (a) {\n        return 1;\n    }\n    return 2;\n}\n")
 
+    # A literal holding a character beyond ASCII is named to Claude after formatting; one in a comment passes. Which
+    # literals count is tested with the literal check (tools/test_literal_check.py).
+    def test_literal_hook(self):
+        with tempfile.TemporaryDirectory() as folder:
+            shutil.copy(REPO_ROOT / ".clang-format", Path(folder) / ".clang-format")
+            source = Path(folder) / "tests" / "a.cpp"
+            source.parent.mkdir()
+            division = chr(0xF7)
+            source.write_text(f'// {division}\nauto a = "{division}";\n', encoding="utf-8", newline="\n")
+            event = {"tool_name": "Write", "cwd": folder, "tool_input": {"file_path": str(source)}}
+            result = run_hook("format", event, project=folder)
+            self.assertEqual((result.returncode, result.stderr.strip()),
+                             (2, "literal: tests/a.cpp:2:11: U+00F7 inside a literal: write it as an escape"))
+            source.write_text(f"// {division}\nauto a = 1;\n", encoding="utf-8", newline="\n")
+            self.assertEqual(run_hook("format", event, project=folder).returncode, 0)
+
 
 class LeftoverCopies(unittest.TestCase):
     # Claude's copies carry --pipe claude, or a pipe named claude-something to run several; the user's never do.

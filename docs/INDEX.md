@@ -26,6 +26,7 @@ Every doc, one line each.
 | `docs/architecture/clock.md` | `src/core/clock`: the monotonic and wall clocks, real and fake, and the check that keeps the OS's out |
 | `docs/architecture/docs-check.md` | `tools/docs_check.py`: what each check fails on, the report, its tests |
 | `docs/architecture/format-check.md` | `tools/format_check.py`: which C++ files must match `.clang-format`, how it runs, its tests |
+| `docs/architecture/literal-check.md` | `tools/literal_check.py`: no character beyond ASCII in a C++ literal, how it reads C++, where it runs |
 | `docs/architecture/personal-check.md` | `tools/githooks/`: git hooks that refuse personal details in a commit, what counts, its tests |
 | `docs/architecture/hooks.md` | `tools/hooks/`: the checks Claude Code runs around Claude's tool calls, how each answers, their tests |
 | `docs/research/BROWSER_UI.md` | Browser UI by evidence: pointing laws, tab and navigation studies, shortcuts, the address bar, readability, WCAG 2.2, open questions |

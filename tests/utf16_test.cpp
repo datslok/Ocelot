@@ -16,7 +16,7 @@ base::CodePointRead readAt(std::u16string_view text, std::size_t position) {
 
 TEST(utf16ReadsBmpCharacters) {
     CHECK(readAt(u"A", 0) == (base::CodePointRead{.codePoint = U'A', .length = 1}));
-    CHECK(readAt(u"￿", 0) == (base::CodePointRead{.codePoint = 0xFFFF, .length = 1}));
+    CHECK(readAt(u"\uFFFF", 0) == (base::CodePointRead{.codePoint = 0xFFFF, .length = 1}));
 }
 
 // U+10000 and U+10FFFF, the first and last code points past the BMP, each from a pair.

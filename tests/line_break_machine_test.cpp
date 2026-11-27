@@ -126,18 +126,18 @@ TEST(lineBreakMachineTransitionsAsTheFile) {
 // non-dictionary symbols, AL for letters and CM for marks (LB1).
 TEST(lineBreakMachineSymbolsOfKnownCharacters) {
     CHECK_EQUAL(symbolName(U'A'), alphabetic);
-    CHECK_EQUAL(symbolName(U'◌'), std::string_view("AL_DottedCircle"));
-    CHECK_EQUAL(symbolName(U'一'), std::string_view("ID_EastAsian"));
+    CHECK_EQUAL(symbolName(U'\u25CC'), std::string_view("AL_DottedCircle"));
+    CHECK_EQUAL(symbolName(U'\u4E00'), std::string_view("ID_EastAsian"));
     CHECK_EQUAL(symbolName(U' '), std::string_view("SP"));
     CHECK_EQUAL(symbolName(U'\n'), std::string_view("LF"));
-    CHECK_EQUAL(symbolName(U' '), std::string_view("BK|NL|eot"));
+    CHECK_EQUAL(symbolName(U'\u2028'), std::string_view("BK|NL|eot"));
     CHECK_EQUAL(symbolName(U'\u0085'), std::string_view("BK|NL|eot"));
-    CHECK_EQUAL(symbolName(U'«'), std::string_view("QU_Pi"));
-    CHECK_EQUAL(symbolName(U'»'), std::string_view("QU_Pf"));
+    CHECK_EQUAL(symbolName(U'\u00AB'), std::string_view("QU_Pi"));
+    CHECK_EQUAL(symbolName(U'\u00BB'), std::string_view("QU_Pf"));
     CHECK_EQUAL(symbolName(U'"'), std::string_view("QUmPimPf"));
-    CHECK_EQUAL(symbolName(U'ก'), alphabetic);
-    CHECK_EQUAL(symbolName(U'ั'), std::string_view("CM"));
-    CHECK_EQUAL(symbolName(U'ァ'), std::string_view("NS_EastAsian|CJ"));
+    CHECK_EQUAL(symbolName(U'\u0E01'), alphabetic);
+    CHECK_EQUAL(symbolName(U'\u0E31'), std::string_view("CM"));
+    CHECK_EQUAL(symbolName(U'\u30A1'), std::string_view("NS_EastAsian|CJ"));
     CHECK_EQUAL(symbolName(U'\U0001F466'), std::string_view("EB_EastAsian"));
     CHECK_EQUAL(symbolName(U'\U0001F3FB'), std::string_view("EM"));
     CHECK_EQUAL(symbolName(0x1F02C), std::string_view("ID_ExtPictUnassigned"));

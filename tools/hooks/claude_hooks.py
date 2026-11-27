@@ -16,10 +16,11 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
-# The docs check's Covers: lines and its notion of a current doc, and the format check's notion of our C++ files and
-# where clang-format is: one home for each (CLAUDE.md rule 12).
+# The docs check's Covers: lines and its notion of a current doc, the format check's notion of our C++ files and
+# where clang-format is, and the literal check's: one home for each (CLAUDE.md rule 12).
 sys.path.insert(0, str(REPO_ROOT / "tools"))
 import docs_check  # noqa: E402
+import literal_check  # noqa: E402
 from format_check import clang_format, wants_format  # noqa: E402
 
 # A doc's facts a script can see (.claude/rules/docs.md, "Compact, never lose meaning"): backticked names, links, and
@@ -325,7 +326,8 @@ def commit_reminders():
 
 
 # The format hook (PostToolUse, Edit and Write): formats a just-written C++ file in place with the repo's
-# .clang-format. A failure is shown to Claude (exit 2 after the tool ran), so an unformatted file is never silent.
+# .clang-format, then names each literal holding a character beyond ASCII (tools/literal_check.py). A failure is shown
+# to Claude (exit 2 after the tool ran), so an unformatted file or a hidden character is never silent.
 def check_format(event):
     path = Path(event.get("tool_input", {}).get("file_path", ""))
     # The project's root, not the event's cwd: that is the shell's folder after a cd.
@@ -339,6 +341,11 @@ def check_format(event):
                             text=True)
     if result.returncode != 0:
         block(f"clang-format failed on {path.name}: {result.stderr.strip()}")
+    relative = path.resolve().relative_to(root.resolve()).as_posix()
+    if literal_check.wants_check(relative):
+        problems = literal_check.file_problems(path, relative)
+        if problems:
+            block("\n".join(problems))
 
 
 # The process ids among (pid, command line) pairs that are Claude's own browser copies.
