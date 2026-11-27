@@ -146,6 +146,9 @@ Milestone: a paragraph in a system font, crisp at any size.
         - [x] 4d3a. The budget's size; passes, nested lookups, skipped records and moved glyphs charged; tests
         - [x] 4d3c. A font doubling its lookup stops at the budget: 17 deep fit, 18 run out, as HarfBuzz
     - [ ] 4e. Contextual lookups' digests checked; measured by `bench-shaping` when the PC is free
+      - [x] 4e1. Hand-built: all three formats' digests from the first input Coverage, joined; skips; tests
+      - [x] 4e2. Every system face: each glyph a contextual lookup's first input covers, its digest may have
+      - [ ] 4e3. Measured by `bench-shaping` when the PC is free; `shaping.md`'s table
 
 ## Phase 2: HTML
 

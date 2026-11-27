@@ -102,6 +102,7 @@ add_executable(tests
     context_subtable_test.cpp
     nested_lookup_test.cpp
     contextual_substitution_test.cpp
+    context_digest_test.cpp
     work_budget_test.cpp
     modified_combining_class_test.cpp
     flatten_test.cpp
