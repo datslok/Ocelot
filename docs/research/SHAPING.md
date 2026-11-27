@@ -53,6 +53,14 @@ Read in HarfBuzz 15.2.0's source (`hb-ot-map.cc`, `hb-ot-layout-gsubgpos.hh`, `h
 - **Classes after a substitution** (`_set_glyph_class`): with GDEF's classes, the new glyph's GDEF class. Without, a ligature of a base is classed a ligature, a base and marks stay a base, marks alone stay marks; a multiple substitution of a ligature makes base glyphs; else the class is kept.
 - **Advances come after GSUB** (`hb_ot_position_default`), so a new glyph's hmtx advance counts; fallback spaces are sized there too.
 
+### HarfBuzz's digest (`hb-set-digest.hh`, read for 3e3b)
+
+- **What it is:** three 64-bit masks. A glyph id sets, in each, the bit its id shifted right by 4, 0 and 6 picks from its low 6 bits; it may be in the set when all three bits are set. False yes, never false no. A range sets every bit between its ends, a mask going full when the range spans 64 or more steps of that shift. The shifts: "No science in these. Intuition and testing only."
+- **Built once a face** (`hb_ot_layout_lookup_accelerator_t::create`): each subtable's digest from its Coverage (`collect_coverage`); a lookup's is its subtables' joined. A ligature lookup also gets `digest_second`, the second component of every ligature, full when a ligature has one component.
+- **Three checks** (`hb_ot_map_t::apply`, `apply_forward`, `hb_applicable_t::apply`): a lookup whose digest, or second digest, shares no bit with the run's is skipped whole; a glyph the lookup's digest rejects is stepped past; a subtable whose digest rejects the glyph is not searched.
+- **The run's digest:** built from the run's glyphs before GSUB; each glyph a substitution writes is added (`_set_glyph_class`), none taken out, so it only grows into extra yeses.
+- **Cost:** 24 bytes a subtable, 48 a lookup; a few shifts and ANDs a glyph and lookup where a Coverage search was.
+
 ### What Windows' fonts ask of piece 3 (measured, 166 faces, fontTools)
 
 Features `rvrn`, `ltra`, `ltrm`, `ccmp`, `locl`, `rlig`, `liga`, `clig` of `latn`'s default language system, else `DFLT`'s or `dflt`'s.

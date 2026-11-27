@@ -76,6 +76,7 @@ add_executable(tests
     glyph_outline_test.cpp
     glyph_data_test.cpp
     coverage_test.cpp
+    glyph_digest_test.cpp
     class_def_test.cpp
     glyph_definitions_test.cpp
     layout_table_test.cpp

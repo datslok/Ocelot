@@ -92,4 +92,16 @@ std::optional<std::uint32_t> Coverage::indexOf(std::uint16_t glyph) const {
     return format == 1 ? low : table.u16(at + 4) + static_cast<std::uint32_t>(glyph - startGlyph);
 }
 
+void Coverage::addTo(GlyphDigest& digest) const {
+    const std::uint64_t entrySize = format == 1 ? 2 : rangeRecordSize;
+    for (std::uint32_t index = 0; index < entryCount; ++index) {
+        const std::uint64_t at = headerSize + entrySize * index;
+        if (format == 1) {
+            digest.add(table.u16(at));
+        } else {
+            digest.addRange(table.u16(at), table.u16(at + 2));
+        }
+    }
+}
+
 } // namespace text
