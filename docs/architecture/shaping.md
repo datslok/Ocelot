@@ -63,7 +63,7 @@ HarfBuzz 15.2.0, built from its one-file source as the library `harfbuzz` that o
 - **Whole runs, ours and HarfBuzz's,** kerning alone and with Latin's substitutions, over three texts (prose, ligatures, letters with combining marks): substitution's own cost is the difference. HarfBuzz is set up once a face, as a browser keeps it, with the oracle's feature lists (`tests/harfbuzz_shaper.h`). Every system face; the named ones shown, then the faces furthest behind HarfBuzz's substitution.
 - **Growth:** the English text cut to 10, 100, 1000 and 10000 characters in Segoe UI.
 
-As measured (release, ns a character, English), with `ByteView`'s reads inline, the digest in substitution and kerning, a mark's attachment class read for marks alone, non-marks' classes and found glyphs cached, and pair subtables' Coverage indices and classes cached:
+As measured (release, ns a character, English), with `ByteView`'s reads inline, the digest in substitution and kerning, a mark's attachment class read for marks alone, non-marks' classes and found glyphs cached, pair subtables' Coverage indices and classes cached, and substitution on the glyph buffer (`substitution.md`; the same to the noise as without):
 
 | Face | Decode | cmap | Classes | Substitution | Advances | Kerning | Whole | HarfBuzz, whole |
 |---|---|---|---|---|---|---|---|---|
