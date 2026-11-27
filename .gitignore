@@ -16,5 +16,6 @@ __pycache__/
 
 # Editor and OS clutter.
 .vs/
+.vscode/
 Thumbs.db
 [Dd]esktop.ini
