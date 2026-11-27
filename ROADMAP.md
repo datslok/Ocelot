@@ -129,7 +129,7 @@ Milestone: a paragraph in a system font, crisp at any size.
         - [x] 3e3f. Pair subtables' Coverage and class caches as HarfBuzz's (first 8 a lookup, 512 bytes each)
           - [x] 3e3f1. A `MappingCache` each for Coverage index and both classes; tests over every face's pairs
           - [x] 3e3f2. Measured by `bench-shaping` when the PC is free; `shaping.md`'s table
-  - [ ] 4. GSUB contextual and chained contextual substitutions: `calt`, the rest of `ccmp` ([research](docs/research/CONTEXTUAL_SUBSTITUTION.md))
+  - [x] 4. GSUB contextual and chained contextual substitutions: `calt`, the rest of `ccmp` ([research](docs/research/CONTEXTUAL_SUBSTITUTION.md))
     - [x] 4a. A `GlyphBuffer` of input, output and `moveTo` as HarfBuzz's; piece 3's passes on it, results unchanged
       - [x] 4a1. The buffer, its tests; the shaper keeps one; the single, multiple and ligature passes on it
       - [x] 4a2. Measured by `bench-shaping` against before, when the PC is free
@@ -145,10 +145,10 @@ Milestone: a paragraph in a system font, crisp at any size.
       - [x] 4d3. HarfBuzz's work budget; running out undoes the contextual lookup, as the cap and nesting do
         - [x] 4d3a. The budget's size; passes, nested lookups, skipped records and moved glyphs charged; tests
         - [x] 4d3c. A font doubling its lookup stops at the budget: 17 deep fit, 18 run out, as HarfBuzz
-    - [ ] 4e. Contextual lookups' digests checked; measured by `bench-shaping` when the PC is free
+    - [x] 4e. Contextual lookups' digests checked; measured by `bench-shaping` when the PC is free
       - [x] 4e1. Hand-built: all three formats' digests from the first input Coverage, joined; skips; tests
       - [x] 4e2. Every system face: each glyph a contextual lookup's first input covers, its digest may have
-      - [ ] 4e3. Measured by `bench-shaping` when the PC is free; `shaping.md`'s table
+      - [x] 4e3. Measured by `bench-shaping` when the PC is free; `shaping.md`'s table
 
 ## Phase 2: HTML
 
