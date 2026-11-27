@@ -93,12 +93,14 @@ bool GlyphDefinitions::skips(std::uint16_t glyph, GlyphProperties properties, st
     return attachmentClass != 0 && properties.markAttachClass != attachmentClass;
 }
 
-// HarfBuzz reads the attachment class for marks alone; read for every glyph here, as skips reads it only for marks.
+// The attachment class read for marks alone, as HarfBuzz's: skips reads it for nothing else, and a second search for
+// every glyph was half the cost.
 GlyphProperties GlyphDefinitions::propertiesOf(std::uint16_t glyph) const {
-    return {
-        .glyphClass = static_cast<GlyphClass>(glyphClasses.classOf(glyph)),
-        .markAttachClass = markAttachClasses.classOf(glyph),
-    };
+    const auto glyphClass = static_cast<GlyphClass>(glyphClasses.classOf(glyph));
+    if (glyphClass != GlyphClass::Mark) {
+        return {.glyphClass = glyphClass};
+    }
+    return {.glyphClass = glyphClass, .markAttachClass = markAttachClasses.classOf(glyph)};
 }
 
 GlyphProperties synthesizedProperties(char32_t codePoint, bool defaultIgnorable) {

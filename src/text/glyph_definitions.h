@@ -40,7 +40,7 @@ struct GlyphDefinitions {
     // (synthesizedProperties), as HarfBuzz decides (hb_ot_layout_has_glyph_classes).
     bool hasGlyphClasses = false;
 
-    // The glyph's class and mark attachment class as GDEF lists them (get_glyph_props in HarfBuzz's GDEF.hh).
+    // The glyph's class as GDEF lists it, and a mark's attachment class (get_glyph_props in HarfBuzz's GDEF.hh).
     GlyphProperties propertiesOf(std::uint16_t glyph) const;
 
     // Whether a lookup of this flag and mark filtering set skips the glyph of these properties (GPOS/GSUB

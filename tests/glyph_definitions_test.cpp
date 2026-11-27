@@ -104,6 +104,23 @@ TEST(glyphDefinitionsParts) {
     CHECK(definitions.markGlyphSets[1].indexOf(3) == std::nullopt);
 }
 
+// A glyph's properties: its class, and its attachment class for a mark alone, as HarfBuzz's get_glyph_props, though
+// the attachment classes list base glyph 1 and component 5 too.
+TEST(glyphDefinitionsPropertiesOf) {
+    auto fields = everyKindOfGlyph();
+    fields.markAttachClassDef = test::classDefFormat1(1, {2, 0, 1, 2, 3});
+    const GdefFont font(test::gdefTable(fields));
+    const text::GlyphDefinitions definitions = font.read();
+    CHECK(definitions.propertiesOf(1).glyphClass == text::GlyphClass::Base);
+    CHECK_EQUAL(definitions.propertiesOf(1).markAttachClass, 0);
+    CHECK(definitions.propertiesOf(3).glyphClass == text::GlyphClass::Mark);
+    CHECK_EQUAL(definitions.propertiesOf(3).markAttachClass, 1);
+    CHECK_EQUAL(definitions.propertiesOf(4).markAttachClass, 2);
+    CHECK(definitions.propertiesOf(5).glyphClass == text::GlyphClass::Component);
+    CHECK_EQUAL(definitions.propertiesOf(5).markAttachClass, 0);
+    CHECK(definitions.propertiesOf(7).glyphClass == text::GlyphClass::Unlisted);
+}
+
 // Mark glyph sets only from version 1.2, whose header has their offset; version 1.3's longer header reads too.
 TEST(glyphDefinitionsMarkGlyphSetsByVersion) {
     auto fields = everyKindOfGlyph();
