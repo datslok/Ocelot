@@ -1,6 +1,6 @@
 # Shaping
 
-Covers: `src/text/shaper`, `src/text/shaping_glyph.h`, `src/text/grapheme_clusters`, `src/text/modified_combining_class`, `src/text/lookup_plan`, `tests/lookup_plan_test.cpp`, `tests/harfbuzz_shaper`, `tests/shaper_comparison`, `tests/shaper_test.cpp`, `tests/mark_zeroing_test.cpp`, `tests/modified_combining_class_test.cpp`, `benchmarks/shaping_benchmark.cpp`
+Covers: `src/text/shaper`, `src/text/shaping_glyph.h`, `src/text/glyph_properties_cache.h`, `src/text/grapheme_clusters`, `src/text/modified_combining_class`, `src/text/lookup_plan`, `tests/lookup_plan_test.cpp`, `tests/harfbuzz_shaper`, `tests/shaper_comparison`, `tests/shaper_test.cpp`, `tests/mark_zeroing_test.cpp`, `tests/modified_combining_class_test.cpp`, `benchmarks/shaping_benchmark.cpp`
 
 Turning a run of text into positioned glyphs. The plan, what CSS asks and what HarfBuzz does: `docs/research/SHAPING.md`. Kerning's tables: `kerning.md`; GSUB's substitutions and ligatures: `substitution.md`.
 
