@@ -1,6 +1,7 @@
 #include "text/shaper.h"
 
 #include "base/utf16.h"
+#include "text/cluster_merge.h"
 #include "text/grapheme_clusters.h"
 #include "unicode/default_ignorable_code_point.h"
 
@@ -81,7 +82,8 @@ bool isHiddenWhenShaped(char32_t codePoint) {
 
 } // namespace
 
-std::expected<Shaper, FontError> Shaper::read(const Font& font, std::uint32_t scriptTag, std::uint32_t languageTag) {
+std::expected<Shaper, FontError> Shaper::read(const Font& font, std::uint32_t scriptTag, std::uint32_t languageTag,
+                                              std::span<const PlannedFeature> substitutions) {
     auto map = readCharacterMap(font);
     if (!map) {
         return std::unexpected(map.error());
@@ -90,13 +92,13 @@ std::expected<Shaper, FontError> Shaper::read(const Font& font, std::uint32_t sc
     if (!glyphs) {
         return std::unexpected(glyphs.error());
     }
-    return Shaper(std::move(*map), std::move(*glyphs), Kerning::read(font, scriptTag, languageTag),
-                  font.head.unitsPerEm);
+    return Shaper(std::move(*map), std::move(*glyphs), Substitution::read(font, scriptTag, languageTag, substitutions),
+                  Kerning::read(font, scriptTag, languageTag), font.head.unitsPerEm);
 }
 
-Shaper::Shaper(CharacterMap map, GlyphData glyphs, Kerning kerning, std::uint16_t unitsPerEm)
-    : map(std::move(map)), glyphs(std::move(glyphs)), kerning(std::move(kerning)), unitsPerEm(unitsPerEm),
-      spaceGlyph(this->map.glyphFor(space)) {}
+Shaper::Shaper(CharacterMap map, GlyphData glyphs, Substitution substitution, Kerning kerning, std::uint16_t unitsPerEm)
+    : map(std::move(map)), glyphs(std::move(glyphs)), substitution(std::move(substitution)),
+      kerning(std::move(kerning)), unitsPerEm(unitsPerEm), spaceGlyph(this->map.glyphFor(space)) {}
 
 void Shaper::shape(std::span<const char16_t> run, std::vector<ShapedGlyph>& out) {
     // Clusters are 32 bits, as HarfBuzz's: a run is a piece of one text node, far shorter.
@@ -121,6 +123,7 @@ void Shaper::shape(std::span<const char16_t> run, std::vector<ShapedGlyph>& out)
         position += read.length;
     }
 
+    substitution.apply(runGlyphs, spareGlyphs, kerning.glyphDefinitions());
     position(out);
     adjustments.assign(runGlyphs.size(), ValueRecord{});
     kerning.apply(runGlyphs, adjustments);
@@ -245,7 +248,7 @@ void Shaper::hideDefaultIgnorables(std::vector<ShapedGlyph>& out) const {
         if (runGlyphs[index].defaultIgnorable) {
             if (spaceGlyph == 0) {
                 if (kept == 0) {
-                    giveClusterForward(out, index);
+                    giveClusterForward(std::span(out), index);
                 }
                 continue;
             }
@@ -256,20 +259,6 @@ void Shaper::hideDefaultIgnorables(std::vector<ShapedGlyph>& out) const {
         out[kept++] = glyph;
     }
     out.resize(kept);
-}
-
-// A glyph left out before any kept, as HarfBuzz's delete_glyphs_inplace (hb-buffer.cc): the next glyph's whole
-// cluster takes its cluster, so the run still starts at its first character. Later ones just go, their character in
-// the cluster before, as clusters only grow left to right here.
-void Shaper::giveClusterForward(std::vector<ShapedGlyph>& out, std::size_t leftOut) {
-    const std::size_t next = leftOut + 1;
-    if (next == out.size()) {
-        return;
-    }
-    const std::uint32_t nextCluster = out[next].cluster;
-    for (std::size_t index = next; index < out.size() && out[index].cluster == nextCluster; ++index) {
-        out[index].cluster = out[leftOut].cluster;
-    }
 }
 
 } // namespace text

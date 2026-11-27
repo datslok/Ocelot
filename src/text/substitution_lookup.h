@@ -1,0 +1,98 @@
+#pragma once
+
+#include "base/byte_view.h"
+#include "text/coverage.h"
+#include "text/font_error.h"
+#include "text/layout_table.h"
+
+#include <cstdint>
+#include <expected>
+#include <optional>
+#include <vector>
+
+namespace text {
+
+// The GSUB lookup types read so far (https://learn.microsoft.com/en-us/typography/opentype/spec/gsub
+// #table-organization); ligatures come with roadmap piece 3c, contextual ones with piece 4.
+namespace substitutionType {
+constexpr std::uint16_t single = 1;
+constexpr std::uint16_t multiple = 2;
+} // namespace substitutionType
+
+// The glyphs a subtable puts in one glyph's place, in order: none (the glyph deleted), one or more.
+class Replacement {
+public:
+    explicit Replacement(std::uint16_t glyph) : single(glyph), count(1) {}
+
+    // A Sequence's substitute glyph ids, count of them, already checked inside its bytes.
+    Replacement(base::ByteView glyphIds, std::uint16_t count) : glyphIds(glyphIds), count(count), listed(true) {}
+
+    std::uint16_t size() const {
+        return count;
+    }
+
+    std::uint16_t glyph(std::uint16_t index) const {
+        return listed ? glyphIds.u16(2 * std::size_t(index)) : single;
+    }
+
+private:
+    base::ByteView glyphIds;
+    std::uint16_t single = 0;
+    std::uint16_t count = 0;
+    bool listed = false;
+};
+
+// One subtable of a single substitution lookup (#lookup-type-1-subtable-single-substitution, formats 1 and 2) or a
+// multiple one (#lookup-type-2-subtable-multiple-substitution, format 1). Checked whole when read, every glyph it can
+// put in a glyph's place among the font's but format 1's, whose sums are checked as made; so answering a glyph is a
+// binary search that cannot go wrong. Views the font file's bytes, which must outlive it.
+class SubstitutionSubtable {
+public:
+    // The subtable from its start to the end of its table, as LayoutTable::lookup gives it, of the lookup type given;
+    // a type but single or multiple is the caller's bug and throws. numGlyphs is maxp's.
+    static std::expected<SubstitutionSubtable, FontError> read(base::ByteView subtable, std::uint16_t lookupType,
+                                                               std::uint16_t numGlyphs);
+
+    // What the subtable puts in the glyph's place; nothing when it does not cover it, and the next subtable is asked.
+    std::optional<Replacement> replacementFor(std::uint16_t glyph) const;
+
+private:
+    SubstitutionSubtable(base::ByteView table, Coverage coverage, std::uint16_t lookupType, std::uint16_t format,
+                         std::uint16_t numGlyphs);
+
+    base::ByteView table;
+    Coverage coverage;
+    std::uint16_t lookupType = 0;
+    std::uint16_t format = 0;
+    std::uint16_t numGlyphs = 0;
+};
+
+// A single or multiple substitution lookup: its subtables in order, the first that covers a glyph deciding (GSUB
+// #lookup-table, as HarfBuzz's apply_forward). Views the font file's bytes, which must outlive it.
+class SubstitutionLookup {
+public:
+    // Each subtable checked; the first broken one's error refuses the whole lookup, which substitution then drops
+    // alone, as kerning does (docs/research/KERNING.md). A lookup of another type is the caller's bug and throws.
+    static std::expected<SubstitutionLookup, FontError> read(const Lookup& lookup, std::uint16_t numGlyphs);
+
+    std::optional<Replacement> replacementFor(std::uint16_t glyph) const;
+
+    // The lookup flag, which says what glyphs it skips (lookupFlag).
+    std::uint16_t flag() const {
+        return lookupFlag;
+    }
+
+    // GDEF's mark glyph set the flag's useMarkFilteringSet names; 0 when it does not.
+    std::uint16_t markFilteringSet() const {
+        return filteringSet;
+    }
+
+private:
+    SubstitutionLookup(const Lookup& lookup, std::vector<SubstitutionSubtable> subtables);
+
+    std::uint16_t lookupFlag = 0;
+    std::uint16_t filteringSet = 0;
+    std::vector<SubstitutionSubtable> subtables;
+};
+
+} // namespace text

@@ -15,6 +15,8 @@ add_library(text STATIC
     pair_lookup.cpp
     kern_table.cpp
     kerning.cpp
+    substitution_lookup.cpp
+    substitution.cpp
     grapheme_clusters.cpp
     shaper.cpp
     flatten.cpp

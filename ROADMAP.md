@@ -96,9 +96,9 @@ Milestone: a paragraph in a system font, crisp at any size.
     - [x] 2b. Glyph classes from General_Category when a font has no GDEF's, marks' advances zeroed
   - [ ] 3. GSUB single, multiple and ligature substitutions: `ccmp`, `locl`, `rlig`, `liga`, `clig`
     - [x] 3a. GSUB read, its lookups picked as HarfBuzz: two stages, sorted, the language system by OpenType tag
-    - [ ] 3b. Glyphs that change: advances after substitution, classes updated; single and multiple substitutions
+    - [x] 3b. Glyphs that change: advances after substitution, classes updated; single and multiple substitutions
       - [x] 3b1. One glyph record from cmap to positions, for kerning too; advances read after substitution
-      - [ ] 3b2. Single and multiple substitutions in passes over two lists; classes updated; the features `Shaper::read` runs
+      - [x] 3b2. Single and multiple substitutions in passes over two lists; classes updated; the features `Shaper::read` runs
     - [ ] 3c. Ligatures: HarfBuzz's skipping (ZWJ skipped; ZWNJ, CGJ block), clusters merged, ligature ids and components
     - [ ] 3d. HarfBuzz's features on in the tests, ligature texts, every face; contextual ones known until piece 4
     - [ ] 3e. Speed: substitution's cost a glyph measured; HarfBuzz's lookup digest only if it asks

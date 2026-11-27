@@ -89,6 +89,7 @@ add_executable(tests
     shaper_comparison.cpp
     shaper_test.cpp
     mark_zeroing_test.cpp
+    substitution_test.cpp
     flatten_test.cpp
     rasterizer_test.cpp
     exact_coverage.cpp

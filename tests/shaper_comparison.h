@@ -1,5 +1,7 @@
 #pragma once
 
+#include "harfbuzz_shaper.h"
+
 #include "text/shaper.h"
 
 #include <cstdint>
@@ -19,9 +21,10 @@ enum class Offsets {
     Skipped,
 };
 
-// Where our glyphs first differ from HarfBuzz's, or "" when every one matches.
+// Where our glyphs first differ from HarfBuzz's shaping with these features (shapeWithHarfBuzz's), or "" when every
+// one matches.
 std::string differenceFromHarfBuzz(text::Shaper& shaper, std::span<const std::uint8_t> fontBytes,
                                    std::uint32_t faceIndex, std::u16string_view run,
-                                   Offsets offsets = Offsets::Compared);
+                                   Offsets offsets = Offsets::Compared, std::string_view features = kerningOnly);
 
 } // namespace test

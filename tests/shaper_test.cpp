@@ -288,7 +288,7 @@ TEST(shaperRefusesFontWithoutCmap) {
     const auto bytes = test::fontFile(test::minimalFont());
     const auto font = text::openFont(base::ByteView(bytes));
     REQUIRE(font.has_value());
-    CHECK(!text::Shaper::read(*font, text::tagOf("latn"), text::tagOf("ENG ")).has_value());
+    CHECK(!text::Shaper::read(*font, text::tagOf("latn"), text::tagOf("ENG "), {}).has_value());
 }
 
 TEST(shaperMatchesHarfBuzzInTestFonts) {
@@ -310,7 +310,7 @@ TEST(shaperMatchesHarfBuzzInSystemFaces) {
         REQUIRE(file.has_value());
         const auto font = text::openFont(base::ByteView(file->bytes()), face.faceIndex);
         REQUIRE(font.has_value());
-        auto shaper = text::Shaper::read(*font, text::tagOf("latn"), text::tagOf("ENG "));
+        auto shaper = text::Shaper::read(*font, text::tagOf("latn"), text::tagOf("ENG "), {});
         if (!shaper) {
             continue;
         }

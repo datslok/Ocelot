@@ -259,6 +259,18 @@ struct PairPosFormat2 {
 
 std::vector<std::uint8_t> pairPosFormat2(const PairPosFormat2& fields);
 
+// Single substitution format 1: the 6-byte header, then the Coverage; each covered glyph becomes itself plus the
+// delta.
+std::vector<std::uint8_t> singleSubstFormat1(const std::vector<std::uint8_t>& coverage, std::int16_t deltaGlyphID);
+
+// Single substitution format 2: the header and the substitutes as given, then the Coverage.
+std::vector<std::uint8_t> singleSubstFormat2(const std::vector<std::uint8_t>& coverage,
+                                             const std::vector<std::uint16_t>& substitutes);
+
+// Multiple substitution format 1: the header and its Sequence offsets, the Coverage, then each Sequence as given.
+std::vector<std::uint8_t> multipleSubstFormat1(const std::vector<std::uint8_t>& coverage,
+                                               const std::vector<std::vector<std::uint16_t>>& sequences);
+
 struct KernPair {
     std::uint16_t left = 0;
     std::uint16_t right = 0;

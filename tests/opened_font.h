@@ -6,10 +6,12 @@
 #include "text/character_map.h"
 #include "text/font.h"
 #include "text/glyph_data.h"
+#include "text/lookup_plan.h"
 #include "text/shaper.h"
 #include "text/table_directory.h"
 
 #include <cstdint>
+#include <span>
 #include <utility>
 #include <vector>
 
@@ -28,10 +30,11 @@ struct OpenedFont {
         return map.glyphFor(character);
     }
 
-    // A shaper for English Latin text, viewing these bytes, so it must not outlive this font. ENG is the language
-    // system HarfBuzz picks for the "en" the tests' oracle sets (tests/harfbuzz_shaper.h).
-    text::Shaper latinShaper() const {
-        return text::Shaper::read(font, text::tagOf("latn"), text::tagOf("ENG ")).value();
+    // A shaper for English Latin text running these substitutions, none by default as kerningOnly's HarfBuzz until
+    // the tests turn Latin's on (roadmap piece 3d); viewing these bytes, so it must not outlive this font. ENG is the
+    // language system HarfBuzz picks for the "en" the tests' oracle sets (tests/harfbuzz_shaper.h).
+    text::Shaper latinShaper(std::span<const text::PlannedFeature> substitutions = {}) const {
+        return text::Shaper::read(font, text::tagOf("latn"), text::tagOf("ENG "), substitutions).value();
     }
 
     std::uint16_t unitsPerEm() const {

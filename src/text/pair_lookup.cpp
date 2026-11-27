@@ -36,19 +36,8 @@ ValueRecord valueAt(base::ByteView table, std::uint64_t at, std::uint16_t valueF
     return {.xPlacement = fields[0], .yPlacement = fields[1], .xAdvance = fields[2], .yAdvance = fields[3]};
 }
 
-// The table at an Offset16 from the subtable's start. The spec gives Coverage and ClassDef offsets no null; read
-// from the subtable's own start one would see its header as a table, so it is refused (BadLookup) instead.
-std::expected<base::ByteView, FontError> tableAt(base::ByteView subtable, std::uint64_t offsetAt) {
-    const std::uint16_t offset = subtable.u16(offsetAt);
-    const auto table = offset == 0 ? std::nullopt : subtable.sliceFrom(offset);
-    if (!table) {
-        return std::unexpected(FontError::BadLookup);
-    }
-    return *table;
-}
-
 std::expected<ClassDef, FontError> classDefAt(base::ByteView subtable, std::uint64_t offsetAt) {
-    const auto table = tableAt(subtable, offsetAt);
+    const auto table = subtableTableAt(subtable, offsetAt);
     if (!table) {
         return std::unexpected(table.error());
     }
@@ -103,7 +92,7 @@ std::expected<PairSubtable, FontError> PairSubtable::read(base::ByteView subtabl
     if (((valueFormat1 | valueFormat2) & ~definedValueBits) != 0) {
         return std::unexpected(FontError::BadLookup);
     }
-    const auto coverageTable = tableAt(subtable, 2);
+    const auto coverageTable = subtableTableAt(subtable, 2);
     if (!coverageTable) {
         return std::unexpected(coverageTable.error());
     }

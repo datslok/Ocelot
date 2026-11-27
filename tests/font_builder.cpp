@@ -717,6 +717,47 @@ std::vector<std::uint8_t> pairPosFormat2(const PairPosFormat2& fields) {
     return writer.bytes;
 }
 
+// https://learn.microsoft.com/en-us/typography/opentype/spec/gsub#lookup-type-1-subtable-single-substitution
+std::vector<std::uint8_t> singleSubstFormat1(const std::vector<std::uint8_t>& coverage, std::int16_t deltaGlyphID) {
+    ByteWriter writer;
+    writer.u16(1).u16(6).i16(deltaGlyphID);
+    append(writer.bytes, coverage);
+    return writer.bytes;
+}
+
+std::vector<std::uint8_t> singleSubstFormat2(const std::vector<std::uint8_t>& coverage,
+                                             const std::vector<std::uint16_t>& substitutes) {
+    ByteWriter writer;
+    writer.u16(2).u16(static_cast<std::uint16_t>(6 + 2 * substitutes.size()));
+    writer.u16(static_cast<std::uint16_t>(substitutes.size()));
+    for (std::uint16_t glyph : substitutes) {
+        writer.u16(glyph);
+    }
+    append(writer.bytes, coverage);
+    return writer.bytes;
+}
+
+// https://learn.microsoft.com/en-us/typography/opentype/spec/gsub#lookup-type-2-subtable-multiple-substitution
+std::vector<std::uint8_t> multipleSubstFormat1(const std::vector<std::uint8_t>& coverage,
+                                               const std::vector<std::vector<std::uint16_t>>& sequences) {
+    const std::size_t headerSize = 6 + 2 * sequences.size();
+    ByteWriter writer;
+    writer.u16(1).u16(static_cast<std::uint16_t>(headerSize)).u16(static_cast<std::uint16_t>(sequences.size()));
+    std::size_t sequenceOffset = headerSize + coverage.size();
+    for (const auto& sequence : sequences) {
+        writer.u16(static_cast<std::uint16_t>(sequenceOffset));
+        sequenceOffset += 2 + 2 * sequence.size();
+    }
+    append(writer.bytes, coverage);
+    for (const auto& sequence : sequences) {
+        writer.u16(static_cast<std::uint16_t>(sequence.size()));
+        for (std::uint16_t glyph : sequence) {
+            writer.u16(glyph);
+        }
+    }
+    return writer.bytes;
+}
+
 // https://learn.microsoft.com/en-us/typography/opentype/spec/kern and Apple's
 // (https://developer.apple.com/fonts/TrueType-Reference-Manual/RM06/Chap6kern.html): each subtable's header, then
 // format 0's nPairs, searchRange, entrySelector, rangeShift (written zero: no reader of ours uses them) and pairs.

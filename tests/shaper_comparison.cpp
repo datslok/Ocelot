@@ -13,9 +13,10 @@ std::vector<text::ShapedGlyph> shaped(text::Shaper& shaper, std::span<const char
 }
 
 std::string differenceFromHarfBuzz(text::Shaper& shaper, std::span<const std::uint8_t> fontBytes,
-                                   std::uint32_t faceIndex, std::u16string_view run, Offsets offsets) {
+                                   std::uint32_t faceIndex, std::u16string_view run, Offsets offsets,
+                                   std::string_view features) {
     const auto ours = shaped(shaper, run);
-    auto theirs = shapeWithHarfBuzz(fontBytes, faceIndex, run);
+    auto theirs = shapeWithHarfBuzz(fontBytes, faceIndex, run, features);
     for (std::size_t index = 0; index < ours.size() && index < theirs.size(); ++index) {
         const bool withOffsets = offsets == Offsets::Compared;
         const HarfBuzzGlyph mine = {

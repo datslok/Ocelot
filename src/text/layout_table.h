@@ -109,6 +109,11 @@ private:
     std::uint16_t lookupTotal = 0;
 };
 
+// The table at the Offset16 read at offsetAt in a lookup's subtable, from the subtable's start. The spec gives the
+// offsets subtables hold (Coverage, ClassDef, Sequence) no null; read from the subtable's own start one would see its
+// header as a table, so it is refused (BadLookup), as is one past the end.
+std::expected<base::ByteView, FontError> subtableTableAt(base::ByteView subtable, std::uint64_t offsetAt);
+
 // The font's GPOS lists; MissingTable when it has none.
 std::expected<LayoutTable, FontError> readGpos(const Font& font);
 

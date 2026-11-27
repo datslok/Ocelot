@@ -5,8 +5,10 @@
 #include "text/font_error.h"
 #include "text/glyph_data.h"
 #include "text/kerning.h"
+#include "text/lookup_plan.h"
 #include "text/pair_lookup.h"
 #include "text/shaping_glyph.h"
+#include "text/substitution.h"
 
 #include <cstdint>
 #include <expected>
@@ -30,16 +32,19 @@ struct ShapedGlyph {
 
 /*
  * Left-to-right runs of one font and script to glyphs (docs/architecture/shaping.md): each character to its glyph by
- * cmap, or HarfBuzz's fallback for a space or U+2011 the font lacks, its advance from hmtx, then the run kerned and
- * marks' advances zeroed, default-ignorables hidden. No substitutions or mark placement yet (the roadmap's Latin
- * shaping pieces). Read once per font and script; views the font file's bytes, which must outlive it. Not shared
- * between threads: it keeps its working space between runs, so shaping allocates nothing once that has grown.
+ * cmap, or HarfBuzz's fallback for a space or U+2011 the font lacks; GSUB's single and multiple substitutions; each
+ * glyph's advance from hmtx, then the run kerned and marks' advances zeroed, default-ignorables hidden. No ligatures,
+ * contextual substitutions or mark placement yet (the roadmap's Latin shaping pieces). Read once per font and script;
+ * views the font file's bytes, which must outlive it. Not shared between threads: it keeps its working space between
+ * runs, so shaping allocates nothing once that has grown.
  */
 class Shaper {
 public:
     // Refused when the font has no cmap or glyph data we read (a CFF font, for now). The language is an OpenType
-    // language system tag, 0 for none (LayoutTable::languageSystem).
-    static std::expected<Shaper, FontError> read(const Font& font, std::uint32_t scriptTag, std::uint32_t languageTag);
+    // language system tag, 0 for none (LayoutTable::languageSystem); the substitutions are the GSUB features run, as
+    // latinSubstitutionFeatures, none for kerning alone.
+    static std::expected<Shaper, FontError> read(const Font& font, std::uint32_t scriptTag, std::uint32_t languageTag,
+                                                 std::span<const PlannedFeature> substitutions);
 
     // The run's glyphs into out, cleared first: one a code point, a surrogate alone read as U+FFFD, as HarfBuzz
     // replaces it; a default-ignorable left out only when the font has no space glyph to show it as. A run past 2^32
@@ -47,7 +52,7 @@ public:
     void shape(std::span<const char16_t> run, std::vector<ShapedGlyph>& out);
 
 private:
-    Shaper(CharacterMap map, GlyphData glyphs, Kerning kerning, std::uint16_t unitsPerEm);
+    Shaper(CharacterMap map, GlyphData glyphs, Substitution substitution, Kerning kerning, std::uint16_t unitsPerEm);
 
     ShapingGlyph glyphFor(char32_t codePoint, std::uint32_t cluster) const;
     void position(std::vector<ShapedGlyph>& out) const;
@@ -57,16 +62,18 @@ private:
     GlyphProperties propertiesOf(std::uint16_t glyph, char32_t codePoint, bool defaultIgnorable) const;
     void zeroMarks(std::vector<ShapedGlyph>& out) const;
     void hideDefaultIgnorables(std::vector<ShapedGlyph>& out) const;
-    static void giveClusterForward(std::vector<ShapedGlyph>& out, std::size_t leftOut);
 
     CharacterMap map;
     GlyphData glyphs;
+    Substitution substitution;
     Kerning kerning;
     std::uint16_t unitsPerEm;
     // The font's U+0020 glyph, 0 when it has none: what fallback spaces and default-ignorables are drawn as.
     std::uint16_t spaceGlyph;
     // The run's glyphs as shaping carries them, in logical order: out's glyph for glyph once positioned.
     std::vector<ShapingGlyph> runGlyphs;
+    // What a substitution pass writes, then swapped with runGlyphs (Substitution::apply).
+    std::vector<ShapingGlyph> spareGlyphs;
     std::vector<ValueRecord> adjustments;
 };
 

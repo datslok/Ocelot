@@ -447,6 +447,15 @@ std::expected<LayoutTable, FontError> readGpos(const Font& font) {
     return LayoutTable::read(*table, 9);
 }
 
+std::expected<base::ByteView, FontError> subtableTableAt(base::ByteView subtable, std::uint64_t offsetAt) {
+    const std::uint16_t offset = subtable.u16(offsetAt);
+    const auto table = offset == 0 ? std::nullopt : subtable.sliceFrom(offset);
+    if (!table) {
+        return std::unexpected(FontError::BadLookup);
+    }
+    return *table;
+}
+
 std::expected<LayoutTable, FontError> readGsub(const Font& font) {
     const auto table = font.directory.find(tagOf("GSUB"));
     if (!table) {
