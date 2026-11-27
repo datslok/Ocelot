@@ -737,6 +737,45 @@ std::vector<std::uint8_t> singleSubstFormat2(const std::vector<std::uint8_t>& co
     return writer.bytes;
 }
 
+// https://learn.microsoft.com/en-us/typography/opentype/spec/gsub#lookup-type-4-subtable-ligature-substitution
+std::vector<std::uint8_t> ligatureSubstFormat1(const std::vector<std::uint8_t>& coverage,
+                                               const std::vector<std::vector<LigatureEntry>>& sets) {
+    std::vector<std::vector<std::uint8_t>> setTables;
+    for (const auto& set : sets) {
+        ByteWriter ligatures;
+        std::vector<std::size_t> offsets;
+        const std::size_t setHeaderSize = 2 + 2 * set.size();
+        for (const LigatureEntry& entry : set) {
+            offsets.push_back(setHeaderSize + ligatures.bytes.size());
+            const auto count = static_cast<std::uint16_t>(entry.laterComponents.size() + 1);
+            ligatures.u16(entry.glyph).u16(entry.componentCount.value_or(count));
+            for (std::uint16_t component : entry.laterComponents) {
+                ligatures.u16(component);
+            }
+        }
+        ByteWriter table;
+        table.u16(static_cast<std::uint16_t>(set.size()));
+        for (std::size_t offset : offsets) {
+            table.u16(static_cast<std::uint16_t>(offset));
+        }
+        append(table.bytes, ligatures.bytes);
+        setTables.push_back(table.bytes);
+    }
+    const std::size_t headerSize = 6 + 2 * sets.size();
+    ByteWriter writer;
+    writer.u16(1).u16(static_cast<std::uint16_t>(headerSize)).u16(static_cast<std::uint16_t>(sets.size()));
+    std::size_t setOffset = headerSize + coverage.size();
+    for (const auto& table : setTables) {
+        writer.u16(static_cast<std::uint16_t>(setOffset));
+        setOffset += table.size();
+    }
+    append(writer.bytes, coverage);
+    for (const auto& table : setTables) {
+        append(writer.bytes, table);
+    }
+    return writer.bytes;
+}
+
 // https://learn.microsoft.com/en-us/typography/opentype/spec/gsub#lookup-type-2-subtable-multiple-substitution
 std::vector<std::uint8_t> multipleSubstFormat1(const std::vector<std::uint8_t>& coverage,
                                                const std::vector<std::vector<std::uint16_t>>& sequences) {

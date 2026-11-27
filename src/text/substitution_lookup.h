@@ -4,19 +4,22 @@
 #include "text/coverage.h"
 #include "text/font_error.h"
 #include "text/layout_table.h"
+#include "text/ligature_subtable.h"
 
 #include <cstdint>
 #include <expected>
 #include <optional>
+#include <span>
 #include <vector>
 
 namespace text {
 
 // The GSUB lookup types read so far (https://learn.microsoft.com/en-us/typography/opentype/spec/gsub
-// #table-organization); ligatures come with roadmap piece 3c, contextual ones with piece 4.
+// #table-organization); contextual ones come with roadmap piece 4.
 namespace substitutionType {
 constexpr std::uint16_t single = 1;
 constexpr std::uint16_t multiple = 2;
+constexpr std::uint16_t ligature = 4;
 } // namespace substitutionType
 
 // The glyphs a subtable puts in one glyph's place, in order: none (the glyph deleted), one or more.
@@ -67,15 +70,25 @@ private:
     std::uint16_t numGlyphs = 0;
 };
 
-// A single or multiple substitution lookup: its subtables in order, the first that covers a glyph deciding (GSUB
-// #lookup-table, as HarfBuzz's apply_forward). Views the font file's bytes, which must outlive it.
+// A single, multiple or ligature substitution lookup: its subtables in order, the first that applies at a glyph
+// deciding (GSUB #lookup-table, as HarfBuzz's apply_forward). Views the font file's bytes, which must outlive it.
 class SubstitutionLookup {
 public:
     // Each subtable checked; the first broken one's error refuses the whole lookup, which substitution then drops
     // alone, as kerning does (docs/research/KERNING.md). A lookup of another type is the caller's bug and throws.
     static std::expected<SubstitutionLookup, FontError> read(const Lookup& lookup, std::uint16_t numGlyphs);
 
+    // A single or multiple substitution's replacement of the glyph; nothing in a ligature lookup.
     std::optional<Replacement> replacementFor(std::uint16_t glyph) const;
+
+    // Whether it is a ligature lookup, whose subtables are ligatureSubtables().
+    bool makesLigatures() const {
+        return ligatureLookup;
+    }
+
+    std::span<const LigatureSubtable> ligatureSubtables() const {
+        return ligatures;
+    }
 
     // The lookup flag, which says what glyphs it skips (lookupFlag).
     std::uint16_t flag() const {
@@ -88,11 +101,14 @@ public:
     }
 
 private:
-    SubstitutionLookup(const Lookup& lookup, std::vector<SubstitutionSubtable> subtables);
+    SubstitutionLookup(const Lookup& lookup, std::vector<SubstitutionSubtable> subtables,
+                       std::vector<LigatureSubtable> ligatureSubtables);
 
     std::uint16_t lookupFlag = 0;
     std::uint16_t filteringSet = 0;
     std::vector<SubstitutionSubtable> subtables;
+    std::vector<LigatureSubtable> ligatures;
+    bool ligatureLookup = false;
 };
 
 } // namespace text

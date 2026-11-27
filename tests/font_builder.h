@@ -267,6 +267,19 @@ std::vector<std::uint8_t> singleSubstFormat1(const std::vector<std::uint8_t>& co
 std::vector<std::uint8_t> singleSubstFormat2(const std::vector<std::uint8_t>& coverage,
                                              const std::vector<std::uint16_t>& substitutes);
 
+// One Ligature table: its glyph and the components after the first; componentCount as the components say unless
+// given, so a test can break it.
+struct LigatureEntry {
+    std::uint16_t glyph = 0;
+    std::vector<std::uint16_t> laterComponents = {};
+    std::optional<std::uint16_t> componentCount = std::nullopt;
+};
+
+// Ligature substitution format 1: the header and its LigatureSet offsets, the Coverage, then each LigatureSet (its
+// count and Ligature offsets) followed by its Ligatures.
+std::vector<std::uint8_t> ligatureSubstFormat1(const std::vector<std::uint8_t>& coverage,
+                                               const std::vector<std::vector<LigatureEntry>>& sets);
+
 // Multiple substitution format 1: the header and its Sequence offsets, the Coverage, then each Sequence as given.
 std::vector<std::uint8_t> multipleSubstFormat1(const std::vector<std::uint8_t>& coverage,
                                                const std::vector<std::vector<std::uint16_t>>& sequences);

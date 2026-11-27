@@ -1,0 +1,48 @@
+#pragma once
+
+#include "font_builder.h"
+#include "opened_font.h"
+
+#include "text/shaper.h"
+
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+// Fonts written by hand for GSUB's tests, and our shaping of them compared with HarfBuzz's.
+namespace test {
+
+// GSUB's lookup types (https://learn.microsoft.com/en-us/typography/opentype/spec/gsub#table-organization).
+namespace gsubType {
+constexpr std::uint16_t single = 1;
+constexpr std::uint16_t multiple = 2;
+constexpr std::uint16_t ligature = 4;
+constexpr std::uint16_t extension = 7;
+} // namespace gsubType
+
+// Glyph i + 1 for characters[i], then extraGlyphs no character maps; each glyph's advance 100 plus its number, the em
+// 1000 units. GSUB's latn script has one feature listing every lookup in order.
+struct GsubFontFields {
+    std::vector<char32_t> characters = {};
+    std::uint16_t extraGlyphs = 0;
+    std::vector<LayoutLookup> lookups = {};
+    std::string feature = "ccmp";
+    std::optional<FontTable> gdef = std::nullopt;
+    std::optional<FontTable> kern = std::nullopt;
+};
+
+OpenedFont gsubFont(const GsubFontFields& fields);
+
+// A shaper running Latin's substitutions (text::latinSubstitutionFeatures).
+text::Shaper substitutingShaper(const OpenedFont& font);
+
+// Where our shaping with Latin's substitutions first differs from HarfBuzz's with the same (latinSubstitutions), ""
+// when it does not. Offsets are left out: without GPOS, HarfBuzz places marks by its fallback (roadmap piece 5).
+std::string differenceWithSubstitutions(text::Shaper& shaper, const OpenedFont& font, std::u16string_view run);
+
+std::vector<std::uint16_t> glyphsOf(const std::vector<text::ShapedGlyph>& glyphs);
+std::vector<std::uint32_t> clustersOf(const std::vector<text::ShapedGlyph>& glyphs);
+
+} // namespace test

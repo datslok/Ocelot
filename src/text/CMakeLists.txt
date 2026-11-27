@@ -15,7 +15,9 @@ add_library(text STATIC
     pair_lookup.cpp
     kern_table.cpp
     kerning.cpp
+    ligature_subtable.cpp
     substitution_lookup.cpp
+    ligation.cpp
     substitution.cpp
     grapheme_clusters.cpp
     modified_combining_class.cpp

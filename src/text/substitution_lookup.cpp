@@ -113,23 +113,48 @@ std::optional<Replacement> SubstitutionSubtable::replacementFor(std::uint16_t gl
     return Replacement(*sequence.slice(sequenceHeaderSize, 2 * std::uint64_t(count)), count);
 }
 
-SubstitutionLookup::SubstitutionLookup(const Lookup& lookup, std::vector<SubstitutionSubtable> subtables)
-    : lookupFlag(lookup.flag), filteringSet(lookup.markFilteringSet), subtables(std::move(subtables)) {}
+namespace {
 
-std::expected<SubstitutionLookup, FontError> SubstitutionLookup::read(const Lookup& lookup, std::uint16_t numGlyphs) {
-    if (lookup.type != substitutionType::single && lookup.type != substitutionType::multiple) {
-        throw std::invalid_argument("a substitution lookup of a type not read");
-    }
-    std::vector<SubstitutionSubtable> subtables;
+// Each of the lookup's subtables read by read(bytes); the first broken one's error refuses them all.
+template <typename Subtable>
+std::expected<std::vector<Subtable>, FontError> readEach(const Lookup& lookup, auto read) {
+    std::vector<Subtable> subtables;
     subtables.reserve(lookup.subtables.size());
     for (const base::ByteView& bytes : lookup.subtables) {
-        auto subtable = SubstitutionSubtable::read(bytes, lookup.type, numGlyphs);
+        auto subtable = read(bytes);
         if (!subtable) {
             return std::unexpected(subtable.error());
         }
         subtables.push_back(std::move(*subtable));
     }
-    return SubstitutionLookup(lookup, std::move(subtables));
+    return subtables;
+}
+
+} // namespace
+
+SubstitutionLookup::SubstitutionLookup(const Lookup& lookup, std::vector<SubstitutionSubtable> subtables,
+                                       std::vector<LigatureSubtable> ligatureSubtables)
+    : lookupFlag(lookup.flag), filteringSet(lookup.markFilteringSet), subtables(std::move(subtables)),
+      ligatures(std::move(ligatureSubtables)), ligatureLookup(lookup.type == substitutionType::ligature) {}
+
+std::expected<SubstitutionLookup, FontError> SubstitutionLookup::read(const Lookup& lookup, std::uint16_t numGlyphs) {
+    if (lookup.type == substitutionType::ligature) {
+        auto ligatures = readEach<LigatureSubtable>(
+            lookup, [&](base::ByteView bytes) { return LigatureSubtable::read(bytes, numGlyphs); });
+        if (!ligatures) {
+            return std::unexpected(ligatures.error());
+        }
+        return SubstitutionLookup(lookup, {}, std::move(*ligatures));
+    }
+    if (lookup.type != substitutionType::single && lookup.type != substitutionType::multiple) {
+        throw std::invalid_argument("a substitution lookup of a type not read");
+    }
+    auto subtables = readEach<SubstitutionSubtable>(
+        lookup, [&](base::ByteView bytes) { return SubstitutionSubtable::read(bytes, lookup.type, numGlyphs); });
+    if (!subtables) {
+        return std::unexpected(subtables.error());
+    }
+    return SubstitutionLookup(lookup, std::move(*subtables), {});
 }
 
 std::optional<Replacement> SubstitutionLookup::replacementFor(std::uint16_t glyph) const {

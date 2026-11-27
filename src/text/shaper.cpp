@@ -3,6 +3,7 @@
 #include "base/utf16.h"
 #include "text/cluster_merge.h"
 #include "text/grapheme_clusters.h"
+#include "text/modified_combining_class.h"
 #include "unicode/default_ignorable_code_point.h"
 
 #include <cstddef>
@@ -80,6 +81,32 @@ bool isHiddenWhenShaped(char32_t codePoint) {
     return !hangulFiller && !shorthandFormat && unicode::isDefaultIgnorableCodePoint(codePoint);
 }
 
+constexpr char32_t graphemeJoiner = 0x034F;
+
+// The characters HarfBuzz marks hidden (_hb_glyph_info_set_unicode_props): MONGOLIAN FREE VARIATION SELECTOR ONE to
+// FOUR, "need to be non-ignorable during shaping" (harfbuzz issue 234); the tags (issue 463); COMBINING GRAPHEME
+// JOINER, which "should not be skipped during GSUB either" (issue 554).
+bool isHiddenInSubstitution(char32_t codePoint) {
+    const bool variationSelector = (codePoint >= 0x180B && codePoint <= 0x180D) || codePoint == 0x180F;
+    const bool tag = codePoint >= 0xE0020 && codePoint <= 0xE007F;
+    return variationSelector || tag || codePoint == graphemeJoiner;
+}
+
+// A CGJ that keeps no marks from reordering is passed over after all (_hb_ot_shape_normalize, harfbuzz issue 554):
+// one between the run's first and last characters whose next character's class is 0, or not below the one before.
+void unhideGraphemeJoiners(std::span<ShapingGlyph> glyphs) {
+    for (std::size_t index = 1; index + 1 < glyphs.size(); ++index) {
+        if (glyphs[index].codePoint != graphemeJoiner) {
+            continue;
+        }
+        const std::uint8_t before = modifiedCombiningClass(glyphs[index - 1].codePoint);
+        const std::uint8_t after = modifiedCombiningClass(glyphs[index + 1].codePoint);
+        if (after == 0 || before <= after) {
+            glyphs[index].hidden = false;
+        }
+    }
+}
+
 } // namespace
 
 std::expected<Shaper, FontError> Shaper::read(const Font& font, std::uint32_t scriptTag, std::uint32_t languageTag,
@@ -123,6 +150,7 @@ void Shaper::shape(std::span<const char16_t> run, std::vector<ShapedGlyph>& out)
         position += read.length;
     }
 
+    unhideGraphemeJoiners(runGlyphs);
     substitution.apply(runGlyphs, spareGlyphs, kerning.glyphDefinitions());
     position(out);
     adjustments.assign(runGlyphs.size(), ValueRecord{});
@@ -168,7 +196,7 @@ void Shaper::zeroMarks(std::vector<ShapedGlyph>& out) const {
 // (decompose_current_character in hb-ot-shape-normalize.cc): the canonical decomposition of U+2000 and U+2001, a space
 // as the font's U+0020, U+2011 as U+2010. Else .notdef.
 ShapingGlyph Shaper::glyphFor(char32_t codePoint, std::uint32_t cluster) const {
-    const bool hidden = isHiddenWhenShaped(codePoint);
+    const bool ignorable = isHiddenWhenShaped(codePoint);
     std::uint16_t glyph = map.glyphFor(codePoint);
     if (glyph == 0 && canonicalSpace(codePoint) != 0) {
         glyph = map.glyphFor(canonicalSpace(codePoint));
@@ -184,9 +212,10 @@ ShapingGlyph Shaper::glyphFor(char32_t codePoint, std::uint32_t cluster) const {
         .glyph = glyph,
         .cluster = cluster,
         .codePoint = codePoint,
-        .defaultIgnorable = hidden,
+        .defaultIgnorable = ignorable,
+        .hidden = isHiddenInSubstitution(codePoint),
         .fallbackSpace = fallbackSpace,
-        .properties = propertiesOf(glyph, codePoint, hidden),
+        .properties = propertiesOf(glyph, codePoint, ignorable),
     };
 }
 

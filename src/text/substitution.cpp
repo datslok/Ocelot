@@ -2,6 +2,7 @@
 
 #include "text/cluster_merge.h"
 #include "text/layout_table.h"
+#include "text/ligation.h"
 
 #include <algorithm>
 #include <optional>
@@ -19,7 +20,8 @@ std::vector<SubstitutionLookup> plannedLookups(const LayoutTable& gsub, const Lo
         for (std::uint16_t index : stage) {
             const auto lookup = gsub.lookup(index);
             const bool read =
-                lookup && (lookup->type == substitutionType::single || lookup->type == substitutionType::multiple);
+                lookup && (lookup->type == substitutionType::single || lookup->type == substitutionType::multiple ||
+                           lookup->type == substitutionType::ligature);
             if (!read) {
                 continue;
             }
@@ -29,20 +31,6 @@ std::vector<SubstitutionLookup> plannedLookups(const LayoutTable& gsub, const Lo
         }
     }
     return lookups;
-}
-
-// The glyph a substitution makes, as HarfBuzz's replace_glyph and output_glyph_for_component: the old one's cluster,
-// character and kind of fallback space, as HarfBuzz copies its info; substituted, so no longer a default-ignorable to
-// hide; its properties GDEF's when GDEF has glyph classes, else the old one's (_set_glyph_class). HarfBuzz's guess for
-// a multiple substitution of a ligature, base glyphs, matters only once ligatures are made (roadmap piece 3c).
-ShapingGlyph substituted(const ShapingGlyph& old, std::uint16_t glyph, const GlyphDefinitions& definitions) {
-    ShapingGlyph made = old;
-    made.glyph = glyph;
-    made.defaultIgnorable = false;
-    if (definitions.hasGlyphClasses) {
-        made.properties = definitions.propertiesOf(glyph);
-    }
-    return made;
 }
 
 // HarfBuzz's cap on a run's growth (hb_buffer_t::enter, hb-limits.hh): HB_BUFFER_MAX_LEN_FACTOR glyphs a glyph the
@@ -81,6 +69,25 @@ bool pass(const SubstitutionLookup& lookup, std::span<const ShapingGlyph> glyphs
     return true;
 }
 
+// A ligature lookup's pass (apply_forward): a glyph the flag skips, or that starts no ligature, is written as it is.
+// It only shrinks the run, so it never meets the cap, and it changes glyphs ahead of it, merging their clusters, as
+// HarfBuzz does.
+void ligaturePass(const SubstitutionLookup& lookup, std::vector<ShapingGlyph>& glyphs,
+                  std::vector<ShapingGlyph>& written, const GlyphDefinitions& definitions) {
+    written.clear();
+    for (std::size_t index = 0; index < glyphs.size();) {
+        const ShapingGlyph& glyph = glyphs[index];
+        if (!definitions.skips(glyph.glyph, glyph.properties, lookup.flag(), lookup.markFilteringSet())) {
+            if (const auto next = makeLigature(lookup, glyphs, index, written, definitions)) {
+                index = *next;
+                continue;
+            }
+        }
+        written.push_back(glyphs[index]);
+        ++index;
+    }
+}
+
 } // namespace
 
 Substitution Substitution::read(const Font& font, std::uint32_t scriptTag, std::uint32_t languageTag,
@@ -99,7 +106,9 @@ void Substitution::apply(std::vector<ShapingGlyph>& glyphs, std::vector<ShapingG
                          const GlyphDefinitions& definitions) const {
     const std::size_t cap = std::max(glyphs.size() * growthFactor, leastGrowthCap);
     for (const SubstitutionLookup& lookup : lookups) {
-        if (!pass(lookup, glyphs, spare, definitions, cap)) {
+        if (lookup.makesLigatures()) {
+            ligaturePass(lookup, glyphs, spare, definitions);
+        } else if (!pass(lookup, glyphs, spare, definitions, cap)) {
             return;
         }
         std::swap(glyphs, spare);
