@@ -4,6 +4,7 @@
 #include "text/font.h"
 #include "text/font_error.h"
 #include "text/glyph_data.h"
+#include "text/glyph_properties_cache.h"
 #include "text/kerning.h"
 #include "text/lookup_plan.h"
 #include "text/pair_lookup.h"
@@ -54,12 +55,11 @@ public:
 private:
     Shaper(CharacterMap map, GlyphData glyphs, Substitution substitution, Kerning kerning, std::uint16_t unitsPerEm);
 
-    ShapingGlyph glyphFor(char32_t codePoint, std::uint32_t cluster) const;
+    ShapingGlyph glyphFor(char32_t codePoint, std::uint32_t cluster);
     void position(std::vector<ShapedGlyph>& out) const;
     std::int32_t advanceOf(std::uint16_t glyph) const;
     std::int32_t fallbackSpaceAdvance(char32_t space) const;
     std::int32_t firstAdvanceOf(std::initializer_list<char32_t> characters, std::int32_t fallback) const;
-    GlyphProperties propertiesOf(std::uint16_t glyph, char32_t codePoint, bool defaultIgnorable) const;
     void zeroMarks(std::vector<ShapedGlyph>& out) const;
     void hideDefaultIgnorables(std::vector<ShapedGlyph>& out) const;
 
@@ -67,6 +67,7 @@ private:
     GlyphData glyphs;
     Substitution substitution;
     Kerning kerning;
+    GlyphPropertiesCache properties;
     std::uint16_t unitsPerEm;
     // The font's U+0020 glyph, 0 when it has none: what fallback spaces and default-ignorables are drawn as.
     std::uint16_t spaceGlyph;

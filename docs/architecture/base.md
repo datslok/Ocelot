@@ -2,7 +2,7 @@
 
 Covers: `src/base/`
 
-The lowest layer (`docs/LAYOUT.md`): small pieces every other folder may use, with no dependencies of its own. So far: UTF-8, rects, damage, the pixel buffer, CRC-32, byte views, hashing and the sRGB curve.
+The lowest layer (`docs/LAYOUT.md`): small pieces every other folder may use, with no dependencies of its own. So far: UTF-8, rects, damage, the pixel buffer, CRC-32, byte views, the direct-mapped cache, hashing and the sRGB curve.
 
 ## UTF-8 (`base/utf8.h`)
 
@@ -76,6 +76,15 @@ The picture the engine draws into: rows top-down with no padding, one `Pixel` (`
 - **Reads inline:** every font table search passes through them, so they live in the header; the check stays on each read, only its throw (`throwOutside`) is out of line. As calls they cost shaping half its time (`docs/architecture/shaping.md`, "Speed").
 - **The bytes must outlive the view.**
 - Tests (`tests/byte_view_test.cpp`): byte order, signs, slices inside and out (wrapping numbers included), reads past the end throwing and reads ending exactly at it not, a slice's own bounds.
+
+## The direct-mapped cache (`base/direct_mapped_cache.h`)
+
+`DirectMappedCache<keyBits, valueBits, slotBits = 8>`, HarfBuzz's `hb_cache_t` (`hb-cache.hh`): small values by small keys, for lookups that cost a table search, as a glyph's classes.
+
+- **One slot a key's low bits:** the slot keeps the key's high bits beside the value, so `get(key)` is one read and one compare; `set` overwrites, so of two keys sharing a slot the later is kept.
+- **Never a wrong answer:** a key or value wider than its bits is not kept; an empty slot is all ones and a miss, as is the one key and value that fill a slot with all ones.
+- **Size:** 2^slotBits slots of the smallest unsigned integer holding both: 512 bytes for 16-bit glyphs to 3-bit classes, 1 KB for 21-bit code points to 16-bit glyphs.
+- **Tests** (`tests/direct_mapped_cache_test.cpp`): misses when empty or cleared, a shared slot both ways round, too-wide keys and values left out, a slot filled exactly, the sizes.
 
 ## Hashing (`base/hash.h`)
 

@@ -5,6 +5,7 @@
 #include "base/byte_view.h"
 #include "text/font.h"
 #include "text/glyph_definitions.h"
+#include "text/glyph_properties_cache.h"
 #include "text/layout_table.h"
 
 #include <cstdint>
@@ -17,7 +18,7 @@
 #include <vector>
 
 // GDEF: glyph classes, every DejaVu Sans glyph against fontTools' dump; mark attachment classes and mark glyph sets;
-// each refusal; which glyphs each lookup flag skips, in the spec's order.
+// each refusal; which glyphs each lookup flag skips, in the spec's order; the shaper's cache of glyph properties.
 
 namespace {
 
@@ -119,6 +120,51 @@ TEST(glyphDefinitionsPropertiesOf) {
     CHECK(definitions.propertiesOf(5).glyphClass == text::GlyphClass::Component);
     CHECK_EQUAL(definitions.propertiesOf(5).markAttachClass, 0);
     CHECK(definitions.propertiesOf(7).glyphClass == text::GlyphClass::Unlisted);
+}
+
+// Through the cache: glyphs 1 (base) and 257 (ligature) share a slot, each read right after the other; mark 3, of
+// attachment class 2, keeps it however often asked, as marks are not kept, also after base glyph 259 of its slot.
+TEST(glyphPropertiesCacheReadsAsGdef) {
+    const GdefFont font(test::gdefTable({
+        .glyphClassDef = test::classDefFormat2({
+            {.startGlyph = 1, .endGlyph = 1, .value = 1},
+            {.startGlyph = 3, .endGlyph = 3, .value = 3},
+            {.startGlyph = 257, .endGlyph = 257, .value = 2},
+            {.startGlyph = 259, .endGlyph = 259, .value = 1},
+        }),
+        .markAttachClassDef = test::classDefFormat1(3, {2}),
+    }));
+    const text::GlyphDefinitions definitions = font.read();
+    text::GlyphPropertiesCache cache;
+    const auto classOf = [&](std::uint16_t glyph) {
+        return cache.propertiesOf(definitions, glyph, 0, false).glyphClass;
+    };
+    const auto attachmentOf = [&](std::uint16_t glyph) {
+        return cache.propertiesOf(definitions, glyph, 0, false).markAttachClass;
+    };
+    for (int round = 0; round < 2; ++round) {
+        CHECK(classOf(1) == text::GlyphClass::Base);
+        CHECK(classOf(257) == text::GlyphClass::Ligature);
+    }
+    CHECK(classOf(2) == text::GlyphClass::Unlisted);
+    CHECK(classOf(2) == text::GlyphClass::Unlisted);
+    CHECK(classOf(3) == text::GlyphClass::Mark);
+    CHECK_EQUAL(attachmentOf(3), 2);
+    CHECK_EQUAL(attachmentOf(3), 2);
+    CHECK(classOf(259) == text::GlyphClass::Base);
+    CHECK_EQUAL(attachmentOf(3), 2);
+    CHECK(classOf(259) == text::GlyphClass::Base);
+}
+
+// Without GDEF's classes, the character's, never cached by glyph: glyph 1 a base glyph for a, a mark for U+0301.
+TEST(glyphPropertiesCacheWithoutGlyphClasses) {
+    constexpr char32_t combiningAcute = 0x0301;
+    const GdefFont font(std::nullopt);
+    const text::GlyphDefinitions definitions = font.read();
+    text::GlyphPropertiesCache cache;
+    CHECK(cache.propertiesOf(definitions, 1, U'a', false).glyphClass == text::GlyphClass::Base);
+    CHECK(cache.propertiesOf(definitions, 1, combiningAcute, false).glyphClass == text::GlyphClass::Mark);
+    CHECK(cache.propertiesOf(definitions, 1, U'a', false).glyphClass == text::GlyphClass::Base);
 }
 
 // Mark glyph sets only from version 1.2, whose header has their offset; version 1.3's longer header reads too.

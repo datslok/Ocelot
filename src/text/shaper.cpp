@@ -165,15 +165,6 @@ void Shaper::shape(std::span<const char16_t> run, std::vector<ShapedGlyph>& out)
     hideDefaultIgnorables(out);
 }
 
-// GDEF's classes when it has them, else the character's, as HarfBuzz (hb_ot_substitute_plan).
-GlyphProperties Shaper::propertiesOf(std::uint16_t glyph, char32_t codePoint, bool defaultIgnorable) const {
-    const GlyphDefinitions& definitions = kerning.glyphDefinitions();
-    if (definitions.hasGlyphClasses) {
-        return definitions.propertiesOf(glyph);
-    }
-    return synthesizedProperties(codePoint, defaultIgnorable);
-}
-
 // After kerning, as the default shaper's HB_OT_SHAPE_ZERO_WIDTH_MARKS_BY_GDEF_LATE (zero_mark_widths_by_gdef in
 // hb-ot-shape.cc): each mark keeps no advance, its offset first moved back by the advance it had when nothing will
 // place it. Its y advance HarfBuzz zeroes too is always 0 here.
@@ -195,7 +186,7 @@ void Shaper::zeroMarks(std::vector<ShapedGlyph>& out) const {
 // The character's glyph: cmap's, else HarfBuzz's fallbacks for a character the font lacks in their order
 // (decompose_current_character in hb-ot-shape-normalize.cc): the canonical decomposition of U+2000 and U+2001, a space
 // as the font's U+0020, U+2011 as U+2010. Else .notdef.
-ShapingGlyph Shaper::glyphFor(char32_t codePoint, std::uint32_t cluster) const {
+ShapingGlyph Shaper::glyphFor(char32_t codePoint, std::uint32_t cluster) {
     const bool ignorable = isHiddenWhenShaped(codePoint);
     std::uint16_t glyph = map.glyphFor(codePoint);
     if (glyph == 0 && canonicalSpace(codePoint) != 0) {
@@ -215,7 +206,7 @@ ShapingGlyph Shaper::glyphFor(char32_t codePoint, std::uint32_t cluster) const {
         .defaultIgnorable = ignorable,
         .hidden = isHiddenInSubstitution(codePoint),
         .fallbackSpace = fallbackSpace,
-        .properties = propertiesOf(glyph, codePoint, ignorable),
+        .properties = properties.propertiesOf(kerning.glyphDefinitions(), glyph, codePoint, ignorable),
     };
 }
 

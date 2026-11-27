@@ -8,6 +8,7 @@
 #include "text/font.h"
 #include "text/glyph_data.h"
 #include "text/glyph_definitions.h"
+#include "text/glyph_properties_cache.h"
 #include "text/grapheme_clusters.h"
 #include "text/kerning.h"
 #include "text/lookup_plan.h"
@@ -274,15 +275,10 @@ struct PreparedRun {
     std::vector<text::ShapingGlyph> glyphs;
 };
 
-text::GlyphProperties classesOf(const text::GlyphDefinitions& definitions, std::uint16_t glyph, char32_t codePoint,
-                                bool ignorable) {
-    return definitions.hasGlyphClasses ? definitions.propertiesOf(glyph)
-                                       : text::synthesizedProperties(codePoint, ignorable);
-}
-
 PreparedRun prepare(std::u16string_view text, const text::CharacterMap& map,
                     const text::GlyphDefinitions& definitions) {
     PreparedRun run;
+    text::GlyphPropertiesCache properties;
     for (std::size_t position = 0; position < text.size();) {
         const base::CodePointRead read = base::codePointAt(text, position);
         const bool ignorable = unicode::isDefaultIgnorableCodePoint(read.codePoint);
@@ -293,7 +289,7 @@ PreparedRun prepare(std::u16string_view text, const text::CharacterMap& map,
             .cluster = static_cast<std::uint32_t>(position),
             .codePoint = read.codePoint,
             .defaultIgnorable = ignorable,
-            .properties = classesOf(definitions, glyph, read.codePoint, ignorable),
+            .properties = properties.propertiesOf(definitions, glyph, read.codePoint, ignorable),
         });
         position += read.length;
     }
@@ -307,6 +303,8 @@ struct FaceParts {
     text::Substitution substitution;
     text::Kerning kerning;
     text::Shaper shaper;
+    // The shaper's own cache, which the classes stage reads through as it does.
+    text::GlyphPropertiesCache properties;
 };
 
 FaceParts partsOf(const text::Font& font) {
@@ -318,6 +316,7 @@ FaceParts partsOf(const text::Font& font) {
         .substitution = text::Substitution::read(font, latin, english, text::latinSubstitutionFeatures),
         .kerning = text::Kerning::read(font, latin, english),
         .shaper = text::Shaper::read(font, latin, english, text::latinSubstitutionFeatures).value(),
+        .properties = {},
     };
 }
 
@@ -359,7 +358,9 @@ void printStages(const NamedFont& named, const text::Font& font, std::u16string_
         std::size_t sum = 0;
         for (const text::ShapingGlyph& glyph : prepared.glyphs) {
             const bool ignorable = unicode::isDefaultIgnorableCodePoint(glyph.codePoint);
-            sum += static_cast<std::size_t>(classesOf(definitions, glyph.glyph, glyph.codePoint, ignorable).glyphClass);
+            const text::GlyphProperties properties =
+                parts.properties.propertiesOf(definitions, glyph.glyph, glyph.codePoint, ignorable);
+            sum += static_cast<std::size_t>(properties.glyphClass);
         }
         return sum;
     };

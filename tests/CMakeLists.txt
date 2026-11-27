@@ -67,6 +67,7 @@ add_executable(tests
     line_break_machine_test.cpp
     line_breaker_test.cpp
     byte_view_test.cpp
+    direct_mapped_cache_test.cpp
     font_builder.cpp
     font_dump.cpp
     font_directory_test.cpp
