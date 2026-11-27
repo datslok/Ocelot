@@ -17,6 +17,22 @@ constexpr std::uint64_t pairSetHeaderSize = 2;
 // The ValueFormat bits the spec defines: four values, then four device offsets; the rest are "reserved for future
 // use (set to zero)".
 constexpr std::uint16_t definedValueBits = 0x00FF;
+// coverageIndexOf's answer for a glyph not covered, and the value its cache keeps for one (HarfBuzz's MAX_VALUE).
+constexpr std::uint32_t notCovered = 0xFFFFFFFF;
+constexpr std::uint32_t notCoveredMark = 255;
+
+// HarfBuzz's ClassDef::get_class through a cache: a class up to 255 kept, a larger one read each time.
+std::uint16_t classThrough(const ClassDef& classDef, std::uint16_t glyph, MappingCache* cache) {
+    std::uint32_t kept = 0;
+    if (cache != nullptr && cache->get(glyph, kept)) {
+        return static_cast<std::uint16_t>(kept);
+    }
+    const std::uint16_t glyphClass = classDef.classOf(glyph);
+    if (cache != nullptr) {
+        cache->set(glyph, glyphClass);
+    }
+    return glyphClass;
+}
 
 // "The length of a value record is determined by the number of bits set in the ValueFormat"; 2 bytes a field.
 std::uint64_t valueSize(std::uint16_t valueFormat) {
@@ -130,15 +146,34 @@ std::expected<PairSubtable, FontError> PairSubtable::read(base::ByteView subtabl
     return result;
 }
 
-std::optional<PairAdjustment> PairSubtable::adjustment(std::uint16_t left, std::uint16_t right) const {
+std::optional<PairAdjustment> PairSubtable::adjustment(std::uint16_t left, std::uint16_t right,
+                                                       MappingCache* caches) const {
     if (!covered.mayHave(left)) {
         return std::nullopt;
     }
-    const auto coverageIndex = coverage.indexOf(left);
-    if (!coverageIndex) {
+    const std::uint32_t coverageIndex = coverageIndexOf(left, caches);
+    if (coverageIndex == notCovered) {
         return std::nullopt;
     }
-    return format == 1 ? format1Adjustment(*coverageIndex, right) : format2Adjustment(left, right);
+    return format == 1 ? format1Adjustment(coverageIndex, right) : format2Adjustment(left, right, caches);
+}
+
+// HarfBuzz's Coverage::get_coverage through a cache: an index up to 254 kept, 255 for a glyph not covered; a larger
+// index is searched for each time. notCovered, not an optional: see DirectMappedCache::get.
+std::uint32_t PairSubtable::coverageIndexOf(std::uint16_t glyph, MappingCache* cache) const {
+    std::uint32_t kept = 0;
+    if (cache != nullptr && cache->get(glyph, kept)) {
+        return kept < notCoveredMark ? kept : notCovered;
+    }
+    const auto index = coverage.indexOf(glyph);
+    if (cache != nullptr) {
+        if (!index) {
+            cache->set(glyph, notCoveredMark);
+        } else if (*index < notCoveredMark) {
+            cache->set(glyph, *index);
+        }
+    }
+    return index ? *index : notCovered;
 }
 
 // The left glyph's PairSet, by its Coverage Index; a binary search there for the right glyph.
@@ -166,9 +201,10 @@ std::optional<PairAdjustment> PairSubtable::format1Adjustment(std::uint32_t cove
 // The matrix cell of the two glyphs' classes. A class past the matrix matches nothing, as HarfBuzz reads it
 // (PairPosFormat2 apply, "klass1 >= class1Count"), so the next subtable is asked; not refused when read, as finding
 // one would mean reading every class the ClassDefs hold.
-std::optional<PairAdjustment> PairSubtable::format2Adjustment(std::uint16_t left, std::uint16_t right) const {
-    const std::uint16_t class1 = classDef1.classOf(left);
-    const std::uint16_t class2 = classDef2.classOf(right);
+std::optional<PairAdjustment> PairSubtable::format2Adjustment(std::uint16_t left, std::uint16_t right,
+                                                              MappingCache* caches) const {
+    const std::uint16_t class1 = classThrough(classDef1, left, caches == nullptr ? nullptr : caches + 1);
+    const std::uint16_t class2 = classThrough(classDef2, right, caches == nullptr ? nullptr : caches + 2);
     if (class1 >= class1Count || class2 >= class2Count) {
         return std::nullopt;
     }
@@ -187,9 +223,14 @@ PairAdjustment PairSubtable::adjustmentAt(std::uint64_t at) const {
 
 PairLookup::PairLookup(const Lookup& lookup, std::vector<PairSubtable> subtables)
     : lookupFlag(lookup.flag), filteringSet(lookup.markFilteringSet), subtables(std::move(subtables)) {
-    for (const PairSubtable& subtable : this->subtables) {
-        covered.unite(subtable.coveredGlyphs());
+    std::size_t cacheCount = 0;
+    for (std::size_t index = 0; index < this->subtables.size(); ++index) {
+        covered.unite(this->subtables[index].coveredGlyphs());
+        if (index < cachedSubtables) {
+            cacheCount += this->subtables[index].cacheCount();
+        }
     }
+    caches.resize(cacheCount);
 }
 
 std::expected<PairLookup, FontError> PairLookup::read(const Lookup& lookup) {
@@ -210,9 +251,15 @@ std::expected<PairLookup, FontError> PairLookup::read(const Lookup& lookup) {
 }
 
 std::optional<PairAdjustment> PairLookup::adjustment(std::uint16_t left, std::uint16_t right) const {
-    for (const PairSubtable& subtable : subtables) {
-        if (auto found = subtable.adjustment(left, right)) {
+    std::size_t cacheAt = 0;
+    for (std::size_t index = 0; index < subtables.size(); ++index) {
+        const PairSubtable& subtable = subtables[index];
+        MappingCache* subtableCaches = index < cachedSubtables ? caches.data() + cacheAt : nullptr;
+        if (auto found = subtable.adjustment(left, right, subtableCaches)) {
             return found;
+        }
+        if (index < cachedSubtables) {
+            cacheAt += subtable.cacheCount();
         }
     }
     return std::nullopt;

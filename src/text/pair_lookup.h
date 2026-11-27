@@ -1,12 +1,14 @@
 #pragma once
 
 #include "base/byte_view.h"
+#include "base/direct_mapped_cache.h"
 #include "text/class_def.h"
 #include "text/coverage.h"
 #include "text/font_error.h"
 #include "text/glyph_digest.h"
 #include "text/layout_table.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <expected>
 #include <optional>
@@ -45,6 +47,10 @@ struct PairAdjustment {
     bool operator==(const PairAdjustment&) const = default;
 };
 
+// A glyph's Coverage index or class, as HarfBuzz's hb_ot_layout_mapping_cache_t: 256 slots of a 16-bit glyph to an
+// 8-bit value, 512 bytes.
+using MappingCache = base::DirectMappedCache<16, 8>;
+
 // One subtable of a pair adjustment lookup (https://learn.microsoft.com/en-us/typography/opentype/spec/gpos
 // #lookup-type-2-subtable-pair-adjustment-positioning), format 1 (pairs of glyphs) or 2 (pairs of classes). Checked
 // whole when read, so answering a pair is binary searches that cannot go wrong. Views the font file's bytes, which
@@ -56,7 +62,15 @@ public:
 
     // What the subtable does to the pair; nothing when it does not match it, and the next subtable is asked. The
     // digest answers first, as HarfBuzz's hb_applicable_t::apply, so most left glyphs it does not cover cost no search.
-    std::optional<PairAdjustment> adjustment(std::uint16_t left, std::uint16_t right) const;
+    // With caches (cacheCount() of them, kept for this subtable alone), as HarfBuzz's PairPosFormat1 and 2
+    // external_cache_t: the left glyph's Coverage index, and in format 2 both glyphs' classes, read through them.
+    std::optional<PairAdjustment> adjustment(std::uint16_t left, std::uint16_t right,
+                                             MappingCache* caches = nullptr) const;
+
+    // How many caches adjustment reads through: the Coverage's, and in format 2 each ClassDef's.
+    std::size_t cacheCount() const {
+        return format == 1 ? 1 : 3;
+    }
 
     // The left glyphs it may cover: its Coverage's digest.
     const GlyphDigest& coveredGlyphs() const {
@@ -66,8 +80,10 @@ public:
 private:
     PairSubtable(base::ByteView table, Coverage coverage);
 
+    std::uint32_t coverageIndexOf(std::uint16_t glyph, MappingCache* cache) const;
     std::optional<PairAdjustment> format1Adjustment(std::uint32_t coverageIndex, std::uint16_t right) const;
-    std::optional<PairAdjustment> format2Adjustment(std::uint16_t left, std::uint16_t right) const;
+    std::optional<PairAdjustment> format2Adjustment(std::uint16_t left, std::uint16_t right,
+                                                    MappingCache* caches) const;
     PairAdjustment adjustmentAt(std::uint64_t at) const;
 
     base::ByteView table;
@@ -91,8 +107,12 @@ public:
     // (docs/research/KERNING.md). A lookup of a type but 2 is the caller's bug and throws.
     static std::expected<PairLookup, FontError> read(const Lookup& lookup);
 
-    // What the lookup does to the pair, the glyphs side by side; nothing when no subtable matches it.
+    // What the lookup does to the pair, the glyphs side by side; nothing when no subtable matches it. Its first
+    // cachedSubtables subtables read through caches of their own, as HarfBuzz's (hb_accelerate_subtables_context_t,
+    // "i < 8"), which change no answer.
     std::optional<PairAdjustment> adjustment(std::uint16_t left, std::uint16_t right) const;
+
+    static constexpr std::size_t cachedSubtables = 8;
 
     // False when no glyph of a run whose glyphs the digest holds can start a pair: no subtable covers any. The lookup
     // is then skipped whole, as in HarfBuzz's hb_ot_map_t::apply.
@@ -123,6 +143,9 @@ private:
     // Its subtables' digests joined.
     GlyphDigest covered;
     std::vector<PairSubtable> subtables;
+    // The cached subtables' caches, each subtable's cacheCount() in turn. Mutable: they change no answer, only what it
+    // costs; a lookup is used by one thread at a time, so they need none of HarfBuzz's atomics.
+    mutable std::vector<MappingCache> caches;
 };
 
 } // namespace text

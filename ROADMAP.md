@@ -126,6 +126,9 @@ Milestone: a paragraph in a system font, crisp at any size.
           - [x] 3e3e1. `CharacterMapCache`: found glyphs kept, as HarfBuzz; the shaper and bench use it; tests
           - [x] 3e3e2. Measured by `bench-shaping`: hits 8.5 ns, `get`'s `std::optional` stalls on the stack
           - [x] 3e3e3. `DirectMappedCache::get` as HarfBuzz's, a bool and the value by reference; measured again
+        - [ ] 3e3f. Pair subtables' Coverage and class caches as HarfBuzz's (first 8 a lookup, 512 bytes each)
+          - [x] 3e3f1. A `MappingCache` each for Coverage index and both classes; tests over every face's pairs
+          - [ ] 3e3f2. Measured by `bench-shaping` when the PC is free; `shaping.md`'s table
   - [ ] 4. GSUB contextual and chained contextual substitutions: `calt`, the rest of `ccmp`
   - [ ] 5. GPOS mark attachment (`mark`, `mkmk`), HarfBuzz's fallback placement, composing marks the font has
   - [ ] 6. A word cache per font, as Firefox's: words up to 32 characters, a budget in the settings
