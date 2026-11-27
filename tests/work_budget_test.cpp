@@ -187,3 +187,37 @@ TEST(workBudgetGivenEachRun) {
     CHECK_EQUAL(harfBuzzDifference(font, u"AAAAAAA"), "");
     CHECK(glyphsShaped(font, u"AAAAAAAA") == Glyphs(8, letterA));
 }
+
+namespace {
+
+// A font whose work doubles each level, the case the budget is for: lookup 0 at A makes it B (the last lookup), then
+// applies the chain at lookup 1 to that B, so a lookup undone shows A again. Lookups 1 to depth each apply the next
+// twice at A or B, so the leaf, lookup depth + 1, a substitution of C that leaves both alone, is reached 2^depth
+// times; without a budget, 64 deep would never end.
+test::OpenedFont doublingFont(std::uint16_t depth) {
+    const auto last = static_cast<std::uint16_t>(depth + 2);
+    std::vector<test::LayoutLookup> lookups = {contextLookup({.input = {{letterA}}, .records = {{0, last}, {0, 1}}})};
+    for (std::uint16_t level = 1; level <= depth; ++level) {
+        const auto next = static_cast<std::uint16_t>(level + 1);
+        lookups.push_back(contextLookup({.input = {{letterA, letterB}}, .records = {{0, next}, {0, next}}}));
+    }
+    lookups.push_back(singleLookup({letterC}, 1));
+    lookups.push_back(singleLookup({letterA}, 1));
+    return contextFont(lookups, {0});
+}
+
+} // namespace
+
+// Each level costs 1 a nested lookup and 1 a context lookup moving past its glyph, 3 * 2^depth in all: 17 deep cost
+// 393216 and fit a run's 524288, A made B as by HarfBuzz; 18 deep would cost 786432, so the work stops one past the
+// budget and the lookup is undone, A again, where HarfBuzz keeps the B made before (Substitution::apply).
+TEST(workBudgetStopsADoublingFont) {
+    const std::int64_t budget = text::operationBudgetFor(1);
+    const test::OpenedFont fits = doublingFont(17);
+    CHECK(glyphsShaped(fits, u"A") == (Glyphs{letterB}));
+    CHECK_EQUAL(appliedWithBudget(fits, {letterA}, budget).left, budget - 393216);
+    CHECK_EQUAL(harfBuzzDifference(fits, u"A"), "");
+    const test::OpenedFont runsOut = doublingFont(18);
+    CHECK(glyphsShaped(runsOut, u"A") == (Glyphs{letterA}));
+    CHECK_EQUAL(appliedWithBudget(runsOut, {letterA}, budget).left, std::int64_t{-1});
+}

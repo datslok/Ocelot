@@ -139,12 +139,12 @@ Milestone: a paragraph in a system font, crisp at any size.
     - [x] 4c. Matching: input as ligatures, backtrack on the output, lookahead on the input; first rule wins
       - [x] 4c1. One input matcher for ligatures and rules (`match_input`), out of `ligation.cpp`; results unchanged
       - [x] 4c2. A rule matched: input, lookahead, backtrack (`context_match`'s skipping); first rule of a set wins
-    - [ ] 4d. Nested lookups under their own flag, HarfBuzz's length changes, nesting 64, a work budget
+    - [x] 4d. Nested lookups under their own flag, HarfBuzz's length changes, nesting 64, a work budget
       - [x] 4d1. Single and multiple substitutions applied a glyph at a time on the buffer; results unchanged
       - [x] 4d2. A rule's records applied: nested lookups under their own flag, HarfBuzz's length changes, nesting 64; `calt` on
-      - [ ] 4d3. HarfBuzz's work budget; running out undoes the contextual lookup, as the cap and nesting do
+      - [x] 4d3. HarfBuzz's work budget; running out undoes the contextual lookup, as the cap and nesting do
         - [x] 4d3a. The budget's size; passes, nested lookups, skipped records and moved glyphs charged; tests
-        - [ ] 4d3c. A font doubling its lookup about 20 deep stops in time; every face's results unchanged
+        - [x] 4d3c. A font doubling its lookup stops at the budget: 17 deep fit, 18 run out, as HarfBuzz
     - [ ] 4e. Contextual lookups' digests checked; measured by `bench-shaping` when the PC is free
 
 ## Phase 2: HTML
