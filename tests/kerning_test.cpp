@@ -70,7 +70,7 @@ private:
 // The glyphs kerned, the ones listed in ignorable standing for default-ignorables, each of GDEF's classes.
 std::vector<text::ValueRecord> kerned(const text::Kerning& kerning, const std::vector<std::uint16_t>& glyphs,
                                       const std::vector<std::uint16_t>& ignorable = {}) {
-    std::vector<text::GlyphToKern> toKern;
+    std::vector<text::ShapingGlyph> toKern;
     for (std::uint16_t glyph : glyphs) {
         toKern.push_back({
             .glyph = glyph,
@@ -329,7 +329,7 @@ TEST(kerningPicksLanguageSystem) {
 TEST(kerningSpansOfTwoLengthsThrow) {
     const KerningFont font({latinLookups({kernOneTwo(-20)})});
     const text::Kerning kerning = font.read("latn");
-    const std::vector<text::GlyphToKern> glyphs = {{.glyph = 1}, {.glyph = 2}};
+    const std::vector<text::ShapingGlyph> glyphs = {{.glyph = 1}, {.glyph = 2}};
     std::vector<text::ValueRecord> adjustments(1);
     bool threw = false;
     try {

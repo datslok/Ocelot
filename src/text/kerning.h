@@ -4,21 +4,13 @@
 #include "text/glyph_definitions.h"
 #include "text/kern_table.h"
 #include "text/pair_lookup.h"
+#include "text/shaping_glyph.h"
 
 #include <cstdint>
 #include <span>
 #include <vector>
 
 namespace text {
-
-// A glyph to kern, whether it stands for a default-ignorable character, which no pair takes as its second glyph:
-// HarfBuzz's matcher skips them (may_skip in hb-ot-layout-gsubgpos.hh), so A, U+200B, V kerns as AV; and the
-// properties lookups skip it by, GDEF's or its character's (GlyphDefinitions::hasGlyphClasses).
-struct GlyphToKern {
-    std::uint16_t glyph = 0;
-    bool defaultIgnorable = false;
-    GlyphProperties properties = {};
-};
 
 // A font's kerning for one script: GPOS's kern feature's pair lookups in the order they run, or else the kern table's
 // subtables; and GDEF's classes that say which glyphs each skips. Read once per font and script; views the font
@@ -36,7 +28,7 @@ public:
     static Kerning read(const Font& font, std::uint32_t scriptTag, std::uint32_t languageTag);
 
     // Adds each glyph's kerning to its adjustment, the glyphs in logical order; the two spans must be of one length.
-    void apply(std::span<const GlyphToKern> glyphs, std::span<ValueRecord> adjustments) const;
+    void apply(std::span<const ShapingGlyph> glyphs, std::span<ValueRecord> adjustments) const;
 
     // Whether marks' advances are zeroed after kerning (zero_marks in hb_ot_shape_planner_t::compile): not when
     // kerning by a kern table that has a state machine, which HarfBuzz leaves marks to.

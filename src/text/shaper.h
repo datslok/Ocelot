@@ -6,6 +6,7 @@
 #include "text/glyph_data.h"
 #include "text/kerning.h"
 #include "text/pair_lookup.h"
+#include "text/shaping_glyph.h"
 
 #include <cstdint>
 #include <expected>
@@ -48,7 +49,8 @@ public:
 private:
     Shaper(CharacterMap map, GlyphData glyphs, Kerning kerning, std::uint16_t unitsPerEm);
 
-    ShapedGlyph glyphFor(char32_t codePoint, std::uint32_t cluster) const;
+    ShapingGlyph glyphFor(char32_t codePoint, std::uint32_t cluster) const;
+    void position(std::vector<ShapedGlyph>& out) const;
     std::int32_t advanceOf(std::uint16_t glyph) const;
     std::int32_t fallbackSpaceAdvance(char32_t space) const;
     std::int32_t firstAdvanceOf(std::initializer_list<char32_t> characters, std::int32_t fallback) const;
@@ -63,7 +65,8 @@ private:
     std::uint16_t unitsPerEm;
     // The font's U+0020 glyph, 0 when it has none: what fallback spaces and default-ignorables are drawn as.
     std::uint16_t spaceGlyph;
-    std::vector<GlyphToKern> glyphsToKern;
+    // The run's glyphs as shaping carries them, in logical order: out's glyph for glyph once positioned.
+    std::vector<ShapingGlyph> runGlyphs;
     std::vector<ValueRecord> adjustments;
 };
 

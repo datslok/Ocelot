@@ -103,8 +103,7 @@ void Shaper::shape(std::span<const char16_t> run, std::vector<ShapedGlyph>& out)
     if (run.size() > std::numeric_limits<std::uint32_t>::max()) {
         throw std::length_error("a run of more than 2^32 code units");
     }
-    out.clear();
-    glyphsToKern.clear();
+    runGlyphs.clear();
     // Each character's cluster is where its grapheme cluster starts (grapheme_clusters.h).
     std::uint32_t cluster = 0;
     char32_t previous = 0;
@@ -116,20 +115,15 @@ void Shaper::shape(std::span<const char16_t> run, std::vector<ShapedGlyph>& out)
         if (!continues) {
             cluster = static_cast<std::uint32_t>(position);
         }
-        out.push_back(glyphFor(codePoint, cluster));
-        const bool hidden = isHiddenWhenShaped(codePoint);
-        glyphsToKern.push_back({
-            .glyph = out.back().glyph,
-            .defaultIgnorable = hidden,
-            .properties = propertiesOf(out.back().glyph, codePoint, hidden),
-        });
+        runGlyphs.push_back(glyphFor(codePoint, cluster));
         previous = codePoint;
         previousContinues = continues;
         position += read.length;
     }
 
-    adjustments.assign(glyphsToKern.size(), ValueRecord{});
-    kerning.apply(glyphsToKern, adjustments);
+    position(out);
+    adjustments.assign(runGlyphs.size(), ValueRecord{});
+    kerning.apply(runGlyphs, adjustments);
     // Horizontal text: yAdvance moves the pen down, which nothing horizontal does (HarfBuzz drops it too).
     for (std::size_t index = 0; index < out.size(); ++index) {
         out[index].xAdvance += adjustments[index].xAdvance;
@@ -157,7 +151,7 @@ void Shaper::zeroMarks(std::vector<ShapedGlyph>& out) const {
         return;
     }
     for (std::size_t index = 0; index < out.size(); ++index) {
-        if (glyphsToKern[index].properties.glyphClass != GlyphClass::Mark) {
+        if (runGlyphs[index].properties.glyphClass != GlyphClass::Mark) {
             continue;
         }
         if (kerning.shiftsZeroedMarks()) {
@@ -167,21 +161,43 @@ void Shaper::zeroMarks(std::vector<ShapedGlyph>& out) const {
     }
 }
 
-// The character's glyph and advance before kerning: cmap's, else HarfBuzz's fallbacks for a character the font lacks
-// in their order (decompose_current_character in hb-ot-shape-normalize.cc): the canonical decomposition of U+2000 and
-// U+2001, a space as the font's U+0020 sized by its kind, U+2011 as U+2010. Else .notdef.
-ShapedGlyph Shaper::glyphFor(char32_t codePoint, std::uint32_t cluster) const {
+// The character's glyph: cmap's, else HarfBuzz's fallbacks for a character the font lacks in their order
+// (decompose_current_character in hb-ot-shape-normalize.cc): the canonical decomposition of U+2000 and U+2001, a space
+// as the font's U+0020, U+2011 as U+2010. Else .notdef.
+ShapingGlyph Shaper::glyphFor(char32_t codePoint, std::uint32_t cluster) const {
+    const bool hidden = isHiddenWhenShaped(codePoint);
     std::uint16_t glyph = map.glyphFor(codePoint);
     if (glyph == 0 && canonicalSpace(codePoint) != 0) {
         glyph = map.glyphFor(canonicalSpace(codePoint));
     }
-    if (glyph == 0 && spaceGlyph != 0 && hasSpaceFallback(codePoint)) {
-        return {.glyph = spaceGlyph, .cluster = cluster, .xAdvance = fallbackSpaceAdvance(codePoint)};
+    const bool fallbackSpace = glyph == 0 && spaceGlyph != 0 && hasSpaceFallback(codePoint);
+    if (fallbackSpace) {
+        glyph = spaceGlyph;
     }
     if (glyph == 0 && codePoint == nonBreakingHyphen) {
         glyph = map.glyphFor(hyphen);
     }
-    return {.glyph = glyph, .cluster = cluster, .xAdvance = advanceOf(glyph)};
+    return {
+        .glyph = glyph,
+        .cluster = cluster,
+        .codePoint = codePoint,
+        .defaultIgnorable = hidden,
+        .fallbackSpace = fallbackSpace,
+        .properties = propertiesOf(glyph, codePoint, hidden),
+    };
+}
+
+// Each glyph into out, its advance from hmtx, or a fallback space's by its kind, read once substitution has chosen
+// the glyphs, as HarfBuzz (hb_ot_position_default, then _hb_ot_shape_fallback_spaces).
+void Shaper::position(std::vector<ShapedGlyph>& out) const {
+    out.clear();
+    for (const ShapingGlyph& glyph : runGlyphs) {
+        out.push_back({
+            .glyph = glyph.glyph,
+            .cluster = glyph.cluster,
+            .xAdvance = glyph.fallbackSpace ? fallbackSpaceAdvance(glyph.codePoint) : advanceOf(glyph.glyph),
+        });
+    }
 }
 
 std::int32_t Shaper::advanceOf(std::uint16_t glyph) const {
@@ -226,7 +242,7 @@ void Shaper::hideDefaultIgnorables(std::vector<ShapedGlyph>& out) const {
     std::size_t kept = 0;
     for (std::size_t index = 0; index < out.size(); ++index) {
         ShapedGlyph glyph = out[index];
-        if (glyphsToKern[index].defaultIgnorable) {
+        if (runGlyphs[index].defaultIgnorable) {
             if (spaceGlyph == 0) {
                 if (kept == 0) {
                     giveClusterForward(out, index);

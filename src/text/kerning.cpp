@@ -44,7 +44,7 @@ enum class FirstGlyph {
 // glyph neither skipped nor default-ignorable. A pair that does not match moves on one glyph; one that matches moves
 // on to its second glyph, or past it when the pair positions the second glyph too. A kern subtable moves on to the
 // second glyph either way, the same, as the glyphs between are skipped.
-void forwardPass(std::span<const GlyphToKern> glyphs, std::span<ValueRecord> adjustments, FirstGlyph firstGlyph,
+void forwardPass(std::span<const ShapingGlyph> glyphs, std::span<ValueRecord> adjustments, FirstGlyph firstGlyph,
                  auto skips, auto adjustmentOf) {
     std::size_t first = 0;
     while (first < glyphs.size()) {
@@ -99,19 +99,19 @@ Kerning Kerning::read(const Font& font, std::uint32_t scriptTag, std::uint32_t l
 
 // GPOS's lookups in LookupList order, or the kern table's subtables in the file's order, each over the whole run
 // before the next (GPOS #lookup-table), so their values add.
-void Kerning::apply(std::span<const GlyphToKern> glyphs, std::span<ValueRecord> adjustments) const {
+void Kerning::apply(std::span<const ShapingGlyph> glyphs, std::span<ValueRecord> adjustments) const {
     if (glyphs.size() != adjustments.size()) {
         throw std::invalid_argument("kerning's glyphs and adjustments of two lengths");
     }
     for (const PairLookup& lookup : lookups) {
-        const auto skips = [&](const GlyphToKern& glyph) {
+        const auto skips = [&](const ShapingGlyph& glyph) {
             return definitions.skips(glyph.glyph, glyph.properties, lookup.flag(), lookup.markFilteringSet());
         };
         forwardPass(glyphs, adjustments, FirstGlyph::Checked, skips,
                     [&](std::uint16_t left, std::uint16_t right) { return lookup.adjustment(left, right); });
     }
     // HarfBuzz runs the kern table as a lookup of flag IgnoreMarks (hb_kern_machine_t::kern).
-    const auto skipsMarks = [&](const GlyphToKern& glyph) {
+    const auto skipsMarks = [&](const ShapingGlyph& glyph) {
         return definitions.skips(glyph.glyph, glyph.properties, lookupFlag::ignoreMarks, 0);
     };
     for (const KernSubtable& subtable : kernSubtables) {

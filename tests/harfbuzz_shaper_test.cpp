@@ -32,7 +32,7 @@ TEST(harfBuzzCountsClustersInCodeUnits) {
 // DejaVu Sans kerns A against V: HarfBuzz's advance is hmtx's plus what our own kerning adds.
 TEST(harfBuzzKernsAsOurKerning) {
     const test::OpenedFont dejaVu(test::dejaVuSans);
-    const std::array<text::GlyphToKern, 2> pair = {{{.glyph = dejaVu.glyph(U'A')}, {.glyph = dejaVu.glyph(U'V')}}};
+    const std::array<text::ShapingGlyph, 2> pair = {{{.glyph = dejaVu.glyph(U'A')}, {.glyph = dejaVu.glyph(U'V')}}};
     std::array<text::ValueRecord, 2> adjustments{};
     text::Kerning::read(dejaVu.font, text::tagOf("latn"), 0).apply(pair, adjustments);
     CHECK(adjustments[0].xAdvance != 0);

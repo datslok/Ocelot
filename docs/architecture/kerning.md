@@ -60,7 +60,7 @@ The tables GPOS's lookups share ([common tables](https://learn.microsoft.com/en-
 
 ## Kerning a run (`text/kerning.h`)
 
-`Kerning::read(font, script)` gives a font's kerning for one script, read once per font and script: GPOS's pair lookups (`lookupCount()`) or the `kern` table's subtables (`kernSubtableCount()`), never both. `apply(glyphs, adjustments)` takes `GlyphToKern`s (a glyph, whether it stands for a default-ignorable, and its `GlyphProperties`) and adds each glyph's kerning to the caller's span, one `ValueRecord` a glyph (the user's pick: no allocation per run, as a shaper's position buffer).
+`Kerning::read(font, script)` gives a font's kerning for one script, read once per font and script: GPOS's pair lookups (`lookupCount()`) or the `kern` table's subtables (`kernSubtableCount()`), never both. `apply(glyphs, adjustments)` takes the shaper's `ShapingGlyph`s (`shaping.md`: it reads a glyph, whether it stands for a default-ignorable, and its `GlyphProperties`) and adds each glyph's kerning to the caller's span, one `ValueRecord` a glyph (the user's pick: no allocation per run, as a shaper's position buffer).
 
 - **The script and language:** `Kerning::read(font, script, language)` plans GPOS's `kern` feature (`text/lookup_plan.h`, `shaping.md`): the chosen script's language system for the OpenType language tag (0 for none), its required feature too.
 - **GPOS or `kern`, as HarfBuzz decides:** GPOS's lookups when that language system has a `kern` feature, even one whose lookups are all broken; else the `kern` table: no GPOS, a broken one, no script chosen, or no `kern` feature there.
