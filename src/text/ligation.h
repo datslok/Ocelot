@@ -1,13 +1,12 @@
 #pragma once
 
+#include "text/glyph_buffer.h"
 #include "text/glyph_definitions.h"
 #include "text/shaping_glyph.h"
 #include "text/substitution_lookup.h"
 
 #include <cstddef>
 #include <cstdint>
-#include <optional>
-#include <vector>
 
 namespace text {
 
@@ -26,13 +25,12 @@ private:
     std::uint8_t serial = 0;
 };
 
-// A ligature lookup at the glyph glyphs[index], as HarfBuzz's LigatureSubstFormat1, LigatureSet and Ligature apply:
-// its subtables in order, each covering the glyph trying its set's ligatures in order, the first that matches
-// writing its glyph and the glyphs passed over between its components into written; the components' clusters merged
-// in glyphs, ahead of index too, and the marks after it renumbered. ids gives a ligature its id; one a run. The place
-// after the ligature's last component, or nothing when none matched.
-std::optional<std::size_t> makeLigature(const SubstitutionLookup& lookup, std::vector<ShapingGlyph>& glyphs,
-                                        std::size_t index, std::vector<ShapingGlyph>& written,
-                                        const GlyphDefinitions& definitions, LigatureIds& ids);
+// A ligature lookup at the buffer's current glyph, as HarfBuzz's LigatureSubstFormat1, LigatureSet and Ligature
+// apply: its subtables in order, each covering the glyph trying its set's ligatures in order, the first that matches
+// writing its glyph and the glyphs passed over between its components, and the pass moved past its last component;
+// the components' clusters merged in the input, ahead of the position too, and the marks after it renumbered. ids
+// gives a ligature its id; one a run. False, the buffer untouched, when none matched.
+bool makeLigature(const SubstitutionLookup& lookup, GlyphBuffer& buffer, const GlyphDefinitions& definitions,
+                  LigatureIds& ids);
 
 } // namespace text

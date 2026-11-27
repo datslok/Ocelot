@@ -132,7 +132,7 @@ void Shaper::shape(std::span<const char16_t> run, std::vector<ShapedGlyph>& out)
     if (run.size() > std::numeric_limits<std::uint32_t>::max()) {
         throw std::length_error("a run of more than 2^32 code units");
     }
-    runGlyphs.clear();
+    runBuffer.glyphs().clear();
     // Each character's cluster is where its grapheme cluster starts (grapheme_clusters.h).
     std::uint32_t cluster = 0;
     char32_t previous = 0;
@@ -144,17 +144,17 @@ void Shaper::shape(std::span<const char16_t> run, std::vector<ShapedGlyph>& out)
         if (!continues) {
             cluster = static_cast<std::uint32_t>(position);
         }
-        runGlyphs.push_back(glyphFor(codePoint, cluster));
+        runBuffer.glyphs().push_back(glyphFor(codePoint, cluster));
         previous = codePoint;
         previousContinues = continues;
         position += read.length;
     }
 
-    unhideGraphemeJoiners(runGlyphs);
-    substitution.apply(runGlyphs, spareGlyphs, kerning.glyphDefinitions());
+    unhideGraphemeJoiners(runBuffer.glyphs());
+    substitution.apply(runBuffer, kerning.glyphDefinitions());
     position(out);
-    adjustments.assign(runGlyphs.size(), ValueRecord{});
-    kerning.apply(runGlyphs, adjustments);
+    adjustments.assign(runBuffer.glyphs().size(), ValueRecord{});
+    kerning.apply(runBuffer.glyphs(), adjustments);
     // Horizontal text: yAdvance moves the pen down, which nothing horizontal does (HarfBuzz drops it too).
     for (std::size_t index = 0; index < out.size(); ++index) {
         out[index].xAdvance += adjustments[index].xAdvance;
@@ -173,7 +173,7 @@ void Shaper::zeroMarks(std::vector<ShapedGlyph>& out) const {
         return;
     }
     for (std::size_t index = 0; index < out.size(); ++index) {
-        if (runGlyphs[index].properties.glyphClass != GlyphClass::Mark) {
+        if (runBuffer.glyphs()[index].properties.glyphClass != GlyphClass::Mark) {
             continue;
         }
         if (kerning.shiftsZeroedMarks()) {
@@ -214,7 +214,7 @@ ShapingGlyph Shaper::glyphFor(char32_t codePoint, std::uint32_t cluster) {
 // the glyphs, as HarfBuzz (hb_ot_position_default, then _hb_ot_shape_fallback_spaces).
 void Shaper::position(std::vector<ShapedGlyph>& out) const {
     out.clear();
-    for (const ShapingGlyph& glyph : runGlyphs) {
+    for (const ShapingGlyph& glyph : runBuffer.glyphs()) {
         out.push_back({
             .glyph = glyph.glyph,
             .cluster = glyph.cluster,
@@ -268,7 +268,7 @@ void Shaper::hideDefaultIgnorables(std::vector<ShapedGlyph>& out) const {
     for (std::size_t index = 0; index < out.size(); ++index) {
         ShapedGlyph glyph = out[index];
         glyph.cluster = carry.clusterOf(glyph);
-        if (runGlyphs[index].defaultIgnorable) {
+        if (runBuffer.glyphs()[index].defaultIgnorable) {
             if (spaceGlyph == 0) {
                 if (kept == 0) {
                     carry.leaveOut(std::span<const ShapedGlyph>(out), index);

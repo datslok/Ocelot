@@ -131,6 +131,8 @@ Milestone: a paragraph in a system font, crisp at any size.
           - [x] 3e3f2. Measured by `bench-shaping` when the PC is free; `shaping.md`'s table
   - [ ] 4. GSUB contextual and chained contextual substitutions: `calt`, the rest of `ccmp` ([research](docs/research/CONTEXTUAL_SUBSTITUTION.md))
     - [ ] 4a. A `GlyphBuffer` of input, output and `moveTo` as HarfBuzz's; piece 3's passes on it, results unchanged
+      - [x] 4a1. The buffer, its tests; the shaper keeps one; the single, multiple and ligature passes on it
+      - [ ] 4a2. Measured by `bench-shaping` against before, when the PC is free
     - [ ] 4b. Reading types 5 and 6, all three formats each; every lookup a rule names read too
     - [ ] 4c. Matching: input as ligatures, backtrack on the output, lookahead on the input; first rule wins
     - [ ] 4d. Nested lookups under their own flag, HarfBuzz's length changes, nesting 64, a work budget

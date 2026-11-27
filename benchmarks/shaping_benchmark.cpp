@@ -7,6 +7,7 @@
 #include "text/character_map.h"
 #include "text/character_map_cache.h"
 #include "text/font.h"
+#include "text/glyph_buffer.h"
 #include "text/glyph_data.h"
 #include "text/glyph_definitions.h"
 #include "text/glyph_properties_cache.h"
@@ -329,11 +330,12 @@ void printStages(const NamedFont& named, const text::Font& font, std::u16string_
     FaceParts parts = partsOf(font);
     const text::GlyphDefinitions& definitions = parts.kerning.glyphDefinitions();
     const PreparedRun prepared = prepare(text, parts.map, definitions);
-    std::vector<text::ShapingGlyph> substituted = prepared.glyphs;
-    std::vector<text::ShapingGlyph> spare;
-    parts.substitution.apply(substituted, spare, definitions);
+    text::GlyphBuffer substitutedBuffer;
+    substitutedBuffer.glyphs() = prepared.glyphs;
+    parts.substitution.apply(substitutedBuffer, definitions);
+    const std::vector<text::ShapingGlyph>& substituted = substitutedBuffer.glyphs();
 
-    std::vector<text::ShapingGlyph> work;
+    text::GlyphBuffer work;
     std::vector<text::ValueRecord> adjustments;
     std::vector<text::ShapedGlyph> out;
     const auto decoding = [&](std::u16string_view run) {
@@ -368,9 +370,9 @@ void printStages(const NamedFont& named, const text::Font& font, std::u16string_
         return sum;
     };
     const auto substituting = [&](std::u16string_view) {
-        work.assign(prepared.glyphs.begin(), prepared.glyphs.end());
-        parts.substitution.apply(work, spare, definitions);
-        return work.size();
+        work.glyphs().assign(prepared.glyphs.begin(), prepared.glyphs.end());
+        parts.substitution.apply(work, definitions);
+        return work.glyphs().size();
     };
     const auto advances = [&](std::u16string_view) {
         std::size_t sum = 0;

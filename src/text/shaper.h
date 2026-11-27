@@ -4,6 +4,7 @@
 #include "text/character_map_cache.h"
 #include "text/font.h"
 #include "text/font_error.h"
+#include "text/glyph_buffer.h"
 #include "text/glyph_data.h"
 #include "text/glyph_properties_cache.h"
 #include "text/kerning.h"
@@ -73,10 +74,9 @@ private:
     std::uint16_t unitsPerEm;
     // The font's U+0020 glyph, 0 when it has none: what fallback spaces and default-ignorables are drawn as.
     std::uint16_t spaceGlyph;
-    // The run's glyphs as shaping carries them, in logical order: out's glyph for glyph once positioned.
-    std::vector<ShapingGlyph> runGlyphs;
-    // What a substitution pass writes, then swapped with runGlyphs (Substitution::apply).
-    std::vector<ShapingGlyph> spareGlyphs;
+    // The run's glyphs as shaping carries them, in logical order, and what a substitution pass writes
+    // (Substitution::apply): out's glyph for glyph once positioned.
+    GlyphBuffer runBuffer;
     std::vector<ValueRecord> adjustments;
 };
 

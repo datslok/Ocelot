@@ -168,8 +168,8 @@ Kind kindOf(std::span<const ShapingGlyph> glyphs, const Positions& positions, st
 // after it in order, each mark numbered by the component it follows; the components gone; then the marks after it
 // that followed its last component, when that was a ligature, numbered as its. The place after its last component.
 // HarfBuzz also reads the first character's General_Category as Lo where it was Mn, for mark placement (piece 5).
-std::size_t ligate(std::vector<ShapingGlyph>& glyphs, const Positions& positions, const Ligature& ligature,
-                   unsigned totalComponents, std::vector<ShapingGlyph>& written, const GlyphDefinitions& definitions,
+std::size_t ligate(std::span<ShapingGlyph> glyphs, const Positions& positions, const Ligature& ligature,
+                   unsigned totalComponents, GlyphBuffer& buffer, const GlyphDefinitions& definitions,
                    LigatureIds& ids) {
     const std::size_t count = ligature.componentCount();
     const std::size_t end = positions[count - 1] + 1;
@@ -185,7 +185,7 @@ std::size_t ligate(std::vector<ShapingGlyph>& glyphs, const Positions& positions
         setLigature(first, id, totalComponents);
     }
     const GlyphClass guess = isLigature ? GlyphClass::Ligature : GlyphClass::Unlisted;
-    written.push_back(substituted(first, ligature.glyph(), definitions, Made::Ligated, guess));
+    buffer.write(substituted(first, ligature.glyph(), definitions, Made::Ligated, guess));
     for (std::size_t component = 1; component < count; ++component) {
         for (std::size_t between = positions[component - 1] + 1; between < positions[component]; ++between) {
             ShapingGlyph& passed = glyphs[between];
@@ -193,7 +193,7 @@ std::size_t ligate(std::vector<ShapingGlyph>& glyphs, const Positions& positions
                 const unsigned number = renumbered(ligatureComponent(passed), lastComponents, componentsSoFar);
                 setLigatureComponent(passed, id, number);
             }
-            written.push_back(passed);
+            buffer.write(passed);
         }
         const ShapingGlyph& taken = glyphs[positions[component]];
         lastId = ligatureId(taken);
@@ -216,9 +216,10 @@ std::size_t ligate(std::vector<ShapingGlyph>& glyphs, const Positions& positions
 
 // A ligature of one component replaces its glyph in place, "not ... a ligated substitution"; one of none matches
 // nothing, as HarfBuzz reads it.
-std::optional<std::size_t> makeLigature(const SubstitutionLookup& lookup, std::vector<ShapingGlyph>& glyphs,
-                                        std::size_t index, std::vector<ShapingGlyph>& written,
-                                        const GlyphDefinitions& definitions, LigatureIds& ids) {
+bool makeLigature(const SubstitutionLookup& lookup, GlyphBuffer& buffer, const GlyphDefinitions& definitions,
+                  LigatureIds& ids) {
+    const std::span<ShapingGlyph> glyphs = buffer.inputGlyphs();
+    const std::size_t index = buffer.at();
     Positions positions{};
     unsigned totalComponents = 0;
     for (const LigatureSubtable& subtable : lookup.ligatureSubtables()) {
@@ -229,18 +230,21 @@ std::optional<std::size_t> makeLigature(const SubstitutionLookup& lookup, std::v
         for (std::uint16_t entry = 0; entry < set->size(); ++entry) {
             const Ligature ligature = set->ligature(entry);
             if (ligature.componentCount() == 1) {
-                written.push_back(substituted(glyphs[index], ligature.glyph(), definitions));
-                return index + 1;
+                buffer.write(substituted(glyphs[index], ligature.glyph(), definitions));
+                buffer.skipTo(index + 1);
+                return true;
             }
             if (ligature.componentCount() == 0 || ligature.componentCount() > maxComponents) {
                 continue;
             }
-            if (matchComponents(glyphs, index, ligature, lookup, definitions, written, positions, totalComponents)) {
-                return ligate(glyphs, positions, ligature, totalComponents, written, definitions, ids);
+            if (matchComponents(glyphs, index, ligature, lookup, definitions, buffer.written(), positions,
+                                totalComponents)) {
+                buffer.skipTo(ligate(glyphs, positions, ligature, totalComponents, buffer, definitions, ids));
+                return true;
             }
         }
     }
-    return std::nullopt;
+    return false;
 }
 
 } // namespace text
