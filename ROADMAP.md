@@ -111,6 +111,10 @@ Milestone: a paragraph in a system font, crisp at any size.
       - [x] 3e2. Each stage timed alone (decoding, cmap, classes, substitution, advances, kerning) to find the costs
       - [ ] 3e3. The fixes 3e2 points at, each measured; HarfBuzz's digest among them if substitution still asks
         - [x] 3e3a. `ByteView`'s reads inline, the check kept, the throw out of line; measured again
+        - [ ] 3e3b. HarfBuzz's digest (3 x 64-bit masks): GSUB lookups and subtables that cannot match skipped
+        - [ ] 3e3c. The same digest for GPOS pair subtables (Calibri's kerning 61 ns a character)
+        - [ ] 3e3d. GDEF classes read once a glyph, not again in each lookup and pair
+        - [ ] 3e3e. A cmap cache of 256 entries as HarfBuzz's (1 KB a shaper)
   - [ ] 4. GSUB contextual and chained contextual substitutions: `calt`, the rest of `ccmp`
   - [ ] 5. GPOS mark attachment (`mark`, `mkmk`), HarfBuzz's fallback placement, composing marks the font has
   - [ ] 6. A word cache per font, as Firefox's: words up to 32 characters, a budget in the settings
