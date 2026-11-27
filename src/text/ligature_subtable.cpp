@@ -77,7 +77,26 @@ std::expected<LigatureSubtable, FontError> LigatureSubtable::read(base::ByteView
     return LigatureSubtable(subtable, *coverage);
 }
 
+// Read from the sets, which read() has checked.
+LigatureSubtable::LigatureSubtable(base::ByteView table, Coverage coverage) : table(table), coverage(coverage) {
+    coverage.addTo(covered);
+    for (std::uint32_t index = 0; index < coverage.size(); ++index) {
+        const LigatureSet set(*subtableTableAt(table, headerSize + 2 * std::uint64_t(index)));
+        for (std::uint16_t entry = 0; entry < set.size(); ++entry) {
+            const Ligature ligature = set.ligature(entry);
+            if (ligature.componentCount() < 2) {
+                seconds = GlyphDigest::full();
+                return;
+            }
+            seconds.add(ligature.component(1));
+        }
+    }
+}
+
 std::optional<LigatureSet> LigatureSubtable::setFor(std::uint16_t glyph) const {
+    if (!covered.mayHave(glyph)) {
+        return std::nullopt;
+    }
     const std::optional<std::uint32_t> index = coverage.indexOf(glyph);
     if (!index) {
         return std::nullopt;

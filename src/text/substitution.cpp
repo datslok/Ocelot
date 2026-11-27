@@ -63,7 +63,8 @@ bool pass(const SubstitutionLookup& lookup, std::span<const ShapingGlyph> glyphs
     for (std::size_t index = 0; index < glyphs.size(); ++index) {
         ShapingGlyph glyph = glyphs[index];
         glyph.cluster = carry.clusterOf(glyph);
-        const bool skipped = definitions.skips(glyph.glyph, glyph.properties, lookup.flag(), lookup.markFilteringSet());
+        const bool skipped = !lookup.mayStartAt(glyph.glyph) ||
+                             definitions.skips(glyph.glyph, glyph.properties, lookup.flag(), lookup.markFilteringSet());
         const std::optional<Replacement> replacement = skipped ? std::nullopt : lookup.replacementFor(glyph.glyph);
         const std::size_t count = replacement ? replacement->size() : 1;
         if (written.size() + count > cap) {
@@ -94,7 +95,8 @@ void ligaturePass(const SubstitutionLookup& lookup, std::vector<ShapingGlyph>& g
     written.clear();
     for (std::size_t index = 0; index < glyphs.size();) {
         const ShapingGlyph& glyph = glyphs[index];
-        if (!definitions.skips(glyph.glyph, glyph.properties, lookup.flag(), lookup.markFilteringSet())) {
+        if (lookup.mayStartAt(glyph.glyph) &&
+            !definitions.skips(glyph.glyph, glyph.properties, lookup.flag(), lookup.markFilteringSet())) {
             if (const auto next = makeLigature(lookup, glyphs, index, written, definitions, ids)) {
                 index = *next;
                 continue;
@@ -103,6 +105,15 @@ void ligaturePass(const SubstitutionLookup& lookup, std::vector<ShapingGlyph>& g
         written.push_back(glyphs[index]);
         ++index;
     }
+}
+
+// The digest of the run's glyphs, which lookups that cannot apply in it are skipped by.
+GlyphDigest digestOf(std::span<const ShapingGlyph> glyphs) {
+    GlyphDigest digest;
+    for (const ShapingGlyph& glyph : glyphs) {
+        digest.add(glyph.glyph);
+    }
+    return digest;
 }
 
 } // namespace
@@ -124,13 +135,20 @@ void Substitution::apply(std::vector<ShapingGlyph>& glyphs, std::vector<ShapingG
     const std::size_t cap = std::max(glyphs.size() * growthFactor, leastGrowthCap);
     // HarfBuzz's serial starts again with each run (hb_buffer_t::enter).
     LigatureIds ids;
+    GlyphDigest run = digestOf(glyphs);
     for (const SubstitutionLookup& lookup : lookups) {
+        if (!lookup.mayApplyIn(run)) {
+            continue;
+        }
         if (lookup.makesLigatures()) {
             ligaturePass(lookup, glyphs, spare, definitions, ids);
         } else if (!pass(lookup, glyphs, spare, definitions, cap)) {
             return;
         }
         std::swap(glyphs, spare);
+        // Made again from the glyphs the pass wrote, where HarfBuzz adds each glyph made to the old one: as cheap as
+        // the pass, and glyphs replaced no longer let lookups through.
+        run = digestOf(glyphs);
     }
 }
 

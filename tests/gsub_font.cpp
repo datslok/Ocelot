@@ -2,6 +2,9 @@
 
 #include "harfbuzz_shaper.h"
 #include "shaper_comparison.h"
+#include "test.h"
+
+#include "text/layout_table.h"
 
 #include <algorithm>
 
@@ -32,6 +35,22 @@ OpenedFont gsubFont(const GsubFontFields& fields) {
         }
     }
     return OpenedFont(fontFile(tables));
+}
+
+text::SubstitutionLookup lookupOf(const OpenedFont& font, std::uint16_t index) {
+    const auto gsub = text::readGsub(font.font);
+    REQUIRE(gsub.has_value());
+    const auto lookup = gsub->lookup(index);
+    REQUIRE(lookup.has_value());
+    return text::SubstitutionLookup::read(*lookup, font.font.maxp.numGlyphs).value();
+}
+
+text::GlyphDigest digestOf(std::initializer_list<std::uint16_t> glyphs) {
+    text::GlyphDigest digest;
+    for (std::uint16_t glyph : glyphs) {
+        digest.add(glyph);
+    }
+    return digest;
 }
 
 std::string differenceWithoutOffsets(text::Shaper& shaper, const OpenedFont& font, std::u16string_view run) {

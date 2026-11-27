@@ -3,6 +3,7 @@
 #include "base/byte_view.h"
 #include "text/coverage.h"
 #include "text/font_error.h"
+#include "text/glyph_digest.h"
 
 #include <cstdint>
 #include <expected>
@@ -59,14 +60,28 @@ public:
     // The subtable from its start to the end of its table, as LayoutTable::lookup gives it; numGlyphs is maxp's.
     static std::expected<LigatureSubtable, FontError> read(base::ByteView subtable, std::uint16_t numGlyphs);
 
-    // The ligatures starting with the glyph; nothing when the subtable does not cover it.
+    // The ligatures starting with the glyph; nothing when the subtable does not cover it. The digest answers first,
+    // as in SubstitutionSubtable.
     std::optional<LigatureSet> setFor(std::uint16_t glyph) const;
 
+    // The glyphs it may cover: its Coverage's digest.
+    const GlyphDigest& coveredGlyphs() const {
+        return covered;
+    }
+
+    // Every ligature's second component (HarfBuzz's collect_second_glyphs); every glyph when a ligature has fewer
+    // than two components, as one matches with no second glyph.
+    const GlyphDigest& secondGlyphs() const {
+        return seconds;
+    }
+
 private:
-    LigatureSubtable(base::ByteView table, Coverage coverage) : table(table), coverage(coverage) {}
+    LigatureSubtable(base::ByteView table, Coverage coverage);
 
     base::ByteView table;
     Coverage coverage;
+    GlyphDigest covered;
+    GlyphDigest seconds;
 };
 
 } // namespace text

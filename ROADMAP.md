@@ -114,7 +114,8 @@ Milestone: a paragraph in a system font, crisp at any size.
         - [x] 3e3a. `ByteView`'s reads inline, the check kept, the throw out of line; measured again
         - [ ] 3e3b. HarfBuzz's digest (3 x 64-bit masks): GSUB lookups and subtables that cannot match skipped
           - [x] 3e3b1. `GlyphDigest` and `Coverage::addTo`: never a false no, over every face's Coverage tables
-          - [ ] 3e3b2. Digests a subtable and lookup, a ligature's second glyphs; the run's digest; three skips; measured
+          - [x] 3e3b2. Digests a subtable and lookup, a ligature's second glyphs; the run's digest; three skips
+          - [ ] 3e3b3. Measured by `bench-shaping` when the PC is free; `shaping.md`'s table
         - [ ] 3e3c. The same digest for GPOS pair subtables (Calibri's kerning 61 ns a character)
         - [ ] 3e3d. GDEF classes read once a glyph, not again in each lookup and pair
         - [ ] 3e3e. A cmap cache of 256 entries as HarfBuzz's (1 KB a shaper)

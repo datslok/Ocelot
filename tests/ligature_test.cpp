@@ -23,6 +23,7 @@ namespace {
 
 using test::clustersOf;
 using test::differenceWithoutOffsets;
+using test::digestOf;
 using test::glyphsOf;
 using test::shaped;
 
@@ -199,6 +200,42 @@ TEST(ligatureOfOneAndOfFallbackSpace) {
     REQUIRE(glyphs.size() == 1);
     CHECK(glyphs[0] == (text::ShapedGlyph{.glyph = ligatureSpaceA, .cluster = 0, .xAdvance = 116}));
     CHECK_EQUAL(differenceWithoutOffsets(spaces, spaceFont, u"\u2003A"), "");
+}
+
+// A ligature lookup may apply only in a run holding a first component and a second (HarfBuzz's digest_second): fi
+// needs both f and i; it may start at f, never at i.
+TEST(ligatureLookupNeedsASecondComponent) {
+    const test::OpenedFont font = ligatureFont({fiLigature()});
+    const text::SubstitutionLookup lookup = test::lookupOf(font, 0);
+    CHECK(lookup.mayStartAt(letterF));
+    CHECK(!lookup.mayStartAt(letterI));
+    CHECK(lookup.mayApplyIn(digestOf({letterF, letterI})));
+    CHECK(!lookup.mayApplyIn(digestOf({letterF, letterA})));
+    CHECK(!lookup.mayApplyIn(digestOf({letterI})));
+}
+
+// A ligature of one component needs no second glyph, so a run of its first alone lets the lookup through.
+TEST(ligatureOfOneNeedsNoSecond) {
+    const test::OpenedFont font = ligatureFont({ligatures(letterA, {{.glyph = ligatureFi}})});
+    CHECK(test::lookupOf(font, 0).mayApplyIn(digestOf({letterA})));
+}
+
+// Components an earlier lookup made ligate though the run started without them: A to f before fi in a run of A i,
+// A to i before fi in a run of f A.
+TEST(ligatureOfGlyphsAnEarlierLookupMade) {
+    const auto aTo = [](std::uint16_t glyph) {
+        return test::LayoutLookup{
+            .type = test::gsubType::single,
+            .subtables = {test::singleSubstFormat1(test::coverageFormat1({letterA}), glyph - letterA)}};
+    };
+    const test::OpenedFont first = ligatureFont({aTo(letterF), fiLigature()});
+    text::Shaper firstMade = first.latinShaper();
+    CHECK(glyphsOf(shaped(firstMade, std::u16string_view(u"Ai"))) == (std::vector<std::uint16_t>{ligatureFi}));
+    CHECK_EQUAL(differenceWithoutOffsets(firstMade, first, u"Ai"), "");
+    const test::OpenedFont second = ligatureFont({aTo(letterI), fiLigature()});
+    text::Shaper secondMade = second.latinShaper();
+    CHECK(glyphsOf(shaped(secondMade, std::u16string_view(u"fA"))) == (std::vector<std::uint16_t>{ligatureFi}));
+    CHECK_EQUAL(differenceWithoutOffsets(secondMade, second, u"fA"), "");
 }
 
 // HarfBuzz matches at most HB_MAX_CONTEXT_LENGTH components, 64: 64 f's ligate, 65 do not.

@@ -59,7 +59,9 @@ bool sequencesFit(base::ByteView subtable, std::uint32_t covered, std::uint16_t 
 
 SubstitutionSubtable::SubstitutionSubtable(base::ByteView table, Coverage coverage, std::uint16_t lookupType,
                                            std::uint16_t format, std::uint16_t numGlyphs)
-    : table(table), coverage(coverage), lookupType(lookupType), format(format), numGlyphs(numGlyphs) {}
+    : table(table), coverage(coverage), lookupType(lookupType), format(format), numGlyphs(numGlyphs) {
+    coverage.addTo(covered);
+}
 
 std::expected<SubstitutionSubtable, FontError>
 SubstitutionSubtable::read(base::ByteView subtable, std::uint16_t lookupType, std::uint16_t numGlyphs) {
@@ -97,6 +99,9 @@ SubstitutionSubtable::read(base::ByteView subtable, std::uint16_t lookupType, st
 // not made, so the next subtable is asked, where HarfBuzz would give that glyph: nothing after shaping then meets a
 // glyph the font lacks (rule 9).
 std::optional<Replacement> SubstitutionSubtable::replacementFor(std::uint16_t glyph) const {
+    if (!covered.mayHave(glyph)) {
+        return std::nullopt;
+    }
     const std::optional<std::uint32_t> index = coverage.indexOf(glyph);
     if (!index) {
         return std::nullopt;
@@ -135,7 +140,19 @@ std::expected<std::vector<Subtable>, FontError> readEach(const Lookup& lookup, a
 SubstitutionLookup::SubstitutionLookup(const Lookup& lookup, std::vector<SubstitutionSubtable> subtables,
                                        std::vector<LigatureSubtable> ligatureSubtables)
     : lookupFlag(lookup.flag), filteringSet(lookup.markFilteringSet), subtables(std::move(subtables)),
-      ligatures(std::move(ligatureSubtables)), ligatureLookup(lookup.type == substitutionType::ligature) {}
+      ligatures(std::move(ligatureSubtables)), ligatureLookup(lookup.type == substitutionType::ligature) {
+    for (const SubstitutionSubtable& subtable : this->subtables) {
+        covered.unite(subtable.coveredGlyphs());
+    }
+    if (!ligatureLookup) {
+        return;
+    }
+    seconds = GlyphDigest();
+    for (const LigatureSubtable& subtable : ligatures) {
+        covered.unite(subtable.coveredGlyphs());
+        seconds.unite(subtable.secondGlyphs());
+    }
+}
 
 std::expected<SubstitutionLookup, FontError> SubstitutionLookup::read(const Lookup& lookup, std::uint16_t numGlyphs) {
     if (lookup.type == substitutionType::ligature) {

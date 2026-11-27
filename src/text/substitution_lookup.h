@@ -3,6 +3,7 @@
 #include "base/byte_view.h"
 #include "text/coverage.h"
 #include "text/font_error.h"
+#include "text/glyph_digest.h"
 #include "text/layout_table.h"
 #include "text/ligature_subtable.h"
 
@@ -57,7 +58,13 @@ public:
                                                                std::uint16_t numGlyphs);
 
     // What the subtable puts in the glyph's place; nothing when it does not cover it, and the next subtable is asked.
+    // The digest answers first, as HarfBuzz's hb_applicable_t::apply, so most uncovered glyphs cost no search.
     std::optional<Replacement> replacementFor(std::uint16_t glyph) const;
+
+    // The glyphs it may cover: its Coverage's digest.
+    const GlyphDigest& coveredGlyphs() const {
+        return covered;
+    }
 
 private:
     SubstitutionSubtable(base::ByteView table, Coverage coverage, std::uint16_t lookupType, std::uint16_t format,
@@ -65,6 +72,7 @@ private:
 
     base::ByteView table;
     Coverage coverage;
+    GlyphDigest covered;
     std::uint16_t lookupType = 0;
     std::uint16_t format = 0;
     std::uint16_t numGlyphs = 0;
@@ -80,6 +88,18 @@ public:
 
     // A single or multiple substitution's replacement of the glyph; nothing in a ligature lookup.
     std::optional<Replacement> replacementFor(std::uint16_t glyph) const;
+
+    // False when no glyph of a run whose glyphs the digest holds can start a match: none is covered, or, in a
+    // ligature lookup, none can be a ligature's second component. The lookup is then skipped whole, as in HarfBuzz's
+    // hb_ot_map_t::apply.
+    bool mayApplyIn(const GlyphDigest& run) const {
+        return covered.mayIntersect(run) && seconds.mayIntersect(run);
+    }
+
+    // False when no subtable covers the glyph, which the lookup's pass then steps past (HarfBuzz's apply_forward).
+    bool mayStartAt(std::uint16_t glyph) const {
+        return covered.mayHave(glyph);
+    }
 
     // Whether it is a ligature lookup, whose subtables are ligatureSubtables().
     bool makesLigatures() const {
@@ -106,6 +126,9 @@ private:
 
     std::uint16_t lookupFlag = 0;
     std::uint16_t filteringSet = 0;
+    // Its subtables' digests joined; the ligatures' second components, every glyph in other lookups.
+    GlyphDigest covered;
+    GlyphDigest seconds = GlyphDigest::full();
     std::vector<SubstitutionSubtable> subtables;
     std::vector<LigatureSubtable> ligatures;
     bool ligatureLookup = false;

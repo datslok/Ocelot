@@ -24,6 +24,7 @@ namespace {
 
 using test::clustersOf;
 using test::differenceWithoutOffsets;
+using test::digestOf;
 using test::glyphsOf;
 using test::shaped;
 
@@ -161,6 +162,34 @@ TEST(substitutionLookupsRunInOrder) {
     text::Shaper shaper = font.latinShaper();
     CHECK(glyphsOf(shaped(shaper, std::u16string_view(u"AB"))) == (std::vector<std::uint16_t>{unmapped, unmapped}));
     CHECK_EQUAL(differenceWithoutOffsets(shaper, font, u"AB"), "");
+}
+
+// A lookup sees glyphs an earlier one made, though the run started without them: A to B, then B to the unmapped glyph,
+// in a run of A alone (the run's digest made again after each pass).
+TEST(substitutionSeesGlyphsAnEarlierLookupMade) {
+    const auto toUnmapped = test::singleSubstFormat2(test::coverageFormat1({letterB}), {unmapped});
+    const test::OpenedFont font =
+        substitutionFont({.lookups = {singleLookup({letterA}, 1), {.type = single, .subtables = {toUnmapped}}}});
+    text::Shaper shaper = font.latinShaper();
+    CHECK(glyphsOf(shaped(shaper, std::u16string_view(u"A"))) == (std::vector<std::uint16_t>{unmapped}));
+    CHECK(glyphsOf(shaped(shaper, std::u16string_view(u"AA"))) == (std::vector<std::uint16_t>{unmapped, unmapped}));
+    CHECK_EQUAL(differenceWithoutOffsets(shaper, font, u"A"), "");
+}
+
+// A lookup's digest joins its subtables': it may start at A or B, the two subtables', not at the space; it may apply
+// in a run holding either, not in one of spaces or an empty one.
+TEST(substitutionLookupDigest) {
+    const auto toUnmapped = test::singleSubstFormat2(test::coverageFormat1({letterB}), {unmapped});
+    const auto aToB = test::singleSubstFormat1(test::coverageFormat1({letterA}), 1);
+    const test::OpenedFont font = substitutionFont({.lookups = {{.type = single, .subtables = {aToB, toUnmapped}}}});
+    const text::SubstitutionLookup lookup = test::lookupOf(font, 0);
+    CHECK(lookup.mayStartAt(letterA));
+    CHECK(lookup.mayStartAt(letterB));
+    CHECK(!lookup.mayStartAt(space));
+    CHECK(lookup.mayApplyIn(digestOf({space, letterA})));
+    CHECK(lookup.mayApplyIn(digestOf({letterB})));
+    CHECK(!lookup.mayApplyIn(digestOf({space})));
+    CHECK(!lookup.mayApplyIn(digestOf({})));
 }
 
 // A pass moves past what it made, never rereading it: A to A A stops there.
