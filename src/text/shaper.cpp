@@ -227,7 +227,8 @@ void Shaper::position(std::vector<ShapedGlyph>& out) const {
         out.push_back({
             .glyph = glyph.glyph,
             .cluster = glyph.cluster,
-            .xAdvance = glyph.fallbackSpace ? fallbackSpaceAdvance(glyph.codePoint) : advanceOf(glyph.glyph),
+            .xAdvance =
+                glyph.fallbackSpace && !glyph.ligated ? fallbackSpaceAdvance(glyph.codePoint) : advanceOf(glyph.glyph),
         });
     }
 }

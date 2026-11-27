@@ -36,11 +36,62 @@ Step stepAt(const ShapingGlyph& glyph, std::uint16_t component, const Substituti
     return passedOver ? Step::Skip : Step::Fail;
 }
 
-// Where each of the ligature's components after the first stands, the first at index (match_input); false when one is
-// not found before the run ends.
+// Whether a later component may come from where it stands (match_input: "Ligatures cannot be formed across glyphs
+// attached to different components of previous ligatures"). When the first component is inside an earlier ligature,
+// each later one must be inside the same component of it, unless that ligature, the last glyph written of its id that
+// is the ligature itself, is one the lookup skips (harfbuzz issue 545); else a later one inside a ligature must be
+// inside the first component's own.
+class ComponentCheck {
+public:
+    explicit ComponentCheck(const ShapingGlyph& first)
+        : firstId(ligatureId(first)), firstComponent(ligatureComponent(first)) {}
+
+    bool allows(const ShapingGlyph& glyph, std::span<const ShapingGlyph> written, const SubstitutionLookup& lookup,
+                const GlyphDefinitions& definitions) {
+        const std::uint8_t id = ligatureId(glyph);
+        const std::uint8_t component = ligatureComponent(glyph);
+        if (firstId == 0 || firstComponent == 0) {
+            return id == 0 || component == 0 || id == firstId;
+        }
+        if (id == firstId && component == firstComponent) {
+            return true;
+        }
+        if (base == Base::NotChecked) {
+            base = ligatureSkipped(written, lookup, definitions) ? Base::MaySkip : Base::MayNotSkip;
+        }
+        return base == Base::MaySkip;
+    }
+
+private:
+    enum class Base {
+        NotChecked,
+        MayNotSkip,
+        MaySkip,
+    };
+
+    bool ligatureSkipped(std::span<const ShapingGlyph> written, const SubstitutionLookup& lookup,
+                         const GlyphDefinitions& definitions) const {
+        for (auto glyph = written.rbegin(); glyph != written.rend() && ligatureId(*glyph) == firstId; ++glyph) {
+            if (ligatureComponent(*glyph) == 0) {
+                return definitions.skips(glyph->glyph, glyph->properties, lookup.flag(), lookup.markFilteringSet());
+            }
+        }
+        return false;
+    }
+
+    std::uint8_t firstId = 0;
+    std::uint8_t firstComponent = 0;
+    Base base = Base::NotChecked;
+};
+
+// Where each of the ligature's components after the first stands, the first at index (match_input), and how many
+// components they stand for together; false when one is not found before the run ends, or may not be taken.
 bool matchComponents(std::span<const ShapingGlyph> glyphs, std::size_t index, const Ligature& ligature,
-                     const SubstitutionLookup& lookup, const GlyphDefinitions& definitions, Positions& positions) {
+                     const SubstitutionLookup& lookup, const GlyphDefinitions& definitions,
+                     std::span<const ShapingGlyph> written, Positions& positions, unsigned& totalComponents) {
+    ComponentCheck check(glyphs[index]);
     positions[0] = index;
+    totalComponents = componentCount(glyphs[index]);
     std::size_t at = index;
     for (std::uint16_t component = 1; component < ligature.componentCount(); ++component) {
         Step step = Step::Skip;
@@ -50,10 +101,11 @@ bool matchComponents(std::span<const ShapingGlyph> glyphs, std::size_t index, co
             }
             step = stepAt(glyphs[at], ligature.component(component), lookup, definitions);
         }
-        if (step == Step::Fail) {
+        if (step == Step::Fail || !check.allows(glyphs[at], written, lookup, definitions)) {
             return false;
         }
         positions[component] = at;
+        totalComponents += componentsInLigation(glyphs[at]);
     }
     return true;
 }
@@ -77,20 +129,84 @@ void mergeClusters(std::span<ShapingGlyph> glyphs, std::size_t start, std::size_
     }
 }
 
-// The ligature made at its matched positions (ligate_input): clusters merged, its glyph in the first component's
-// place, the glyphs passed over between components kept after it in order, the components gone. Ligated, it is no
-// fallback space to size (_hb_ot_shape_fallback_spaces asks it was not). The place after its last component.
+// The component a mark that followed component `component` of a glyph standing for `glyphComponents` follows in the
+// new ligature, components so far counted (ligate_input): its own when it had one, else the glyph's last.
+unsigned renumbered(unsigned component, unsigned glyphComponents, unsigned componentsSoFar) {
+    if (component == 0) {
+        component = glyphComponents;
+    }
+    return componentsSoFar - glyphComponents + std::min(component, glyphComponents);
+}
+
+// What the ligature is (ligate_input, harfbuzz issue 1109): of a base glyph and marks, a base glyph still, which marks
+// after may attach to; of marks, a mark keeping its own id and component, so it can sit on an earlier ligature; else a
+// ligature, given a new id.
+enum class Kind {
+    OfBaseAndMarks,
+    OfMarks,
+    Ligature,
+};
+
+Kind kindOf(std::span<const ShapingGlyph> glyphs, const Positions& positions, std::size_t count) {
+    for (std::size_t component = 1; component < count; ++component) {
+        if (glyphs[positions[component]].properties.glyphClass != GlyphClass::Mark) {
+            return Kind::Ligature;
+        }
+    }
+    switch (glyphs[positions[0]].properties.glyphClass) {
+    case GlyphClass::Base:
+        return Kind::OfBaseAndMarks;
+    case GlyphClass::Mark:
+        return Kind::OfMarks;
+    default:
+        return Kind::Ligature;
+    }
+}
+
+// The ligature made at its matched positions (ligate_input): clusters merged; its glyph in the first component's
+// place, ligated, a ligature by class without GDEF's when it is one; the glyphs passed over between components kept
+// after it in order, each mark numbered by the component it follows; the components gone; then the marks after it
+// that followed its last component, when that was a ligature, numbered as its. The place after its last component.
+// HarfBuzz also reads the first character's General_Category as Lo where it was Mn, for mark placement (piece 5).
 std::size_t ligate(std::vector<ShapingGlyph>& glyphs, const Positions& positions, const Ligature& ligature,
-                   std::vector<ShapingGlyph>& written, const GlyphDefinitions& definitions) {
+                   unsigned totalComponents, std::vector<ShapingGlyph>& written, const GlyphDefinitions& definitions,
+                   LigatureIds& ids) {
     const std::size_t count = ligature.componentCount();
     const std::size_t end = positions[count - 1] + 1;
     mergeClusters(glyphs, positions[0], end);
-    ShapingGlyph made = substituted(glyphs[positions[0]], ligature.glyph(), definitions);
-    made.fallbackSpace = false;
-    written.push_back(made);
+    const Kind kind = kindOf(glyphs, positions, count);
+    const bool isLigature = kind == Kind::Ligature;
+    const std::uint8_t id = isLigature ? ids.next() : 0;
+    ShapingGlyph& first = glyphs[positions[0]];
+    std::uint8_t lastId = ligatureId(first);
+    unsigned lastComponents = componentCount(first);
+    unsigned componentsSoFar = lastComponents;
+    if (isLigature) {
+        setLigature(first, id, totalComponents);
+    }
+    const GlyphClass guess = isLigature ? GlyphClass::Ligature : GlyphClass::Unlisted;
+    written.push_back(substituted(first, ligature.glyph(), definitions, Made::Ligated, guess));
     for (std::size_t component = 1; component < count; ++component) {
         for (std::size_t between = positions[component - 1] + 1; between < positions[component]; ++between) {
-            written.push_back(glyphs[between]);
+            ShapingGlyph& passed = glyphs[between];
+            if (isLigature) {
+                const unsigned number = renumbered(ligatureComponent(passed), lastComponents, componentsSoFar);
+                setLigatureComponent(passed, id, number);
+            }
+            written.push_back(passed);
+        }
+        const ShapingGlyph& taken = glyphs[positions[component]];
+        lastId = ligatureId(taken);
+        lastComponents = componentsInLigation(taken);
+        componentsSoFar += lastComponents;
+    }
+    if (kind != Kind::OfMarks && lastId != 0) {
+        for (std::size_t after = end; after < glyphs.size() && ligatureId(glyphs[after]) == lastId; ++after) {
+            const unsigned component = ligatureComponent(glyphs[after]);
+            if (component == 0) {
+                break;
+            }
+            setLigatureComponent(glyphs[after], id, renumbered(component, lastComponents, componentsSoFar));
         }
     }
     return end;
@@ -102,8 +218,9 @@ std::size_t ligate(std::vector<ShapingGlyph>& glyphs, const Positions& positions
 // nothing, as HarfBuzz reads it.
 std::optional<std::size_t> makeLigature(const SubstitutionLookup& lookup, std::vector<ShapingGlyph>& glyphs,
                                         std::size_t index, std::vector<ShapingGlyph>& written,
-                                        const GlyphDefinitions& definitions) {
+                                        const GlyphDefinitions& definitions, LigatureIds& ids) {
     Positions positions{};
+    unsigned totalComponents = 0;
     for (const LigatureSubtable& subtable : lookup.ligatureSubtables()) {
         const std::optional<LigatureSet> set = subtable.setFor(glyphs[index].glyph);
         if (!set) {
@@ -118,8 +235,8 @@ std::optional<std::size_t> makeLigature(const SubstitutionLookup& lookup, std::v
             if (ligature.componentCount() == 0 || ligature.componentCount() > maxComponents) {
                 continue;
             }
-            if (matchComponents(glyphs, index, ligature, lookup, definitions, positions)) {
-                return ligate(glyphs, positions, ligature, written, definitions);
+            if (matchComponents(glyphs, index, ligature, lookup, definitions, written, positions, totalComponents)) {
+                return ligate(glyphs, positions, ligature, totalComponents, written, definitions, ids);
             }
         }
     }

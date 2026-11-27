@@ -4,6 +4,7 @@
 #include "test.h"
 
 #include "text/layout_table.h"
+#include "text/ligation.h"
 #include "text/shaper.h"
 
 #include <array>
@@ -165,9 +166,9 @@ TEST(ligatureAndGraphemeJoiner) {
     text::Shaper passing = substitutingShaper(repeated);
     CHECK(glyphsOf(shaped(passing, std::u16string_view(u"A\u0301\u034F\u0301"))).size() == 3);
     CHECK(glyphsOf(shaped(passing, std::u16string_view(u"A\u0301\u034Fi"))).size() == 3);
-    // The acute and i ligate to a glyph HarfBuzz classes a ligature, and so keeps its advance: compared with
-    // classes after ligatures (roadmap 3c4).
-    CHECK_EQUAL(differenceWithSubstitutions(passing, repeated, u"A\u0301\u034F\u0301"), "");
+    for (std::u16string_view run : {u"A\u0301\u034F\u0301", u"A\u0301\u034Fi"}) {
+        CHECK_EQUAL(differenceWithSubstitutions(passing, repeated, run), "");
+    }
 }
 
 // A tag character, default-ignorable but hidden, blocks; here the font has no glyph for it.
@@ -248,4 +249,169 @@ TEST(brokenLigatureLookupDropped) {
         CHECK(glyphsOf(shaped(shaper, std::u16string_view(u"fii"))) ==
               (std::vector<std::uint16_t>{letterA, letterI, letterI}));
     }
+}
+
+namespace {
+
+// A single substitution of the glyph to the unused ligature glyph 17, by a lookup of this flag: whether it runs shows
+// whether the flag skips the glyph, so which class it has.
+test::LayoutLookup probeLookup(std::uint16_t glyph, std::uint16_t flag) {
+    return {.type = test::gsubType::single,
+            .flag = flag,
+            .subtables = {test::singleSubstFormat2(test::coverageFormat1({glyph}), {ligatureLong})}};
+}
+
+} // namespace
+
+// Without GDEF, a ligature's class is HarfBuzz's guess (ligate_input): of letters, or of a mark and a letter, a
+// ligature, which a lookup ignoring ligatures passes over and which keeps its advance; of a base glyph and marks, a
+// base glyph still; of marks, a mark, zeroed.
+TEST(ligatureClassesWithoutGdef) {
+    const test::OpenedFont letters =
+        ligatureFont({fiLigature(), probeLookup(ligatureFi, text::lookupFlag::ignoreLigatures)});
+    text::Shaper fromLetters = substitutingShaper(letters);
+    CHECK(glyphsOf(shaped(fromLetters, std::u16string_view(u"fi"))) == (std::vector<std::uint16_t>{ligatureFi}));
+    CHECK_EQUAL(differenceWithSubstitutions(fromLetters, letters, u"fi"), "");
+    const test::OpenedFont markAndLetter =
+        ligatureFont({ligatures(acute, {{.glyph = ligatureFi, .laterComponents = {letterI}}})});
+    text::Shaper fromMarkAndLetter = substitutingShaper(markAndLetter);
+    const auto ligated = shaped(fromMarkAndLetter, std::u16string_view(u"A\u0301i"));
+    REQUIRE(ligated.size() == 2);
+    CHECK_EQUAL(ligated[1].xAdvance, 112);
+    CHECK_EQUAL(differenceWithSubstitutions(fromMarkAndLetter, markAndLetter, u"A\u0301i"), "");
+    const test::OpenedFont baseAndMark = ligatureFont({
+        ligatures(letterA, {{.glyph = ligatureSpaceA, .laterComponents = {acute}}}),
+        probeLookup(ligatureSpaceA, text::lookupFlag::ignoreLigatures),
+    });
+    text::Shaper fromBaseAndMark = substitutingShaper(baseAndMark);
+    CHECK(glyphsOf(shaped(fromBaseAndMark, std::u16string_view(u"A\u0301"))) ==
+          (std::vector<std::uint16_t>{ligatureLong}));
+    CHECK_EQUAL(differenceWithSubstitutions(fromBaseAndMark, baseAndMark, u"A\u0301"), "");
+    const test::OpenedFont marks =
+        ligatureFont({ligatures(graveBelow, {{.glyph = ligatureOfMarks, .laterComponents = {acute}}})});
+    text::Shaper fromMarks = substitutingShaper(marks);
+    const auto markLigature = shaped(fromMarks, std::u16string_view(u"A\u0316\u0301"));
+    REQUIRE(markLigature.size() == 2);
+    CHECK_EQUAL(markLigature[1].xAdvance, 0);
+    CHECK_EQUAL(differenceWithSubstitutions(fromMarks, marks, u"A\u0316\u0301"), "");
+}
+
+// With GDEF's classes, the ligature takes its own: fi a mark there, zeroed.
+TEST(ligatureTakesGdefClass) {
+    const test::OpenedFont font = test::gsubFont({
+        .characters = {U'f', U'i', U'l', 0x0301, 0x0316, 0x200D, 0x200C, 0x034F, U' ', 0x200B, U'A'},
+        .extraGlyphs = 6,
+        .lookups = {fiLigature()},
+        .gdef =
+            test::gdefTable({.glyphClassDef = test::classDefFormat1(letterF, {1, 1, 1, 3, 3, 1, 1, 1, 1, 1, 1, 3})}),
+    });
+    text::Shaper shaper = substitutingShaper(font);
+    const auto glyphs = shaped(shaper, std::u16string_view(u"Afi"));
+    REQUIRE(glyphs.size() == 2);
+    CHECK_EQUAL(glyphs[1].xAdvance, 0);
+    CHECK_EQUAL(differenceWithSubstitutions(shaper, font, u"Afi"), "");
+}
+
+// A multiple substitution of a ligature makes base glyphs (MultipleSubst's klass): f out of fi, which a lookup ignoring
+// base glyphs then passes over.
+TEST(multipleSubstitutionOfLigatureMakesBases) {
+    const test::OpenedFont font = ligatureFont({
+        fiLigature(),
+        {.type = test::gsubType::multiple,
+         .subtables = {test::multipleSubstFormat1(test::coverageFormat1({ligatureFi}), {{letterF, letterI}})}},
+        probeLookup(letterF, text::lookupFlag::ignoreBaseGlyphs),
+    });
+    text::Shaper shaper = substitutingShaper(font);
+    CHECK(glyphsOf(shaped(shaper, std::u16string_view(u"fi"))) == (std::vector<std::uint16_t>{letterF, letterI}));
+    CHECK_EQUAL(differenceWithSubstitutions(shaper, font, u"fi"), "");
+}
+
+// A mark inside an earlier ligature belongs to it (match_input): A cannot take the acute fi was made around, past fi
+// (ignored as a ligature), but takes an acute of its own.
+TEST(ligatureNeverTakesAnotherLigaturesMark) {
+    const test::OpenedFont font = ligatureFont({
+        fiLigature(text::lookupFlag::ignoreMarks),
+        ligatures(letterA, {{.glyph = ligatureSpaceA, .laterComponents = {acute}}}, text::lookupFlag::ignoreLigatures),
+    });
+    text::Shaper shaper = substitutingShaper(font);
+    CHECK(glyphsOf(shaped(shaper, std::u16string_view(u"Af\u0301i"))) ==
+          (std::vector<std::uint16_t>{letterA, ligatureFi, acute}));
+    CHECK_EQUAL(glyphsOf(shaped(shaper, std::u16string_view(u"A\u0301fi"))).front(), ligatureSpaceA);
+    for (std::u16string_view run : {u"Af\u0301i", u"A\u0301fi"}) {
+        CHECK_EQUAL(differenceWithSubstitutions(shaper, font, run), "");
+    }
+}
+
+// Marks on two components of ffi ligate only when ffi is ignored by the lookup (harfbuzz issue 545); on one component
+// they ligate either way. Each mark knows its component by the components before it.
+TEST(ligatureOfMarksOnComponents) {
+    const test::LayoutLookup ffi = ligatures(letterF, {{.glyph = ligatureFfi, .laterComponents = {letterF, letterI}}},
+                                             text::lookupFlag::ignoreMarks);
+    // Grave below before acute, the order HarfBuzz sorts adjacent marks into (classes 220, 230).
+    const test::LayoutLookup marksJoined =
+        ligatures(graveBelow, {{.glyph = ligatureOfMarks, .laterComponents = {acute}}});
+    const test::OpenedFont strict = ligatureFont({ffi, marksJoined});
+    text::Shaper refusing = substitutingShaper(strict);
+    CHECK(glyphsOf(shaped(refusing, std::u16string_view(u"f\u0316f\u0301i"))) ==
+          (std::vector<std::uint16_t>{ligatureFfi, graveBelow, acute}));
+    CHECK(glyphsOf(shaped(refusing, std::u16string_view(u"f\u0316\u0301fi"))) ==
+          (std::vector<std::uint16_t>{ligatureFfi, ligatureOfMarks}));
+    const test::OpenedFont lenient = ligatureFont({
+        ffi,
+        ligatures(graveBelow, {{.glyph = ligatureOfMarks, .laterComponents = {acute}}},
+                  text::lookupFlag::ignoreLigatures),
+    });
+    text::Shaper allowing = substitutingShaper(lenient);
+    CHECK(glyphsOf(shaped(allowing, std::u16string_view(u"f\u0316f\u0301i"))) ==
+          (std::vector<std::uint16_t>{ligatureFfi, ligatureOfMarks}));
+    for (std::u16string_view run : {u"f\u0316f\u0301i", u"f\u0316\u0301fi", u"f\u0301f\u0316i"}) {
+        CHECK_EQUAL(differenceWithSubstitutions(refusing, strict, run), "");
+        CHECK_EQUAL(differenceWithSubstitutions(allowing, lenient, run), "");
+    }
+}
+
+// HarfBuzz's ligature ids (_hb_allocate_lig_id): the low three bits of the run's 8-bit serial, counted up, neither ever
+// 0: 1 to 7, then 1 to 7 again, the serial passing over every multiple of 8, and 0 when it wraps.
+TEST(ligatureIdsCycle) {
+    text::LigatureIds ids;
+    std::vector<std::uint8_t> first;
+    for (int count = 0; count < 16; ++count) {
+        first.push_back(ids.next());
+    }
+    CHECK(first == (std::vector<std::uint8_t>{1, 2, 3, 4, 5, 6, 7, 1, 2, 3, 4, 5, 6, 7, 1, 2}));
+    bool anyZero = false;
+    for (int count = 0; count < 1000; ++count) {
+        anyZero = anyZero || ids.next() == 0;
+    }
+    CHECK(!anyZero);
+}
+
+// The search for the ligature a mark belongs to passes back over that ligature's other marks to the ligature itself:
+// of two grave belows on ffi's first component, the second joins the acute on its second, as ffi is ignored.
+TEST(ligatureOfMarksFindsTheirLigature) {
+    const test::OpenedFont font = ligatureFont({
+        ligatures(letterF, {{.glyph = ligatureFfi, .laterComponents = {letterF, letterI}}},
+                  text::lookupFlag::ignoreMarks),
+        ligatures(graveBelow, {{.glyph = ligatureOfMarks, .laterComponents = {acute}}},
+                  text::lookupFlag::ignoreLigatures),
+    });
+    text::Shaper shaper = substitutingShaper(font);
+    CHECK(glyphsOf(shaped(shaper, std::u16string_view(u"f\u0316\u0316f\u0301i"))) ==
+          (std::vector<std::uint16_t>{ligatureFfi, graveBelow, ligatureOfMarks}));
+    CHECK_EQUAL(differenceWithSubstitutions(shaper, font, u"f\u0316\u0316f\u0301i"), "");
+}
+
+// A ligature whose last component is a ligature takes over the marks after it that belonged to that one: the grave
+// below fi was made around belongs to ffi once f and fi join, so a lookup ignoring ffi joins it to the acute.
+TEST(ligatureTakesOverMarksAfterIt) {
+    const test::OpenedFont font = ligatureFont({
+        fiLigature(text::lookupFlag::ignoreMarks),
+        ligatures(letterF, {{.glyph = ligatureFfi, .laterComponents = {ligatureFi}}}),
+        ligatures(graveBelow, {{.glyph = ligatureOfMarks, .laterComponents = {acute}}},
+                  text::lookupFlag::ignoreLigatures),
+    });
+    text::Shaper shaper = substitutingShaper(font);
+    CHECK(glyphsOf(shaped(shaper, std::u16string_view(u"ff\u0316i\u0301"))) ==
+          (std::vector<std::uint16_t>{ligatureFfi, ligatureOfMarks}));
+    CHECK_EQUAL(differenceWithSubstitutions(shaper, font, u"ff\u0316i\u0301"), "");
 }
