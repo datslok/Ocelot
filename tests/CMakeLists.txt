@@ -96,6 +96,7 @@ add_executable(tests
     gsub_font.cpp
     substitution_test.cpp
     glyph_matcher_test.cpp
+    context_match_test.cpp
     ligature_test.cpp
     context_subtable_test.cpp
     nested_lookup_test.cpp

@@ -19,6 +19,7 @@ add_library(text STATIC
     context_subtable.cpp
     substitution_lookup.cpp
     glyph_matcher.cpp
+    context_match.cpp
     ligation.cpp
     substitution.cpp
     grapheme_clusters.cpp

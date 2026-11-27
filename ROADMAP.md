@@ -136,9 +136,9 @@ Milestone: a paragraph in a system font, crisp at any size.
     - [x] 4b. Reading types 5 and 6, all three formats each; every lookup a rule names read too
       - [x] 4b1. A context subtable reader of all six formats, checked whole; hand-built fonts, DejaVu against fontTools
       - [x] 4b2. Lookups kept by index, the ones records name read from a work list; every system face reads
-    - [ ] 4c. Matching: input as ligatures, backtrack on the output, lookahead on the input; first rule wins
+    - [x] 4c. Matching: input as ligatures, backtrack on the output, lookahead on the input; first rule wins
       - [x] 4c1. One input matcher for ligatures and rules (`match_input`), out of `ligation.cpp`; results unchanged
-      - [ ] 4c2. A rule matched: input, lookahead, backtrack (`context_match`'s skipping); first rule of a set wins
+      - [x] 4c2. A rule matched: input, lookahead, backtrack (`context_match`'s skipping); first rule of a set wins
     - [ ] 4d. Nested lookups under their own flag, HarfBuzz's length changes, nesting 64, a work budget
     - [ ] 4e. Digests; tests against HarfBuzz on every face; measured by `bench-shaping`
   - [ ] 5. GPOS mark attachment (`mark`, `mkmk`), HarfBuzz's fallback placement, composing marks the font has
