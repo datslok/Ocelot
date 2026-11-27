@@ -181,9 +181,11 @@ TEST(multipleSubstitutionDeletes) {
     const auto last = shaped(shaper, std::u16string_view(u"BA"));
     CHECK(glyphsOf(last) == (std::vector<std::uint16_t>{letterB}));
     CHECK(clustersOf(last) == (std::vector<std::uint32_t>{0}));
+    const auto middle = shaped(shaper, std::u16string_view(u"BAB"));
+    CHECK(clustersOf(middle) == (std::vector<std::uint32_t>{0, 2}));
     const auto withMark = shaped(shaper, std::u16string_view(u"BÁB"));
     CHECK(clustersOf(withMark) == (std::vector<std::uint32_t>{0, 1, 3}));
-    for (std::u16string_view run : {u"ABB", u"BA", u"BÁB", u"ÁB", u"A"}) {
+    for (std::u16string_view run : {u"ABB", u"BA", u"BAB", u"BÁB", u"ÁB", u"A"}) {
         CHECK_EQUAL(differenceFromHarfBuzz(shaper, font, run), "");
     }
 }
@@ -334,4 +336,52 @@ TEST(brokenSubstitutionLookupDropped) {
         text::Shaper shaper = substitutingShaper(font);
         CHECK(glyphsOf(shaped(shaper, std::u16string_view(u"AB"))) == (std::vector<std::uint16_t>{letterB, letterB}));
     }
+}
+
+// HarfBuzz's cap on a run's growth (HB_BUFFER_MAX_LEN_FACTOR, HB_BUFFER_MAX_LEN_MIN): 512 glyphs a character, at
+// least 65536. 64 A's each made 1024 reach the cap exactly and are made, then substituted again.
+TEST(substitutionGrowsToCap) {
+    const test::OpenedFont font = substitutionFont(
+        {.lookups = {multipleLookup(letterA, std::vector<std::uint16_t>(1024, letterA)), singleLookup({letterA}, 1)}});
+    text::Shaper shaper = substitutingShaper(font);
+    const auto glyphs = shaped(shaper, std::u16string(64, u'A'));
+    REQUIRE(glyphs.size() == 65536);
+    CHECK_EQUAL(glyphs.back().glyph, letterB);
+    CHECK_EQUAL(glyphs.back().cluster, 63u);
+}
+
+// The cap grows with the run past 128 characters: 129 A's may become 129 x 512, not 129 x 513.
+TEST(substitutionCapGrowsWithRun) {
+    const test::OpenedFont atCap =
+        substitutionFont({.lookups = {multipleLookup(letterA, std::vector<std::uint16_t>(512, letterA))}});
+    text::Shaper reaching = substitutingShaper(atCap);
+    CHECK_EQUAL(shaped(reaching, std::u16string(129, u'A')).size(), 129u * 512u);
+    const test::OpenedFont pastCap =
+        substitutionFont({.lookups = {multipleLookup(letterA, std::vector<std::uint16_t>(513, letterA))}});
+    text::Shaper passing = substitutingShaper(pastCap);
+    CHECK_EQUAL(shaped(passing, std::u16string(129, u'A')).size(), 129u);
+}
+
+// A lookup that would pass the cap is undone whole, and no later lookup runs: one glyph more than the cap leaves the
+// A's as they were.
+TEST(substitutionPastCapUndone) {
+    const test::OpenedFont font = substitutionFont(
+        {.lookups = {multipleLookup(letterA, std::vector<std::uint16_t>(1025, letterA)), singleLookup({letterA}, 1)}});
+    text::Shaper shaper = substitutingShaper(font);
+    const auto glyphs = shaped(shaper, std::u16string(64, u'A'));
+    CHECK(glyphsOf(glyphs) == std::vector<std::uint16_t>(64, letterA));
+}
+
+// Undone means as before the lookup, clusters too: A deleted at the run's start would give its cluster forward to the
+// B after it, but the B's then pass the cap, so the B keeps its own.
+TEST(substitutionPastCapKeepsClusters) {
+    const auto deleteA = test::multipleSubstFormat1(test::coverageFormat1({letterA}), {{}});
+    const auto growB =
+        test::multipleSubstFormat1(test::coverageFormat1({letterB}), {std::vector<std::uint16_t>(1000, letterB)});
+    const test::OpenedFont font = substitutionFont({.lookups = {{.type = multiple, .subtables = {deleteA, growB}}}});
+    text::Shaper shaper = substitutingShaper(font);
+    const auto glyphs = shaped(shaper, u"A" + std::u16string(66, u'B'));
+    REQUIRE(glyphs.size() == 67);
+    CHECK_EQUAL(glyphs[0].glyph, letterA);
+    CHECK_EQUAL(glyphs[1].cluster, 1u);
 }

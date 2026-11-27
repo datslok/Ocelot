@@ -3,6 +3,7 @@
 #include "text/cluster_merge.h"
 #include "text/layout_table.h"
 
+#include <algorithm>
 #include <optional>
 #include <utility>
 
@@ -44,13 +45,40 @@ ShapingGlyph substituted(const ShapingGlyph& old, std::uint16_t glyph, const Gly
     return made;
 }
 
-// HarfBuzz's delete_glyph (hb-buffer.cc) left to right: at the run's start the next glyph's whole cluster takes the
-// deleted one's, which changes nothing when they share it; after a glyph written, it just goes, its characters in the
-// cluster before, as clusters only grow left to right (HarfBuzz's backward merge needs a smaller one).
-void deleteGlyph(std::vector<ShapingGlyph>& glyphs, std::size_t index, const std::vector<ShapingGlyph>& written) {
-    if (written.empty()) {
-        giveClusterForward(std::span(glyphs), index);
+// HarfBuzz's cap on a run's growth (hb_buffer_t::enter, hb-limits.hh): HB_BUFFER_MAX_LEN_FACTOR glyphs a glyph the
+// run started with, at least HB_BUFFER_MAX_LEN_MIN; HarfBuzz refuses to grow past it (hb_buffer_t::enlarge).
+constexpr std::size_t growthFactor = 512;
+constexpr std::size_t leastGrowthCap = 65536;
+
+// One lookup's pass over the glyphs into written (apply_forward): a glyph the lookup's flag skips is passed over
+// (check_glyph_property); else the first subtable covering it puts its replacement in its place, and the pass moves
+// past what it made. False when written would pass the cap, its glyphs then of no use.
+bool pass(const SubstitutionLookup& lookup, std::span<const ShapingGlyph> glyphs, std::vector<ShapingGlyph>& written,
+          const GlyphDefinitions& definitions, std::size_t cap) {
+    written.clear();
+    ClusterCarry carry;
+    for (std::size_t index = 0; index < glyphs.size(); ++index) {
+        ShapingGlyph glyph = glyphs[index];
+        glyph.cluster = carry.clusterOf(glyph);
+        const bool skipped = definitions.skips(glyph.glyph, glyph.properties, lookup.flag(), lookup.markFilteringSet());
+        const std::optional<Replacement> replacement = skipped ? std::nullopt : lookup.replacementFor(glyph.glyph);
+        const std::size_t count = replacement ? replacement->size() : 1;
+        if (written.size() + count > cap) {
+            return false;
+        }
+        if (!replacement) {
+            written.push_back(glyph);
+            continue;
+        }
+        // HarfBuzz's delete_glyph left to right: its backward merge needs a cluster smaller than the last written.
+        if (count == 0 && written.empty()) {
+            carry.leaveOut(glyphs, index);
+        }
+        for (std::uint16_t component = 0; component < count; ++component) {
+            written.push_back(substituted(glyph, replacement->glyph(component), definitions));
+        }
     }
+    return true;
 }
 
 } // namespace
@@ -65,27 +93,14 @@ Substitution Substitution::read(const Font& font, std::uint32_t scriptTag, std::
     return Substitution(plannedLookups(*gsub, plan, font.maxp.numGlyphs));
 }
 
-// A glyph the lookup's flag skips is passed over (check_glyph_property); else the first subtable covering it puts its
-// replacement in its place, and the pass moves past what it made.
+// A lookup that would grow the run past the cap is undone and none after it runs. HarfBuzz leaves its buffer half
+// written then and positions nothing (successful false); ours keeps the run as it was before that lookup, kerned.
 void Substitution::apply(std::vector<ShapingGlyph>& glyphs, std::vector<ShapingGlyph>& spare,
                          const GlyphDefinitions& definitions) const {
+    const std::size_t cap = std::max(glyphs.size() * growthFactor, leastGrowthCap);
     for (const SubstitutionLookup& lookup : lookups) {
-        spare.clear();
-        for (std::size_t index = 0; index < glyphs.size(); ++index) {
-            const ShapingGlyph glyph = glyphs[index];
-            const bool skipped =
-                definitions.skips(glyph.glyph, glyph.properties, lookup.flag(), lookup.markFilteringSet());
-            const std::optional<Replacement> replacement = skipped ? std::nullopt : lookup.replacementFor(glyph.glyph);
-            if (!replacement) {
-                spare.push_back(glyph);
-                continue;
-            }
-            if (replacement->size() == 0) {
-                deleteGlyph(glyphs, index, spare);
-            }
-            for (std::uint16_t component = 0; component < replacement->size(); ++component) {
-                spare.push_back(substituted(glyph, replacement->glyph(component), definitions));
-            }
+        if (!pass(lookup, glyphs, spare, definitions, cap)) {
+            return;
         }
         std::swap(glyphs, spare);
     }

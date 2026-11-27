@@ -243,12 +243,14 @@ std::int32_t Shaper::firstAdvanceOf(std::initializer_list<char32_t> characters, 
 // when the font has none. The y offset stays, as HarfBuzz zeroes only the offset along the line.
 void Shaper::hideDefaultIgnorables(std::vector<ShapedGlyph>& out) const {
     std::size_t kept = 0;
+    ClusterCarry carry;
     for (std::size_t index = 0; index < out.size(); ++index) {
         ShapedGlyph glyph = out[index];
+        glyph.cluster = carry.clusterOf(glyph);
         if (runGlyphs[index].defaultIgnorable) {
             if (spaceGlyph == 0) {
                 if (kept == 0) {
-                    giveClusterForward(std::span(out), index);
+                    carry.leaveOut(std::span<const ShapedGlyph>(out), index);
                 }
                 continue;
             }

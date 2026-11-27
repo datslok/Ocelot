@@ -100,6 +100,10 @@ Milestone: a paragraph in a system font, crisp at any size.
       - [x] 3b1. One glyph record from cmap to positions, for kerning too; advances read after substitution
       - [x] 3b2. Single and multiple substitutions in passes over two lists; classes updated; the features `Shaper::read` runs
     - [ ] 3c. Ligatures: HarfBuzz's skipping (ZWJ skipped; ZWNJ, CGJ block), clusters merged, ligature ids and components
+      - [x] 3c1. A growth cap as HarfBuzz's (512 x the run, at least 65536 glyphs): the lookup passing it undone, the rest not run
+      - [ ] 3c2. Canonical_Combining_Class in `unicode/`; CGJ blocks only between marks it keeps from reordering, as HarfBuzz
+      - [ ] 3c3. Ligature subtables checked whole; matching (flag, ignorables, ZWJ, ZWNJ), the first ligature wins, clusters merged
+      - [ ] 3c4. Ligature ids 1 to 7 and components as HarfBuzz's; parts of two ligatures never joined; classes after a ligature
     - [ ] 3d. HarfBuzz's features on in the tests, ligature texts, every face; contextual ones known until piece 4
     - [ ] 3e. Speed: substitution's cost a glyph measured; HarfBuzz's lookup digest only if it asks
   - [ ] 4. GSUB contextual and chained contextual substitutions: `calt`, the rest of `ccmp`
