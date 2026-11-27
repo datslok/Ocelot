@@ -132,6 +132,10 @@ Substitution Substitution::read(const Font& font, std::uint32_t scriptTag, std::
 // written then and positions nothing (successful false); ours keeps the run as it was before that lookup, kerned.
 void Substitution::apply(std::vector<ShapingGlyph>& glyphs, std::vector<ShapingGlyph>& spare,
                          const GlyphDefinitions& definitions) const {
+    // No run's digest for a face without lookups (Georgia's 1.3 ns a character).
+    if (lookups.empty()) {
+        return;
+    }
     const std::size_t cap = std::max(glyphs.size() * growthFactor, leastGrowthCap);
     // HarfBuzz's serial starts again with each run (hb_buffer_t::enter).
     LigatureIds ids;
