@@ -147,6 +147,7 @@ Milestone: a paragraph in a system font, crisp at any size.
   - [ ] 5. GPOS mark attachment (`mark`, `mkmk`), HarfBuzz's fallback placement, composing marks the font has
   - [ ] 6. A word cache per font, as Firefox's: words up to 32 characters, a budget in the settings
   - [ ] 7. Variation sequences: a base and its variation selector as one glyph by cmap format 14, as HarfBuzz
+  - [ ] 8. GPOS single and contextual positioning (types 1, 7, 8) in `kern`, `calt` and the rest; Bahnschrift's hyphen
 
 ## Phase 2: HTML
 

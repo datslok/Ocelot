@@ -28,6 +28,20 @@ Read in `hb-ot-layout-gsubgpos.hh`, `hb-ot-layout.cc`, `hb-ot-layout-gsub-table.
 - **Speed:** each subtable's digest from its first Coverage; format 2 keeps each glyph's class in the buffer's spare `syllable` byte for the pass (`context_cache_func`); rule sets of more than 4 rules match their first two glyphs before calling the matcher (`RuleSet::apply` fast path, as `LigatureSet`'s).
 - **Not for Latin:** reverse chaining (type 8, backward pass); per-syllable matching and masks (Indic, Arabic).
 
+## HarfBuzz's work budget, charge by charge (for piece 4d3)
+
+Read in `hb-buffer.cc`, `hb-buffer.hh`, `hb-ot-layout.cc`, `hb-ot-layout-gsubgpos.hh`, `hb-limits.hh`. One operation stands for roughly 100 ns of shaping (HarfBuzz's comment on `charge_skipped`).
+
+- **Size** (`hb_buffer_t::enter`): the run's length times 65536 (`HB_BUFFER_MAX_OPS_FACTOR`), clamped to at least 524288 (`_MIN`) and at most 0x3FFFFFFF (`_DEFAULT`).
+- **Each pass** (`apply_string`): the buffer's length / 16, even at no glyph applied: lookups and stages repeat over a buffer an earlier lookup may have grown.
+- **Each nested lookup** (`recurse`): 1, the nesting check first. **Each record skipped** in `apply_lookup` (past the input, or at a position earlier records deleted): 1. `apply_lookup` stops its records once the budget is at 0.
+- **Moving the buffer** (`move_to`): 1 a glyph moved, forward or back; making room when rewinding (`shift_forward`): the glyphs after the position.
+- **Skipping while matching** (`skipping_iterator_t::next`, `prev`, `charge_skipped`): a run of skipped glyphs, its length / 32, so short runs are free.
+- **Ligatures:** the walk back over an earlier ligature's glyphs in `match_input` (`out_len - j`), as each match attempt repeats it; renumbering the marks after a new ligature in `ligate_input` (`i - idx`), since ligatures over the same marks would be quadratic.
+- **Break flags** (`_infos_set_glyph_flags`): each span flagged unsafe to break or concatenate, its length. Ocelot keeps no such flags, so this work does not exist in it.
+- **Not while applying:** `charge_ops` (subtable, rule and ligature counts) belongs to the would-apply context, not shaping's.
+- **Out of budget:** `successful` false: the buffer is left half written and nothing is positioned. GPOS passes charge the same way.
+
 ## What Windows' fonts ask (measured, 166 faces, fontTools)
 
 Features `rvrn`, `ltra`, `ltrm`, `ccmp`, `locl`, `rlig`, `liga`, `clig`, `calt`, `rclt` of `latn`'s default language system, else `DFLT`'s; nested lookups followed.
