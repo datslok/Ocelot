@@ -16,8 +16,8 @@ namespace text {
 
 // A font's GSUB substitutions for one script, language and set of features: the lookups HarfBuzz's map would run
 // (lookup_plan.h), of the types read (substitution_lookup.h), and every lookup a contextual one among them names,
-// nested ones included; contextual lookups are read but not run yet (ROADMAP.md, Latin shaping piece 4). Read once per
-// font and script; views the font file's bytes, which must outlive it.
+// nested ones included, which contextual lookups' records apply. Read once per font and script; views the font
+// file's bytes, which must outlive it.
 class Substitution {
 public:
     // A missing or broken GSUB reads as none, as HarfBuzz reads a broken table as empty; a broken lookup is dropped

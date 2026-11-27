@@ -39,9 +39,8 @@ LookupPlan planLookups(const LayoutTable& table, LayoutKind kind, std::uint32_t 
 
 // The substitutions HarfBuzz's default shaper turns on for horizontal left-to-right text (common_features,
 // horizontal_features in hb-ot-shape.cc) that Ocelot runs so far: rvrn in its own stage, then ltra, ltrm and those
-// CSS asks always on (https://drafts.csswg.org/css-fonts-4/#default-features). calt and rclt come with contextual
-// substitutions (ROADMAP.md, Latin shaping piece 4).
-inline constexpr std::array<PlannedFeature, 8> latinSubstitutionFeatures = {{
+// CSS asks always on (https://drafts.csswg.org/css-fonts-4/#default-features), calt and rclt among them.
+inline constexpr std::array<PlannedFeature, 10> latinSubstitutionFeatures = {{
     {.tag = tagOf("rvrn"), .gsubStage = 0},
     {.tag = tagOf("ltra"), .gsubStage = 1},
     {.tag = tagOf("ltrm"), .gsubStage = 1},
@@ -50,6 +49,8 @@ inline constexpr std::array<PlannedFeature, 8> latinSubstitutionFeatures = {{
     {.tag = tagOf("rlig"), .gsubStage = 1},
     {.tag = tagOf("liga"), .gsubStage = 1},
     {.tag = tagOf("clig"), .gsubStage = 1},
+    {.tag = tagOf("calt"), .gsubStage = 1},
+    {.tag = tagOf("rclt"), .gsubStage = 1},
 }};
 
 } // namespace text

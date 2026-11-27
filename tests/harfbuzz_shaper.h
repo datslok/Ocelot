@@ -25,11 +25,10 @@ struct HarfBuzzGlyph {
 inline constexpr std::string_view kerningOnly =
     "-abvm,-blwm,-ccmp,-locl,-mark,-mkmk,-rlig,-calt,-clig,-curs,-dist,-liga,-rclt,-rvrn,-ltra,-ltrm";
 
-// kerningOnly with the substitutions Latin shaping piece 3 runs turned back on (text::latinSubstitutionFeatures), what
-// the tests compare by default; HarfBuzz's automatic fractions off: frac, numr and dnom are planned for every run but
-// run only around U+2044 FRACTION SLASH, which CSS does not ask for.
-inline constexpr std::string_view latinSubstitutions =
-    "-abvm,-blwm,-mark,-mkmk,-calt,-curs,-dist,-rclt,-frac,-numr,-dnom";
+// kerningOnly with the substitutions Latin shaping runs turned back on (text::latinSubstitutionFeatures), what the
+// tests compare by default; HarfBuzz's automatic fractions off: frac, numr and dnom are planned for every run but run
+// only around U+2044 FRACTION SLASH, which CSS does not ask for.
+inline constexpr std::string_view latinSubstitutions = "-abvm,-blwm,-mark,-mkmk,-curs,-dist,-frac,-numr,-dnom";
 
 // The lookups of GSUB or GPOS (tableTag "GSUB" or "GPOS") HarfBuzz would run for a left-to-right Latin run in the
 // language (a BCP 47 tag) with these features (as shapeWithHarfBuzz's), sorted: its shape plan's

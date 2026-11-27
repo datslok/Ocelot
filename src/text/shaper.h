@@ -35,9 +35,9 @@ struct ShapedGlyph {
 
 /*
  * Left-to-right runs of one font and script to glyphs (docs/architecture/shaping.md): each character to its glyph by
- * cmap, or HarfBuzz's fallback for a space or U+2011 the font lacks; GSUB's single, multiple and ligature
+ * cmap, or HarfBuzz's fallback for a space or U+2011 the font lacks; GSUB's single, multiple, ligature and contextual
  * substitutions; each glyph's advance from hmtx, then the run kerned and marks' advances zeroed, default-ignorables
- * hidden. No contextual substitutions or mark placement yet (the roadmap's Latin shaping pieces). Read once per font
+ * hidden. No mark placement yet (the roadmap's Latin shaping pieces). Read once per font
  * and script; views the font file's bytes, which must outlive it. Not shared between threads: it keeps its working
  * space between runs, so shaping allocates nothing once that has grown.
  */

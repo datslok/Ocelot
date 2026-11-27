@@ -101,24 +101,13 @@ std::string clusterDifferenceInFont(std::span<const std::uint8_t> fontBytes, std
     return "";
 }
 
-// Faces known to differ from HarfBuzz, each until the roadmap piece that closes the gap. Contextual lookups their
-// substitutions run (piece 4): Cascadia's ccmp over marks, Bahnschrift's, Cambria's fi, Segoe Script's, Segoe UI
-// Emoji's ccmp choosing the forms of a ZWJ sequence. SimSun has
+// Faces known to differ from HarfBuzz, each until the work that closes the gap. Bahnschrift's GPOS calt is a chained
+// contextual positioning (type 8) raising a hyphen between capitals, which HarfBuzz runs and Ocelot does not yet (only
+// pair positioning); the soft hyphen it raises in A, soft hyphen, V is hidden after, keeping its y offset. SimSun has
 // GDEF but no GPOS, so HarfBuzz's fallback placement zeroes U+0301's .notdef as an Mn character, GDEF leaving it
 // unlisted: piece 5.
 const std::vector<std::string_view> knownDifferent = {
     "bahnschrift.ttf",
-    "cambria.ttc",
-    "cambriab.ttf",
-    "cambriai.ttf",
-    "cambriaz.ttf",
-    "cascadiacode.ttf",
-    "cascadiacodeitalic.ttf",
-    "cascadiamono.ttf",
-    "cascadiamonoitalic.ttf",
-    "segoesc.ttf",
-    "segoescb.ttf",
-    "seguiemj.ttf",
     "simsun.ttc",
 };
 

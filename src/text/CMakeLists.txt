@@ -20,6 +20,7 @@ add_library(text STATIC
     substitution_lookup.cpp
     glyph_matcher.cpp
     context_match.cpp
+    context_apply.cpp
     ligation.cpp
     substitution_pass.cpp
     substitution.cpp

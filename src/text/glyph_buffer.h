@@ -85,6 +85,11 @@ public:
         return output.size();
     }
 
+    // The glyphs written and those unread, the sequence moveTo counts over (backtrack_len plus lookahead_len).
+    std::size_t sequenceLength() const {
+        return output.size() + input.size() - position;
+    }
+
     // A glyph written; the position stays (output_glyph).
     void write(const ShapingGlyph& glyph) {
         output.push_back(glyph);

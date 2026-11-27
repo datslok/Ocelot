@@ -317,11 +317,11 @@ TEST(substitutionRunsFeaturesGiven) {
     CHECK_EQUAL(differenceWithoutOffsets(latin, smcp, u"A"), "");
 }
 
-// A chained contextual lookup (type 6) is passed over until contextual substitutions are made (roadmap piece 4), its
-// subtable never read; the rest run.
+// A reverse chaining lookup (type 8), which Latin's features do not use, is passed over, its subtable never read; the
+// rest run.
 TEST(substitutionPassesOverTypesNotRead) {
-    const test::LayoutLookup contextual = {.type = 6, .subtables = {{0, 1, 0, 6, 0, 0, 0, 1, 0, 1, 0, 1}}};
-    const test::OpenedFont font = substitutionFont({.lookups = {contextual, singleLookup({letterA}, 1)}});
+    const test::LayoutLookup reverse = {.type = 8, .subtables = {{0, 1, 0, 6, 0, 0, 0, 1, 0, 1, 0, 1}}};
+    const test::OpenedFont font = substitutionFont({.lookups = {reverse, singleLookup({letterA}, 1)}});
     text::Shaper shaper = font.latinShaper();
     CHECK(glyphsOf(shaped(shaper, std::u16string_view(u"A"))) == (std::vector<std::uint16_t>{letterB}));
 }

@@ -87,7 +87,8 @@ const SubstitutionLookup* Substitution::lookup(std::uint16_t index) const {
     return &lookups[slots[index]];
 }
 
-// A lookup that would grow the run past the cap is undone and none after it runs. HarfBuzz leaves its buffer half
+// A lookup that would grow the run past the cap, or nest lookups past maxNestingLevel, is undone and none after it
+// runs. HarfBuzz leaves its buffer half
 // written then and positions nothing (successful false); ours keeps the run as it was before that lookup, kerned. A
 // pass that writes no glyph it has read is undone by not finishing it; one that may (mayChangeLength) by a copy.
 void Substitution::apply(GlyphBuffer& buffer, const GlyphDefinitions& definitions) const {
@@ -101,12 +102,12 @@ void Substitution::apply(GlyphBuffer& buffer, const GlyphDefinitions& definition
         .definitions = definitions,
         .ids = ids,
         .cap = std::max(buffer.glyphs().size() * growthFactor, leastGrowthCap),
+        .nested = this,
     };
     GlyphDigest run = digestOf(buffer.glyphs());
     for (std::uint16_t slot : planned) {
         const SubstitutionLookup& lookup = lookups[slot];
-        // Matched from piece 4c, applied from 4d2; read now so the lookups their records name are.
-        if (lookup.kind() == SubstitutionKind::Contextual || !lookup.mayApplyIn(run)) {
+        if (!lookup.mayApplyIn(run)) {
             continue;
         }
         if (lookup.mayChangeLength()) {

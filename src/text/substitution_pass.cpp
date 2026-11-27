@@ -1,5 +1,7 @@
 #include "text/substitution_pass.h"
 
+#include "text/context_apply.h"
+
 #include <cstdint>
 #include <optional>
 
@@ -58,8 +60,7 @@ bool applyAt(const SubstitutionLookup& lookup, GlyphBuffer& buffer, ApplyContext
     case SubstitutionKind::Ligature:
         return makeLigature(lookup, buffer, context.definitions, context.ids);
     case SubstitutionKind::Contextual:
-        // Applied from piece 4d2.
-        return false;
+        return applyContextual(lookup, buffer, context);
     }
     return false;
 }
@@ -67,7 +68,7 @@ bool applyAt(const SubstitutionLookup& lookup, GlyphBuffer& buffer, ApplyContext
 // Writing a glyph as it is counts against the cap too: the output already at the cap with input left would pass it.
 void pass(const SubstitutionLookup& lookup, GlyphBuffer& buffer, ApplyContext& context) {
     buffer.startPass();
-    while (!buffer.atEnd()) {
+    while (!buffer.atEnd() && !context.stopped) {
         const ShapingGlyph& glyph = buffer.current();
         const bool mayStart =
             lookup.mayStartAt(glyph.glyph) &&
