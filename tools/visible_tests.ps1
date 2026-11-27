@@ -12,6 +12,9 @@ param(
 )
 
 $env:PATH = "C:\msys64\ucrt64\bin;C:\msys64\usr\bin;" + $env:PATH
+# Below normal, so a call or a game in use keeps the CPU while the build and tests use every core; the window, ninja,
+# the compilers and tests.exe started from here inherit it (Windows passes a below-normal class to child processes).
+(Get-Process -Id $PID).PriorityClass = "BelowNormal"
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
 $folder = Join-Path $root "build\$Build"
