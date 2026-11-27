@@ -63,12 +63,12 @@ HarfBuzz 15.2.0, built from its one-file source as the library `harfbuzz` that o
 - **Whole runs, ours and HarfBuzz's,** kerning alone and with Latin's substitutions, over three texts (prose, ligatures, letters with combining marks): substitution's own cost is the difference. HarfBuzz is set up once a face, as a browser keeps it, with the oracle's feature lists (`tests/harfbuzz_shaper.h`). Every system face; the named ones shown, then the faces furthest behind HarfBuzz's substitution.
 - **Growth:** the English text cut to 10, 100, 1000 and 10000 characters in Segoe UI.
 
-As measured (release, ns a character, English), with `ByteView`'s reads inline and the digest in substitution and kerning:
+As measured (release, ns a character, English), with `ByteView`'s reads inline, the digest in substitution and kerning, and a mark's attachment class read for marks alone:
 
 | Face | Decode | cmap | Classes | Substitution | Advances | Kerning | Whole | HarfBuzz, whole |
 |---|---|---|---|---|---|---|---|---|
-| Georgia (0 GSUB lookups) | 1.0 | 8.7 | 4.9 | 0.2 | 2.4 | 5.9 | 28 | 11 |
-| Segoe UI (5) | 1.0 | 10.5 | 16.1 | 1.5 | 2.5 | 2.6 | 39 | 10 |
-| Calibri (3) | 1.0 | 15.7 | 17.2 | 69.1 | 2.4 | 64.1 | 177 | 37 |
+| Georgia (0 GSUB lookups) | 1.0 | 8.6 | 4.0 | 0.2 | 2.4 | 5.7 | 29 | 12 |
+| Segoe UI (5) | 1.0 | 10.4 | 8.9 | 1.5 | 2.4 | 2.6 | 34 | 10 |
+| Calibri (3) | 1.0 | 15.5 | 8.9 | 73.2 | 2.4 | 61.3 | 174 | 39 |
 
-Ours is 2.5 to 5 times HarfBuzz's; the cost a character stays flat from 10 to 10000 characters. Whole is each face's whole-run line; the stage table's own whole wavers by up to a tenth between runs (Calibri 185). Calibri's kerning is its main lookup's glyphs that are covered, which no digest skips: subtable 0's Coverage (1751 glyphs in 272 ranges) and PairSet, then subtable 2's Coverage (1154 glyphs) and two ClassDefs of 483 and 577 ranges, about 40 binary search steps a pair. HarfBuzz caches the hottest subtable's Coverage and classes instead (`hb_ot_layout_mapping_cache_t`, 256 entries, 512 bytes each). Calibri's substitution is its `liga` lookup: f starts 64 ligatures and t 41, each tried in turn, and a ligature of one component fills the lookup's second-glyph digest, so it is never skipped. The fixes, one at a time: the roadmap's 3e3.
+Ours is 2.5 to 5 times HarfBuzz's; the cost a character stays flat from 10 to 10000 characters. Whole is each face's whole-run line, but Calibri's, whose whole-run line read 205 in that run and 177 in the one before: runs waver by up to a sixth, so one number moving less is noise. Calibri's kerning is its main lookup's glyphs that are covered, which no digest skips: subtable 0's Coverage (1751 glyphs in 272 ranges) and PairSet, then subtable 2's Coverage (1154 glyphs) and two ClassDefs of 483 and 577 ranges, about 40 binary search steps a pair. HarfBuzz caches the hottest subtable's Coverage and classes instead (`hb_ot_layout_mapping_cache_t`, 256 entries, 512 bytes each). Calibri's substitution is its `liga` lookup: f starts 64 ligatures and t 41, each tried in turn, and a ligature of one component fills the lookup's second-glyph digest, so it is never skipped. The fixes, one at a time: the roadmap's 3e3.
