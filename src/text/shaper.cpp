@@ -188,7 +188,7 @@ void Shaper::zeroMarks(std::vector<ShapedGlyph>& out) const {
 // as the font's U+0020, U+2011 as U+2010. Else .notdef.
 ShapingGlyph Shaper::glyphFor(char32_t codePoint, std::uint32_t cluster) {
     const bool ignorable = isHiddenWhenShaped(codePoint);
-    std::uint16_t glyph = map.glyphFor(codePoint);
+    std::uint16_t glyph = glyphCache.glyphFor(map, codePoint);
     if (glyph == 0 && canonicalSpace(codePoint) != 0) {
         glyph = map.glyphFor(canonicalSpace(codePoint));
     }

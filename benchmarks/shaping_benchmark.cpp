@@ -5,6 +5,7 @@
 #include "platform/system_fonts.h"
 #include "tests/harfbuzz_shaper.h"
 #include "text/character_map.h"
+#include "text/character_map_cache.h"
 #include "text/font.h"
 #include "text/glyph_data.h"
 #include "text/glyph_definitions.h"
@@ -303,7 +304,8 @@ struct FaceParts {
     text::Substitution substitution;
     text::Kerning kerning;
     text::Shaper shaper;
-    // The shaper's own cache, which the classes stage reads through as it does.
+    // The shaper's own caches, which the cmap and classes stages read through as it does.
+    text::CharacterMapCache glyphCache;
     text::GlyphPropertiesCache properties;
 };
 
@@ -316,6 +318,7 @@ FaceParts partsOf(const text::Font& font) {
         .substitution = text::Substitution::read(font, latin, english, text::latinSubstitutionFeatures),
         .kerning = text::Kerning::read(font, latin, english),
         .shaper = text::Shaper::read(font, latin, english, text::latinSubstitutionFeatures).value(),
+        .glyphCache = {},
         .properties = {},
     };
 }
@@ -350,7 +353,7 @@ void printStages(const NamedFont& named, const text::Font& font, std::u16string_
     const auto characterMap = [&](std::u16string_view) {
         std::size_t sum = 0;
         for (const char32_t codePoint : prepared.codePoints) {
-            sum += parts.map.glyphFor(codePoint);
+            sum += parts.glyphCache.glyphFor(parts.map, codePoint);
         }
         return sum;
     };

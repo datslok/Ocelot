@@ -123,6 +123,8 @@ Milestone: a paragraph in a system font, crisp at any size.
           - [x] 3e3d1. The mark attachment class read for marks alone, as HarfBuzz's `get_glyph_props`; measured
           - [x] 3e3d2. A 256-slot cache of non-marks' classes in the shaper, as HarfBuzz's (512 bytes); measured
         - [ ] 3e3e. A cmap cache of 256 entries as HarfBuzz's (1 KB a shaper), the cache 3e3d2 makes
+          - [x] 3e3e1. `CharacterMapCache`: found glyphs kept, as HarfBuzz; the shaper and bench use it; tests
+          - [ ] 3e3e2. Measured by `bench-shaping` when the PC is free; `shaping.md`'s table
   - [ ] 4. GSUB contextual and chained contextual substitutions: `calt`, the rest of `ccmp`
   - [ ] 5. GPOS mark attachment (`mark`, `mkmk`), HarfBuzz's fallback placement, composing marks the font has
   - [ ] 6. A word cache per font, as Firefox's: words up to 32 characters, a budget in the settings

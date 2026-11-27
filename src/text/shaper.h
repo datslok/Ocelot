@@ -1,6 +1,7 @@
 #pragma once
 
 #include "text/character_map.h"
+#include "text/character_map_cache.h"
 #include "text/font.h"
 #include "text/font_error.h"
 #include "text/glyph_data.h"
@@ -64,6 +65,7 @@ private:
     void hideDefaultIgnorables(std::vector<ShapedGlyph>& out) const;
 
     CharacterMap map;
+    CharacterMapCache glyphCache;
     GlyphData glyphs;
     Substitution substitution;
     Kerning kerning;
