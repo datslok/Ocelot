@@ -39,6 +39,8 @@ Settings live in `settings.cfg` in the folder Ocelot starts in: one `key = value
 
 Ocelot is dark by default: `appearance.colorScheme` is `dark` or `light`, and `--send set appearance.colorScheme light` switches it at once. Pages will be told the scheme you prefer; one made only for light stays light, as in Chrome and Firefox.
 
+Until pages paint, the window shows a paragraph of text in Segoe UI, wrapped to the window: `paragraph.size` is its font size in pixels (16 by default), and `--send set paragraph.size 24` changes it at once.
+
 `--send set window.printInput true` prints every key, text, pointer and wheel event the window gets.
 
 A running Ocelot takes commands from the command line, over a pipe only your Windows user can open (no web page can reach it):

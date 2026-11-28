@@ -2,15 +2,18 @@
 #include "test.h"
 
 #include "app/appearance.h"
+#include "app/paragraph_view.h"
 #include "app/picture.h"
 #include "app/screenshot_command.h"
 #include "core/command_registry.h"
 #include "platform/window.h"
+#include "text/text_settings.h"
 
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -29,7 +32,11 @@ std::vector<std::uint8_t> readFile(const std::filesystem::path& path) {
 struct Shooting {
     platform::Window window{hiddenWindow()};
     app::AppearanceSettings appearance;
-    app::Picture picture{window, appearance};
+    app::ParagraphSettings paragraphSettings;
+    text::TextSettings textSettings;
+    // No font, so the canvas alone, which the checks below read.
+    app::ParagraphView paragraph{std::nullopt, paragraphSettings, textSettings};
+    app::Picture picture{window, appearance, paragraph};
     core::CommandRegistry registry;
     test::TempFolder folder{"ocelot-screenshot-test"};
 

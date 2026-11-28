@@ -1,5 +1,6 @@
 #include "app/browser_settings.h"
 #include "app/launch_options.h"
+#include "app/paragraph_view.h"
 #include "app/picture.h"
 #include "app/screenshot_command.h"
 #include "core/clock.h"
@@ -8,6 +9,7 @@
 #include "core/settings_commands.h"
 #include "core/settings_file.h"
 #include "platform/command_pipe.h"
+#include "platform/system_fonts.h"
 #include "platform/window.h"
 
 #include <cstdio>
@@ -45,8 +47,9 @@ int sendAndPrint(const std::string& pipe, const std::vector<std::string>& words)
     return reply.ok ? 0 : 1;
 }
 
-// A running browser: a window showing its colour scheme's canvas, and the command pipe, until the window closes or
-// quit. The clock is the real one, or with --fake-clock one standing still until advanced (docs/architecture/clock.md).
+// A running browser: a window showing its colour scheme's canvas and the milestone's paragraph, and the command pipe,
+// until the window closes or quit. The clock is the real one, or with --fake-clock one standing still until advanced
+// (docs/architecture/clock.md).
 int runBrowser(const app::BrowserSettings& settings, core::SavedSettings& saved, const app::LaunchOptions& options) {
     core::RealClock realClock;
     core::FakeClock fake;
@@ -68,7 +71,9 @@ int runBrowser(const app::BrowserSettings& settings, core::SavedSettings& saved,
                              .width = settings.window.width,
                              .height = settings.window.height,
                              .hidden = options.hidden});
-    app::Picture picture(window, settings.appearance);
+    // Segoe UI, Windows' interface font since Vista; without it the canvas shows alone.
+    app::ParagraphView paragraph(platform::findSystemFont("segoeui.ttf"), settings.paragraph, settings.text);
+    app::Picture picture(window, settings.appearance, paragraph);
     window.setRepaint([&picture] { picture.showWhole(); });
     picture.showWhole();
     app::addScreenshotCommand(registry, picture);
@@ -93,7 +98,7 @@ int runBrowser(const app::BrowserSettings& settings, core::SavedSettings& saved,
                 server->reply(request.id, core::encodeReply(registry.execute(request.line)));
             }
         }
-        // A command may have changed what is shown (appearance.colorScheme).
+        // A command may have changed what is shown (appearance.colorScheme, paragraph.size).
         picture.showChanges();
     }
     return 0;

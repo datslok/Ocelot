@@ -4,21 +4,21 @@
 
 namespace app {
 
-Picture::Picture(platform::Window& window, const AppearanceSettings& appearance)
-    : window(window), appearance(appearance) {}
+Picture::Picture(platform::Window& window, const AppearanceSettings& appearance, ParagraphView& paragraph)
+    : window(window), appearance(appearance), paragraph(paragraph) {}
 
 void Picture::showWhole() {
     if (buffer.width() != window.width() || buffer.height() != window.height()) {
         buffer.resize(window.width(), window.height());
     }
-    paintBackground();
+    paintWhole();
     buffer.takeDamage();
     window.present(buffer, std::vector{buffer.bounds()});
 }
 
 bool Picture::showChanges() {
-    if (canvasColor(appearance.colorScheme) != paintedBackground) {
-        paintBackground();
+    if (canvasColor(appearance.colorScheme) != paintedBackground || paragraph.sizeChanged()) {
+        paintWhole();
     }
     const std::vector<base::Rect> damage = buffer.takeDamage();
     if (damage.empty()) {
@@ -28,9 +28,10 @@ bool Picture::showChanges() {
     return true;
 }
 
-void Picture::paintBackground() {
+void Picture::paintWhole() {
     paintedBackground = canvasColor(appearance.colorScheme);
     buffer.fill(buffer.bounds(), paintedBackground);
+    paragraph.draw(buffer, canvasTextColor(appearance.colorScheme));
 }
 
 } // namespace app

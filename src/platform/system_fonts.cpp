@@ -8,6 +8,7 @@
 #include <dwrite_3.h>
 
 #include <algorithm>
+#include <cctype>
 #include <optional>
 #include <string>
 #include <utility>
@@ -126,6 +127,17 @@ std::vector<SystemFontFace> listSystemFonts() {
     const auto repeated = std::ranges::unique(faces);
     faces.erase(repeated.begin(), repeated.end());
     return faces;
+}
+
+std::optional<SystemFontFace> findSystemFont(std::string_view fileName) {
+    const auto lowered = [](unsigned char character) { return static_cast<char>(std::tolower(character)); };
+    for (const SystemFontFace& face : listSystemFonts()) {
+        const std::u8string name = face.path.filename().u8string();
+        if (std::ranges::equal(name, fileName, {}, lowered, lowered)) {
+            return face;
+        }
+    }
+    return std::nullopt;
 }
 
 // The face made from its file as DirectWrite would draw it, no simulations: a variable font's default instance, as

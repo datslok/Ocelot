@@ -2,6 +2,7 @@ add_library(app STATIC
     launch_options.cpp
     browser_settings.cpp
     picture.cpp
+    paragraph_view.cpp
     appearance.cpp
     screenshot_command.cpp
 )

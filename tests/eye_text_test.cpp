@@ -12,13 +12,10 @@
 #include "text/shaper.h"
 #include "text/text_settings.h"
 
-#include <algorithm>
-#include <cctype>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
-#include <optional>
 #include <string>
 #include <vector>
 
@@ -33,21 +30,6 @@ constexpr std::uint32_t sizes[] = {12, 13, 14, 16, 20, 24};
 constexpr std::u16string_view sample = u"The quick brown fox jumps over the lazy dog. 0123456789";
 constexpr int pictureWidth = 720;
 constexpr std::int32_t left = 10;
-
-std::string lowered(std::string text) {
-    std::ranges::transform(text, text.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-    return text;
-}
-
-// Segoe UI's regular face, found through the system font list rather than a Windows path.
-std::optional<platform::SystemFontFace> segoeUi() {
-    for (const platform::SystemFontFace& face : platform::listSystemFonts()) {
-        if (lowered(face.path.filename().string()) == "segoeui.ttf") {
-            return face;
-        }
-    }
-    return std::nullopt;
-}
 
 std::vector<std::uint8_t> fileBytes(const std::filesystem::path& path) {
     std::ifstream file(path, std::ios::binary);
@@ -122,7 +104,7 @@ TEST(eyeTextSettingsTakeSetOptions) {
 
 // Skipped where Segoe UI is not installed: nothing to look at there.
 TEST(eyeTextSegoeUi) {
-    const auto face = segoeUi();
+    const auto face = platform::findSystemFont("segoeui.ttf");
     if (!face) {
         return;
     }

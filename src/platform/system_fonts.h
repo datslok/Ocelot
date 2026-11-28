@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <optional>
+#include <string_view>
 #include <vector>
 
 namespace platform {
@@ -23,6 +24,10 @@ struct SystemFontFace {
 // (rule 10). Only fonts on this machine's disks, never ones Windows would download first. Empty when DirectWrite
 // cannot be reached. Made when called, nothing kept after: the caller keeps the list if it wants it.
 std::vector<SystemFontFace> listSystemFonts();
+
+// The first face, by listSystemFonts' order, of the file of this name, matched without regard to ASCII case
+// ("segoeui.ttf"): Windows' own fonts have the same file names on every version, where family names are localised.
+std::optional<SystemFontFace> findSystemFont(std::string_view fileName);
 
 // DWRITE_FONT_METRICS' line spacing fields, in font units, as DirectWrite types them.
 struct DirectWriteLineMetrics {
