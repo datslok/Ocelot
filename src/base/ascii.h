@@ -39,6 +39,36 @@ constexpr bool equalsIgnoringAsciiCase(std::string_view first, std::string_view 
     return true;
 }
 
+// Code point forms, for text read as code points (the HTML tokenizer); the same names as Infra's.
+
+constexpr bool isAsciiUpperAlpha(char32_t codePoint) {
+    return codePoint >= 'A' && codePoint <= 'Z';
+}
+
+constexpr bool isAsciiLowerAlpha(char32_t codePoint) {
+    return codePoint >= 'a' && codePoint <= 'z';
+}
+
+constexpr bool isAsciiAlpha(char32_t codePoint) {
+    return isAsciiUpperAlpha(codePoint) || isAsciiLowerAlpha(codePoint);
+}
+
+constexpr bool isAsciiDigit(char32_t codePoint) {
+    return codePoint >= '0' && codePoint <= '9';
+}
+
+constexpr bool isAsciiAlphanumeric(char32_t codePoint) {
+    return isAsciiAlpha(codePoint) || isAsciiDigit(codePoint);
+}
+
+constexpr bool isAsciiWhitespace(char32_t codePoint) {
+    return codePoint == '\t' || codePoint == '\n' || codePoint == '\f' || codePoint == '\r' || codePoint == ' ';
+}
+
+constexpr char32_t asciiLower(char32_t codePoint) {
+    return isAsciiUpperAlpha(codePoint) ? codePoint - 'A' + 'a' : codePoint;
+}
+
 // https://infra.spec.whatwg.org/#strip-leading-and-trailing-ascii-whitespace
 constexpr std::string_view stripAsciiWhitespace(std::string_view text) {
     while (!text.empty() && isAsciiWhitespace(text.front())) {

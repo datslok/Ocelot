@@ -1,0 +1,200 @@
+#pragma once
+
+#include "html/input_stream.h"
+#include "html/parse_error.h"
+#include "html/token.h"
+
+#include <cstddef>
+#include <functional>
+#include <string>
+#include <string_view>
+
+namespace html {
+
+// The tokenizer's states (https://html.spec.whatwg.org/multipage/parsing.html#tokenization), by the spec's names, in
+// its order. The ones the tree builder switches to and the character references arrive with the next substeps
+// (ROADMAP.md).
+enum class State {
+    data,
+    tagOpen,
+    endTagOpen,
+    tagName,
+    beforeAttributeName,
+    attributeName,
+    afterAttributeName,
+    beforeAttributeValue,
+    attributeValueDoubleQuoted,
+    attributeValueSingleQuoted,
+    attributeValueUnquoted,
+    afterAttributeValueQuoted,
+    selfClosingStartTag,
+    bogusComment,
+    markupDeclarationOpen,
+    commentStart,
+    commentStartDash,
+    comment,
+    commentLessThanSign,
+    commentLessThanSignBang,
+    commentLessThanSignBangDash,
+    commentLessThanSignBangDashDash,
+    commentEndDash,
+    commentEnd,
+    commentEndBang,
+    doctype,
+    beforeDoctypeName,
+    doctypeName,
+    afterDoctypeName,
+    afterDoctypePublicKeyword,
+    beforeDoctypePublicIdentifier,
+    doctypePublicIdentifierDoubleQuoted,
+    doctypePublicIdentifierSingleQuoted,
+    afterDoctypePublicIdentifier,
+    betweenDoctypePublicAndSystemIdentifiers,
+    afterDoctypeSystemKeyword,
+    beforeDoctypeSystemIdentifier,
+    doctypeSystemIdentifierDoubleQuoted,
+    doctypeSystemIdentifierSingleQuoted,
+    afterDoctypeSystemIdentifier,
+    bogusDoctype,
+    processingInstructionOpen,
+    processingInstructionTarget,
+    afterProcessingInstructionTarget,
+    processingInstructionData,
+    processingInstructionQuestionable,
+};
+
+// The spec's state machine, fed text in chunks and asked for one token at a time: the tree builder pulls a token,
+// handles it, may switch the state, then pulls the next. Every bit of state lives here, never on the C++ stack, so it
+// stops wherever the input runs out and goes on when more arrives. Cost: each character is consumed once (plus the
+// few a lookahead reads twice); memory is the text not yet consumed and the tokens' strings, reused.
+class Tokenizer {
+public:
+    using ErrorReporter = std::function<void(ParseError, SourcePosition)>;
+
+    void appendInput(std::u16string_view text) {
+        input.append(text);
+    }
+
+    // The end of the input: the next tokens run to the end-of-file token.
+    void closeInput() {
+        input.close();
+    }
+
+    // The next token, valid until the next call; nullptr when the input runs out before one is complete (append more
+    // or close it). After the end-of-file token, the end-of-file token again. A run of characters may come in pieces
+    // when the input arrives in pieces.
+    const Token* nextToken();
+
+    // The tree builder's switch (and the tests' initial state).
+    void switchTo(State newState) {
+        state = newState;
+    }
+
+    // Parse errors are reported only when someone listens: positions are counted only then.
+    void setErrorReporter(ErrorReporter reporter) {
+        errorReporter = std::move(reporter);
+    }
+
+private:
+    // Runs the state machine until a token other than characters is emitted or the input runs out.
+    void run();
+    // Consumes the next input character into currentCharacter, or returns false when the input ran out.
+    bool consumeNext();
+    void reportInputStreamErrors(char32_t codePoint, std::size_t offset);
+    void step(char32_t character);
+
+    void error(ParseError parseError);
+    void errorAt(ParseError parseError, std::size_t offset);
+
+    void emitCharacter(char32_t character);
+    void emitCurrentToken();
+    void emitEndOfFile();
+    void reconsumeIn(State newState);
+    // The current character starts a lookahead that needs more input: it is read again when more arrives.
+    void waitForInput();
+
+    void startTag(TokenType type);
+    void startAttribute();
+    void leaveAttributeName();
+    void appendToAttributeName(char32_t character);
+    void appendToAttributeValue(char32_t character);
+    void appendTo(std::u16string& text, char32_t character);
+    void startComment(std::u16string_view data);
+    void startDoctype();
+    void convertTemporaryBufferToComment();
+
+    void dataState(char32_t character);
+    void tagOpenState(char32_t character);
+    void endTagOpenState(char32_t character);
+    void tagNameState(char32_t character);
+    void beforeAttributeNameState(char32_t character);
+    void attributeNameState(char32_t character);
+    void afterAttributeNameState(char32_t character);
+    void beforeAttributeValueState(char32_t character);
+    void attributeValueQuotedState(char32_t character, char32_t quote);
+    void attributeValueUnquotedState(char32_t character);
+    void afterAttributeValueQuotedState(char32_t character);
+    void selfClosingStartTagState(char32_t character);
+    void bogusCommentState(char32_t character);
+    // Reads ahead instead of consuming one character; false when it needs more input.
+    bool markupDeclarationOpenState();
+    void commentStartState(char32_t character);
+    void commentStartDashState(char32_t character);
+    void commentState(char32_t character);
+    void commentLessThanSignState(char32_t character);
+    void commentLessThanSignBangState(char32_t character);
+    void commentLessThanSignBangDashState(char32_t character);
+    void commentLessThanSignBangDashDashState(char32_t character);
+    void commentEndDashState(char32_t character);
+    void commentEndState(char32_t character);
+    void commentEndBangState(char32_t character);
+    void doctypeState(char32_t character);
+    void beforeDoctypeNameState(char32_t character);
+    void doctypeNameState(char32_t character);
+    void afterDoctypeNameState(char32_t character);
+    void afterDoctypeKeywordState(char32_t character, bool isPublic);
+    void beforeDoctypeIdentifierState(char32_t character, bool isPublic);
+    void doctypeIdentifierQuotedState(char32_t character, char32_t quote, bool isPublic);
+    void afterDoctypePublicIdentifierState(char32_t character);
+    void betweenDoctypePublicAndSystemIdentifiersState(char32_t character);
+    void afterDoctypeSystemIdentifierState(char32_t character);
+    void bogusDoctypeState(char32_t character);
+    void processingInstructionOpenState(char32_t character);
+    void processingInstructionTargetState(char32_t character);
+    void afterProcessingInstructionTargetState(char32_t character);
+    void processingInstructionDataState(char32_t character);
+    void processingInstructionQuestionableState(char32_t character);
+
+    InputStream input;
+    State state = State::data;
+    ErrorReporter errorReporter;
+
+    // The current input character and its offset; reconsume reads it again instead of the next one.
+    char32_t currentCharacter = 0;
+    std::size_t currentOffset = 0;
+    bool reconsume = false;
+    // The offset past the last character checked for input stream errors, so a character read again is not reported
+    // again.
+    std::size_t checkedUpTo = 0;
+    bool needsInput = false;
+
+    // The token being built, and whether it has been emitted and waits to be handed out after the characters.
+    Token current;
+    bool currentEmitted = false;
+    // Characters emitted and not yet handed out, joined into one token.
+    Token characters = Token{.type = TokenType::character, .name = {}, .attributes = {}, .data = {}, .doctype = {}};
+    bool charactersHandedOut = false;
+    Token endOfFile;
+    bool endOfFileEmitted = false;
+
+    // The attribute the attribute states append to: the last on current, or a duplicate kept aside, which the spec
+    // removes from the token but keeps as the current attribute.
+    Attribute* currentAttribute = nullptr;
+    Attribute duplicateAttribute;
+
+    std::u16string temporaryBuffer;
+    // Where the processing instruction token was created, where its end-of-file error is placed.
+    std::size_t processingInstructionStart = 0;
+};
+
+} // namespace html
