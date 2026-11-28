@@ -16,7 +16,7 @@ Each step is one short line: what it builds, its branch names and the doc holdin
 
 **Order of work:** as the phases sit in this file.
 
-**Status:** phase 0 done; **phase 1, text, is current.**
+**Status:** phases 0 and 1 done; **phase 2, HTML, is current.**
 
 ---
 
@@ -36,7 +36,7 @@ Milestone: a window, driven from the command line.
 - [x] `screenshot` from the pixel buffer, never the OS window: `screenshot`, [plan](docs/research/CLOCK_HEADLESS.md)
 - [x] The docs check names launch options missing from `README.md` and setting keys it names that do not exist: `readme-check`
 
-## Phase 1: Text (current)
+## Phase 1: Text (done)
 
 Milestone: a paragraph in a system font, crisp at any size.
 
@@ -51,13 +51,8 @@ Milestone: a paragraph in a system font, crisp at any size.
 - [x] Line breaking (UAX 14) by Unicode's state machine: `line-breaking`, [plan](docs/research/LINE_BREAKING.md)
 - [x] Latin shaping, what system fonts' text needs: `latin-shaping`, [plan](docs/research/SHAPING.md)
 - [x] The milestone's paragraph in the window, wrapped, at any size: `paragraph`, [plan](docs/research/PARAGRAPH.md)
-  - [x] 1. Line metrics by DirectWrite's rule, rounded as Blink; checked against DirectWrite on every system face
-  - [x] 2. Lines filled greedily from break opportunities, the paragraph shaped once; tests on Ahem
-  - [x] 3. The window draws it: x in quarter pixels, a whole-pixel baseline, `paragraph.size` live; a reference picture
-    - [x] 3a. `text/draw_text` draws filled lines, the tests' `drawTextLine` moved in; DejaVu Sans reference picture
-    - [x] 3b. The window shows README's first paragraph in Segoe UI, CanvasText, 8 px margins; `paragraph.size` live
 
-## Phase 2: HTML
+## Phase 2: HTML (current)
 
 Milestone: every html5lib tree-construction test passing; a DOM dump of a saved page.
 

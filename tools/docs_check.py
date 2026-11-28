@@ -39,8 +39,8 @@ NOT_IN_PATHS = set(' <>*{}\\:$="~')
 # Twelve identical words in a row are almost never a coincidence, while shorter runs catch stock phrases.
 REPEATED_RUN_WORDS = 12
 
-# Where every code file needs an architecture file's Covers: line.
-COVERED_FOLDERS = ("src", "tests", "tools")
+# Where every code file needs an architecture file's Covers: line, and whose names docs may mention.
+COVERED_FOLDERS = ("src", "tests", "tools", "benchmarks", "third_party")
 
 # Build files at the root whose names docs may mention, besides the code in COVERED_FOLDERS.
 ROOT_CODE_FILES = ("CMakeLists.txt", "CMakePresets.json", ".clang-format")

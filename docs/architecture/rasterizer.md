@@ -70,8 +70,8 @@ A plain mix of text and background bytes by coverage looks wrong on sRGB screens
 | Blend, every draw | 0.53 (0.29 to 3.18) | 4.0 (2.5 to 24.4) |
 | Cache hit | 0.025 | 0.17 |
 
-- **A miss at 16 px** is about 2.2 µs in release, 14 µs in debug; a first paint of 300 distinct glyphs about 0.7 ms and 4 ms. Debug draws fast enough, so no file is built at `-O2` in debug (GameEngine's per-file override is kept for a need measured), and the rasterizer stays debuggable.
-- **Blending** is per draw, not cached: 5000 glyphs on screen at 16 px are about 2.6 ms in release, 20 ms in debug; damage limits a repaint to what changed.
+- **A miss** costs microseconds, debug about six times release, and a first paint of a screen's distinct glyphs milliseconds (numbers: `docs/BUILDLOG.md`, `glyph-rasterizer` and `phase-1-docs-review`). Debug draws fast enough, so no file is built at `-O2` in debug (GameEngine's per-file override is kept for a need measured), and the rasterizer stays debuggable.
+- **Blending** is per draw, not cached: its cost grows with the glyphs drawn (numbers: `docs/BUILDLOG.md`, `phase-1-docs-review`); damage limits a repaint to what changed.
 
 ## Tests (`tests/flatten_test.cpp`, `tests/rasterizer_test.cpp`, `tests/glyph_cache_test.cpp`, `tests/mask_gamma_test.cpp`, `tests/draw_glyph_test.cpp`)
 
