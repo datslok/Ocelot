@@ -135,7 +135,7 @@ FontTable headTable(const HeadFields& fields) {
 // https://learn.microsoft.com/en-us/typography/opentype/spec/hhea
 FontTable hheaTable(const HheaFields& fields) {
     ByteWriter writer;
-    writer.u16(1).u16(0).i16(810).i16(-190).i16(33).u16(600);
+    writer.u16(1).u16(0).i16(fields.ascender).i16(fields.descender).i16(fields.lineGap).u16(600);
     writer.zeros(22).u16(fields.numberOfHMetrics);
     return {.tag = "hhea", .bytes = sized(writer, fields.size)};
 }
@@ -151,8 +151,9 @@ FontTable maxpTable(const MaxpFields& fields) {
 // https://learn.microsoft.com/en-us/typography/opentype/spec/os2
 FontTable os2Table(const Os2Fields& fields) {
     ByteWriter writer;
-    writer.u16(fields.version).i16(550).u16(500).u16(5).u16(0).zeros(52).u16(0x40).u16(0x20).u16(0x41);
-    writer.i16(780).i16(-220).i16(44).u16(900).u16(300).u32(1).u32(0);
+    writer.u16(fields.version).i16(550).u16(500).u16(5).u16(0).zeros(52).u16(fields.fsSelection).u16(0x20).u16(0x41);
+    writer.i16(fields.sTypoAscender).i16(fields.sTypoDescender).i16(fields.sTypoLineGap);
+    writer.u16(fields.usWinAscent).u16(fields.usWinDescent).u32(1).u32(0);
     writer.i16(fields.sxHeight).i16(fields.sCapHeight).u16(0).u16(0x20).u16(2).u16(0).u16(0);
     return {.tag = "OS/2", .bytes = sized(writer, fields.size)};
 }

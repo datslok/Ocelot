@@ -60,6 +60,15 @@ Fonts and text: the font parser, its tests' answers. Kerning (GPOS, GDEF, the li
 - **Segments:** `appendSegments(outline, segments)` gives moves, lines, quadratic curves and closes: a contour starts at its first on-curve point (of only off-curve points, midway between the last and the first), two off-curve points in a row have one on the curve midway, the closing line is left to Close; as fontTools draws contours, so its drawings check ours.
 - **Cost:** no allocation once the caller's vectors have grown; a glyph's bytes read once to learn its layout and once to decode. Reading and drawing all 6253 DejaVu Sans glyphs as text to compare takes 0.07 s in release.
 
+## Line metrics (`text/line_metrics.h`)
+
+A line's ascent, descent and height for `line-height: normal`, as browsers on Windows get them (why and sources: `docs/research/PARAGRAPH.md`).
+
+- **`fontLineMetrics(font)`:** font units, typed as DirectWrite's `DWRITE_FONT_METRICS`, by its rule as Wine reimplements it: with USE_TYPO_METRICS (fsSelection bit 7) the typo values (a descender above the baseline is 0); with no OS/2, hhea's ascender and descender and no gap; else the win values (`usWinDescent` read signed, as some fonts store it) and as gap whatever hhea's ascender, descender and gap reach beyond them, never below 0. Wine's casts are kept, so odd fonts read as DirectWrite reads them.
+- **`pixelLineMetrics(metrics, unitsPerEm, size)`:** each part scaled by size / unitsPerEm in `float` (Skia) and rounded alone as Blink: ascent and descent floor(x + 0.5), the gap `lroundf`, the line height their sum. Segoe UI at 16 px: 17 + 4 + 0 = 21, as Chrome. Blink keeps fractions for tiny fonts only in canvas.
+- **Checked against Windows:** `platform::directWriteLineMetrics(face)` asks DirectWrite itself (the face made from its file, no simulations); `tests/line_metrics_test.cpp` requires every installed face to match field by field, and tests each branch on built fonts and each rounding by hand.
+- **Cost:** a few additions a font and size, nothing kept or allocated.
+
 ## Font files (`platform/system_fonts.h`, `platform/mapped_file.h`)
 
 The parser reads bytes; `platform/` finds the system's fonts and gives it their bytes, Windows code kept to its `.cpp` files (rules 7, 8). Why mapped, as FreeType and Skia read fonts: `docs/research/FONTS.md`.

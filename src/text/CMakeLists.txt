@@ -3,6 +3,7 @@ add_library(text STATIC
     table_directory.cpp
     header_tables.cpp
     font.cpp
+    line_metrics.cpp
     character_map.cpp
     glyph_outline.cpp
     simple_glyph.cpp
