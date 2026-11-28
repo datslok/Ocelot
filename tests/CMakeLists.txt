@@ -76,6 +76,7 @@ add_executable(tests
     encoding_sniffing_test.cpp
     token_lines.cpp
     input_stream_test.cpp
+    named_character_reference_matcher_test.cpp
     tokenizer_test.cpp
     html5lib_tokenizer_test.cpp
     utf16_test.cpp

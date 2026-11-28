@@ -10,7 +10,7 @@
 // html5lib-tests' tokenizer tests (https://github.com/html5lib/html5lib-tests/tree/master/tokenizer), turned into
 // lines by tools/convert_tokenizer_tests.py: each test's input tokenized from its initial state, its tokens and parse
 // errors (code, line, column) compared with the expected ones. Tests that need what later substeps build
-// (ROADMAP.md) are counted and left out: other initial states (substep 3) and character references (substep 2).
+// (ROADMAP.md) are counted and left out: other initial states (substep 3).
 
 namespace {
 
@@ -76,8 +76,8 @@ std::string joined(const std::vector<std::string>& lines) {
     return text;
 }
 
-bool needsLaterSubstep(const TokenizerTest& current, std::string_view state) {
-    return state != "data" || current.input.find(u'&') != std::u16string::npos;
+bool needsLaterSubstep(std::string_view state) {
+    return state != "data";
 }
 
 } // namespace
@@ -89,7 +89,7 @@ TEST(html5libTokenizerTests) {
     std::size_t waiting = 0;
     for (const TokenizerTest& current : tests) {
         for (const std::string& state : current.states) {
-            if (needsLaterSubstep(current, state)) {
+            if (needsLaterSubstep(state)) {
                 ++waiting;
                 continue;
             }
@@ -100,7 +100,7 @@ TEST(html5libTokenizerTests) {
                 std::format("{}\n{}{}", current.name, joined(current.expectedTokens), joined(current.expectedErrors)));
         }
     }
-    // The split between what runs now and what waits for substeps 2 and 3: both counts change as they land.
+    // The split between what runs now and what waits for substep 3: both counts change as they land.
     CHECK_EQUAL(runs + waiting, 7046U);
-    CHECK_EQUAL(runs, 1979U);
+    CHECK_EQUAL(runs, 6704U);
 }

@@ -47,6 +47,10 @@ public:
     // Consumes count code units the caller has checked are there (with lookahead).
     void skip(std::size_t count);
 
+    // Makes the next input character the one at an absolute offset already consumed and not dropped: what was read
+    // past it is read again.
+    void rewindTo(std::size_t absoluteOffset);
+
     // The absolute offset of the next input character.
     std::size_t offset() const {
         return dropped + position;

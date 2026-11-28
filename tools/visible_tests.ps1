@@ -35,7 +35,8 @@ if ($InWindow) {
         "tools/literal_check.py", "tools/test_literal_check.py",
         "tools/test_personal_check.py", "tools/test_fetch.py", "tools/test_code_point_trie.py", "tools/test_generate_unicode.py",
         "tools/test_generate_break_machine.py", "tools/test_generate_encoding.py",
-        "tools/test_convert_tokenizer_tests.py", "tools/test_dump_font.py", "tools/hooks/test_claude_hooks.py")
+        "tools/test_convert_tokenizer_tests.py", "tools/test_generate_entities.py", "tools/test_dump_font.py",
+        "tools/hooks/test_claude_hooks.py")
     foreach ($script in $scripts) {
         & python -I $script *>> $Log
         if ($code -eq 0) {

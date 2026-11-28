@@ -62,7 +62,7 @@ Milestone: every html5lib tree-construction test (now kept in WPT) passing; a DO
   - [x] 3. The prescan, the sniffing order, windows-1252 as the fallback setting; html5lib's encoding tests
 - [ ] HTML tokenizer (the spec's state machine), html5lib tokenizer tests: `html-tokenizer`, [plan](docs/research/HTML_TOKENIZER.md)
   - [x] 1. Preprocessing; data, tag, attribute, comment, DOCTYPE, PI states; the html5lib runner, tests without references
-  - [ ] 2. Character references: a sorted table generated from `entities.json`, the named and numeric states
+  - [x] 2. Character references: a sorted table generated from `entities.json`, the named and numeric states
   - [ ] 3. RCDATA, RAWTEXT, script data, PLAINTEXT, CDATA: all 7050 runs passing, each also fed in chunks
 - [ ] Tree builder (insertion modes, adoption agency), DOM nodes, html5lib tree tests
 - [ ] A late `<meta charset>`: switch decoders when the bytes read so far mean the same, else keep it and warn

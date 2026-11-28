@@ -11,7 +11,7 @@
 
 namespace {
 
-// Pages that cross every substep-1 state's lookahead and many of its transitions.
+// Pages that cross every state's lookahead, the character references' going back, and many transitions.
 const std::vector<std::u16string> samples = {
     u"<!DOCTYPE html PUBLIC \"-//W3C//DTD HTML 4.01//EN\" 'http://www.w3.org/TR/html4/strict.dtd'>",
     u"<!doctype html system \"about:legacy-compat\">text",
@@ -19,6 +19,8 @@ const std::vector<std::u16string> samples = {
     u"<!-- one --><!----><!--a-b--c--!><!--<!-- x --><!---->",
     u"<?xml-stylesheet x?><?target data?\?><?1x?></ x><!x><![CDATA[y]]>",
     u"<p a=1 a=2 B=3>\U0001D56B\xD800\xFDD0\x01</p>",
+    u"a&amp;b&notit;c&notin;d&AMP&zz;&;&#x41;&#65&#0;&#x;&#xFFFFFFFFFF;&#x80;&CounterClockwiseContourIntegral;",
+    u"<a href='?a=1&amp=2&not;x&notx&ampx' b=\"&lt\" c=&gt=>&nota",
 };
 
 std::vector<std::string> linesOf(const test::TokenizerRun& run) {
@@ -103,6 +105,28 @@ TEST(tokenizerStartsEachTokenAfresh) {
     CHECK(second->name == u"b");
     CHECK(!second->selfClosing);
     CHECK(second->attributes.empty());
+}
+
+// html5lib's hexadecimal references without ";" all end the input, where the current and the next character are the
+// same place: here a character follows, which is reconsumed and is where the error sits.
+TEST(tokenizerEndsAHexadecimalReferenceWithoutASemicolon) {
+    const test::TokenizerRun run = test::tokenizeText(u"&#x41x&#X6a<");
+    const std::vector<std::string> expected = {"token Character \"Axj<\""};
+    CHECK(run.tokens == expected);
+    const std::vector<std::string> errors = {"error missing-semicolon-after-character-reference 1 6",
+                                             "error missing-semicolon-after-character-reference 1 12",
+                                             "error eof-before-tag-name 1 13"};
+    CHECK(run.errors == errors);
+}
+
+// A name read where consumed text is dropped (every 4096 units), one unit at a time: "&notit;" reads "noti" before
+// going back to just after "not", so the text from the name's start must outlive the drop.
+TEST(tokenizerKeepsANameBeingReadWhenTextIsDropped) {
+    for (std::size_t before = 8180; before < 8200; ++before) {
+        const std::u16string text = std::u16string(before, u'x') + u"&notit;";
+        const test::TokenizerRun run = test::tokenizeText(text, 1);
+        CHECK(run.tokens == std::vector<std::string>{"token Character \"" + std::string(before, 'x') + "\\u00ACit;\""});
+    }
 }
 
 TEST(tokenizerPlacesErrorsFarIntoTheInput) {

@@ -1,10 +1,12 @@
 #pragma once
 
 #include "html/input_stream.h"
+#include "html/named_character_reference_matcher.h"
 #include "html/parse_error.h"
 #include "html/token.h"
 
 #include <cstddef>
+#include <cstdint>
 #include <functional>
 #include <string>
 #include <string_view>
@@ -12,8 +14,7 @@
 namespace html {
 
 // The tokenizer's states (https://html.spec.whatwg.org/multipage/parsing.html#tokenization), by the spec's names, in
-// its order. The ones the tree builder switches to and the character references arrive with the next substeps
-// (ROADMAP.md).
+// its order. The ones the tree builder switches to arrive with substep 3 (ROADMAP.md).
 enum class State {
     data,
     tagOpen,
@@ -61,6 +62,14 @@ enum class State {
     afterProcessingInstructionTarget,
     processingInstructionData,
     processingInstructionQuestionable,
+    characterReference,
+    namedCharacterReference,
+    ambiguousAmpersand,
+    numericCharacterReference,
+    hexadecimalCharacterReferenceStart,
+    hexadecimalCharacterReference,
+    decimalCharacterReference,
+    numericCharacterReferenceEnd,
 };
 
 // The spec's state machine, fed text in chunks and asked for one token at a time: the tree builder pulls a token,
@@ -105,6 +114,8 @@ private:
 
     void error(ParseError parseError);
     void errorAt(ParseError parseError, std::size_t offset);
+    // Where the spec's next input character is: the current one when it is to be reconsumed.
+    std::size_t nextCharacterOffset() const;
 
     void emitCharacter(char32_t character);
     void emitCurrentToken();
@@ -122,6 +133,11 @@ private:
     void startComment(std::u16string_view data);
     void startDoctype();
     void convertTemporaryBufferToComment();
+    // Whether the return state is an attribute value's, the spec's "consumed as part of an attribute".
+    bool consumedAsPartOfAttribute() const;
+    void flushCodePointsConsumedAsACharacterReference();
+    void startCharacterReference(State returnTo);
+    void finishNamedCharacterReference();
 
     void dataState(char32_t character);
     void tagOpenState(char32_t character);
@@ -164,6 +180,15 @@ private:
     void afterProcessingInstructionTargetState(char32_t character);
     void processingInstructionDataState(char32_t character);
     void processingInstructionQuestionableState(char32_t character);
+    void characterReferenceState(char32_t character);
+    void namedCharacterReferenceState(char32_t character);
+    void ambiguousAmpersandState(char32_t character);
+    void numericCharacterReferenceState(char32_t character);
+    void hexadecimalCharacterReferenceStartState(char32_t character);
+    void hexadecimalCharacterReferenceState(char32_t character);
+    void decimalCharacterReferenceState(char32_t character);
+    // Consumes nothing, as markupDeclarationOpenState.
+    void numericCharacterReferenceEndState();
 
     InputStream input;
     State state = State::data;
@@ -195,6 +220,15 @@ private:
     std::u16string temporaryBuffer;
     // Where the processing instruction token was created, where its end-of-file error is placed.
     std::size_t processingInstructionStart = 0;
+
+    // The character reference states': where they return to, the code a numeric one builds, and for a named one the
+    // name read so far and where it began. Text from there on is kept until the name is decided, since deciding may
+    // go back to just after the longest name (or to its start when none matched).
+    State returnState = State::data;
+    std::uint32_t characterReferenceCode = 0;
+    NamedCharacterReferenceMatcher matcher;
+    std::size_t nameStart = 0;
+    bool readingName = false;
 };
 
 } // namespace html

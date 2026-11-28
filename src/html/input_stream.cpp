@@ -76,6 +76,13 @@ void InputStream::skip(std::size_t count) {
     position += count;
 }
 
+void InputStream::rewindTo(std::size_t absoluteOffset) {
+    if (absoluteOffset < dropped || absoluteOffset > offset()) {
+        throw std::logic_error("InputStream::rewindTo: offset not consumed or already dropped");
+    }
+    position = absoluteOffset - dropped;
+}
+
 SourcePosition InputStream::positionOf(std::size_t absoluteOffset) const {
     if (absoluteOffset < dropped || absoluteOffset > offset() + available()) {
         throw std::logic_error("InputStream::positionOf: offset outside the text kept");

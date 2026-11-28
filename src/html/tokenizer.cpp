@@ -2,6 +2,9 @@
 
 #include "base/ascii.h"
 #include "base/utf16.h"
+#include "encoding/single_byte_indexes.h"
+
+#include <algorithm>
 
 namespace html {
 
@@ -21,10 +24,33 @@ bool isNoncharacter(char32_t codePoint) {
     return (codePoint >= 0xFDD0 && codePoint <= 0xFDEF) || (codePoint & 0xFFFE) == 0xFFFE;
 }
 
-// https://infra.spec.whatwg.org/#control, less ASCII whitespace and NUL, as the input stream's errors name them.
+// https://infra.spec.whatwg.org/#control: a C0 control, or U+007F to U+009F.
+bool isControl(char32_t codePoint) {
+    return codePoint <= 0x1F || (codePoint >= 0x7F && codePoint <= 0x9F);
+}
+
+// Controls less ASCII whitespace and NUL, as the input stream's errors name them.
 bool isReportedControl(char32_t codePoint) {
-    const bool control = codePoint <= 0x1F || (codePoint >= 0x7F && codePoint <= 0x9F);
-    return control && codePoint != 0 && !isWhitespace(codePoint);
+    return isControl(codePoint) && codePoint != 0 && !isWhitespace(codePoint);
+}
+
+bool isAsciiHexDigit(char32_t character) {
+    return base::isAsciiDigit(character) || (character >= 'A' && character <= 'F') ||
+           (character >= 'a' && character <= 'f');
+}
+
+// The value of an ASCII hex digit: the spec's subtracting 0x30, 0x37 or 0x57.
+std::uint32_t hexDigitValue(char32_t digit) {
+    if (base::isAsciiDigit(digit)) {
+        return digit - 0x30;
+    }
+    return base::isAsciiUpperAlpha(digit) ? digit - 0x37 : digit - 0x57;
+}
+
+// A numeric reference's code grows without bound in the spec; past U+10FFFF every value ends the same (U+FFFD), so it
+// stops growing there and never overflows, however many digits a page writes.
+std::uint32_t grownCode(std::uint32_t code, std::uint32_t base, std::uint32_t digit) {
+    return std::min<std::uint32_t>(code * base + digit, 0x110000);
 }
 
 bool equalsIgnoringAsciiCase(std::u16string_view text, std::u16string_view word) {
@@ -47,8 +73,9 @@ const Token* Tokenizer::nextToken() {
         charactersHandedOut = false;
     }
     if (!currentEmitted && !endOfFileEmitted) {
-        // Every token before the current character has been handed out: nothing reads that text again.
-        input.dropText(currentOffset);
+        // Every token before the current character has been handed out: nothing reads that text again, unless a
+        // character reference's name is still being read, which may go back to its start.
+        input.dropText(readingName ? std::min(currentOffset, nameStart) : currentOffset);
         run();
     }
     if (!characters.data.empty()) {
@@ -72,6 +99,10 @@ void Tokenizer::run() {
             if (!markupDeclarationOpenState()) {
                 return;
             }
+            continue;
+        }
+        if (state == State::numericCharacterReferenceEnd) {
+            numericCharacterReferenceEndState();
             continue;
         }
         if (!consumeNext()) {
@@ -214,11 +245,32 @@ void Tokenizer::step(char32_t character) {
         return processingInstructionDataState(character);
     case State::processingInstructionQuestionable:
         return processingInstructionQuestionableState(character);
+    case State::characterReference:
+        return characterReferenceState(character);
+    case State::namedCharacterReference:
+        return namedCharacterReferenceState(character);
+    case State::ambiguousAmpersand:
+        return ambiguousAmpersandState(character);
+    case State::numericCharacterReference:
+        return numericCharacterReferenceState(character);
+    case State::hexadecimalCharacterReferenceStart:
+        return hexadecimalCharacterReferenceStartState(character);
+    case State::hexadecimalCharacterReference:
+        return hexadecimalCharacterReferenceState(character);
+    case State::decimalCharacterReference:
+        return decimalCharacterReferenceState(character);
+    case State::numericCharacterReferenceEnd:
+        // run() handles it before consuming anything.
+        return;
     }
 }
 
 void Tokenizer::error(ParseError parseError) {
     errorAt(parseError, currentOffset);
+}
+
+std::size_t Tokenizer::nextCharacterOffset() const {
+    return reconsume ? currentOffset : input.offset();
 }
 
 void Tokenizer::errorAt(ParseError parseError, std::size_t offset) {
@@ -318,7 +370,9 @@ void Tokenizer::convertTemporaryBufferToComment() {
 // 13.2.5.1 https://html.spec.whatwg.org/multipage/parsing.html#data-state
 void Tokenizer::dataState(char32_t character) {
     switch (character) {
-    // '&' goes to the character reference state with substep 2 (ROADMAP.md); until then it is text.
+    case '&':
+        startCharacterReference(State::data);
+        return;
     case '<':
         state = State::tagOpen;
         return;
@@ -479,10 +533,12 @@ void Tokenizer::beforeAttributeValueState(char32_t character) {
 }
 
 // 13.2.5.36 and 13.2.5.37 https://html.spec.whatwg.org/multipage/parsing.html#attribute-value-(double-quoted)-state,
-// the same but for the quote. '&' starts a character reference with substep 2; until then it is text.
+// the same but for the quote.
 void Tokenizer::attributeValueQuotedState(char32_t character, char32_t quote) {
     if (character == quote) {
         state = State::afterAttributeValueQuoted;
+    } else if (character == '&') {
+        startCharacterReference(quote == '"' ? State::attributeValueDoubleQuoted : State::attributeValueSingleQuoted);
     } else if (character == 0) {
         error(ParseError::unexpectedNullCharacter);
         appendToAttributeValue(replacementCharacter);
@@ -494,11 +550,12 @@ void Tokenizer::attributeValueQuotedState(char32_t character, char32_t quote) {
     }
 }
 
-// 13.2.5.38 https://html.spec.whatwg.org/multipage/parsing.html#attribute-value-(unquoted)-state. '&' as in the
-// quoted states.
+// 13.2.5.38 https://html.spec.whatwg.org/multipage/parsing.html#attribute-value-(unquoted)-state
 void Tokenizer::attributeValueUnquotedState(char32_t character) {
     if (isWhitespace(character)) {
         state = State::beforeAttributeName;
+    } else if (character == '&') {
+        startCharacterReference(State::attributeValueUnquoted);
     } else if (character == '>') {
         state = State::data;
         emitCurrentToken();
@@ -593,7 +650,7 @@ bool Tokenizer::markupDeclarationOpenState() {
     } else if (comment == Lookahead::needMore || doctypeWord == Lookahead::needMore || cdata == Lookahead::needMore) {
         return false;
     } else {
-        errorAt(ParseError::incorrectlyOpenedComment, input.offset());
+        errorAt(ParseError::incorrectlyOpenedComment, nextCharacterOffset());
         startComment(u"");
         state = State::bogusComment;
     }
@@ -1102,6 +1159,194 @@ void Tokenizer::processingInstructionQuestionableState(char32_t character) {
         current.data += u'?';
         reconsumeIn(State::processingInstructionData);
     }
+}
+
+// https://html.spec.whatwg.org/multipage/parsing.html#charref-in-attribute
+bool Tokenizer::consumedAsPartOfAttribute() const {
+    return returnState == State::attributeValueDoubleQuoted || returnState == State::attributeValueSingleQuoted ||
+           returnState == State::attributeValueUnquoted;
+}
+
+// https://html.spec.whatwg.org/multipage/parsing.html#flush-code-points-consumed-as-a-character-reference
+void Tokenizer::flushCodePointsConsumedAsACharacterReference() {
+    if (consumedAsPartOfAttribute()) {
+        currentAttribute->value += temporaryBuffer;
+    } else {
+        characters.data += temporaryBuffer;
+    }
+}
+
+// What each state with a U+0026 AMPERSAND (&) entry does: "Set the return state to ... Switch to the character
+// reference state."
+void Tokenizer::startCharacterReference(State returnTo) {
+    returnState = returnTo;
+    state = State::characterReference;
+}
+
+// 13.2.5.77 https://html.spec.whatwg.org/multipage/parsing.html#character-reference-state
+void Tokenizer::characterReferenceState(char32_t character) {
+    temporaryBuffer = u"&";
+    if (base::isAsciiAlphanumeric(character)) {
+        matcher.reset();
+        nameStart = currentOffset;
+        readingName = true;
+        reconsumeIn(State::namedCharacterReference);
+    } else if (character == '#') {
+        appendTo(temporaryBuffer, character);
+        characterReferenceCode = 0;
+        state = State::numericCharacterReference;
+    } else {
+        flushCodePointsConsumedAsACharacterReference();
+        reconsumeIn(returnState);
+    }
+}
+
+// 13.2.5.78 https://html.spec.whatwg.org/multipage/parsing.html#named-character-reference-state: "consume the maximum
+// number of characters possible" one character at a time, while some name continues with them; then
+// finishNamedCharacterReference() goes back to just after the longest name.
+void Tokenizer::namedCharacterReferenceState(char32_t character) {
+    if (character != endOfFileCharacter && matcher.advance(character)) {
+        appendTo(temporaryBuffer, character);
+        return;
+    }
+    finishNamedCharacterReference();
+}
+
+// The named character reference state once no name continues: what was read past the longest name was never
+// consumed, so the input goes back to just after it (to the name's start when none matched).
+void Tokenizer::finishNamedCharacterReference() {
+    readingName = false;
+    const NamedCharacterReference* match = matcher.match();
+    if (match == nullptr) {
+        input.rewindTo(nameStart);
+        temporaryBuffer = u"&";
+        flushCodePointsConsumedAsACharacterReference();
+        state = State::ambiguousAmpersand;
+        return;
+    }
+    const std::string_view name = nameOf(*match);
+    input.rewindTo(nameStart + name.size());
+    temporaryBuffer.resize(1 + name.size());
+    const bool endsWithSemicolon = name.back() == ';';
+    if (consumedAsPartOfAttribute() && !endsWithSemicolon) {
+        const char32_t next = input.hasNext() ? input.peek() : endOfFileCharacter;
+        if (next == '=' || base::isAsciiAlphanumeric(next)) {
+            flushCodePointsConsumedAsACharacterReference();
+            state = returnState;
+            return;
+        }
+    }
+    if (!endsWithSemicolon) {
+        errorAt(ParseError::missingSemicolonAfterCharacterReference, nextCharacterOffset());
+    }
+    temporaryBuffer.clear();
+    temporaryBuffer += match->value[0];
+    if (match->value[1] != 0) {
+        temporaryBuffer += match->value[1];
+    }
+    flushCodePointsConsumedAsACharacterReference();
+    state = returnState;
+}
+
+// 13.2.5.79 https://html.spec.whatwg.org/multipage/parsing.html#ambiguous-ampersand-state
+void Tokenizer::ambiguousAmpersandState(char32_t character) {
+    if (base::isAsciiAlphanumeric(character)) {
+        if (consumedAsPartOfAttribute()) {
+            appendToAttributeValue(character);
+        } else {
+            emitCharacter(character);
+        }
+    } else if (character == ';') {
+        error(ParseError::unknownNamedCharacterReference);
+        reconsumeIn(returnState);
+    } else {
+        reconsumeIn(returnState);
+    }
+}
+
+// 13.2.5.80 https://html.spec.whatwg.org/multipage/parsing.html#numeric-character-reference-state. Its "set the
+// character reference code to zero" is done on the way in, by the character reference state.
+void Tokenizer::numericCharacterReferenceState(char32_t character) {
+    if (character == 'x' || character == 'X') {
+        appendTo(temporaryBuffer, character);
+        state = State::hexadecimalCharacterReferenceStart;
+    } else if (base::isAsciiDigit(character)) {
+        reconsumeIn(State::decimalCharacterReference);
+    } else {
+        error(ParseError::absenceOfDigitsInNumericCharacterReference);
+        flushCodePointsConsumedAsACharacterReference();
+        reconsumeIn(returnState);
+    }
+}
+
+// 13.2.5.81 https://html.spec.whatwg.org/multipage/parsing.html#hexadecimal-character-reference-start-state
+void Tokenizer::hexadecimalCharacterReferenceStartState(char32_t character) {
+    if (isAsciiHexDigit(character)) {
+        reconsumeIn(State::hexadecimalCharacterReference);
+    } else {
+        error(ParseError::absenceOfDigitsInNumericCharacterReference);
+        flushCodePointsConsumedAsACharacterReference();
+        reconsumeIn(returnState);
+    }
+}
+
+// 13.2.5.82 https://html.spec.whatwg.org/multipage/parsing.html#hexadecimal-character-reference-state
+void Tokenizer::hexadecimalCharacterReferenceState(char32_t character) {
+    if (isAsciiHexDigit(character)) {
+        characterReferenceCode = grownCode(characterReferenceCode, 16, hexDigitValue(character));
+    } else if (character == ';') {
+        state = State::numericCharacterReferenceEnd;
+    } else {
+        reconsumeIn(State::numericCharacterReferenceEnd);
+        errorAt(ParseError::missingSemicolonAfterCharacterReference, nextCharacterOffset());
+    }
+}
+
+// 13.2.5.83 https://html.spec.whatwg.org/multipage/parsing.html#decimal-character-reference-state
+void Tokenizer::decimalCharacterReferenceState(char32_t character) {
+    if (base::isAsciiDigit(character)) {
+        characterReferenceCode = grownCode(characterReferenceCode, 10, character - 0x30);
+    } else if (character == ';') {
+        state = State::numericCharacterReferenceEnd;
+    } else {
+        reconsumeIn(State::numericCharacterReferenceEnd);
+        errorAt(ParseError::missingSemicolonAfterCharacterReference, nextCharacterOffset());
+    }
+}
+
+// 13.2.5.84 https://html.spec.whatwg.org/multipage/parsing.html#numeric-character-reference-end-state. Consumes
+// nothing: a character the state before said to reconsume stays to be reconsumed in the return state. Its errors, and
+// both missing-semicolon-after-character-reference errors, are placed at the next input character, as html5lib's
+// tests place them. The table of
+// 0x80 to 0x9F is windows-1252's bytes there, read from the Encoding spec's index rather than copied: the five
+// numbers the table leaves out are themselves in that index, as the spec leaves them.
+void Tokenizer::numericCharacterReferenceEndState() {
+    char32_t code = characterReferenceCode;
+    if (code == 0) {
+        errorAt(ParseError::nullCharacterReference, nextCharacterOffset());
+        code = replacementCharacter;
+    }
+    if (code > 0x10FFFF) {
+        errorAt(ParseError::characterReferenceOutsideUnicodeRange, nextCharacterOffset());
+        code = replacementCharacter;
+    }
+    if (base::isSurrogate(code)) {
+        errorAt(ParseError::surrogateCharacterReference, nextCharacterOffset());
+        code = replacementCharacter;
+    }
+    if (isNoncharacter(code)) {
+        errorAt(ParseError::noncharacterCharacterReference, nextCharacterOffset());
+    }
+    if (code == 0x0D || (isControl(code) && !isWhitespace(code))) {
+        errorAt(ParseError::controlCharacterReference, nextCharacterOffset());
+        if (code >= 0x80 && code <= 0x9F) {
+            code = (*encoding::singleByteIndex(encoding::Encoding::windows1252))[code - 0x80];
+        }
+    }
+    temporaryBuffer.clear();
+    appendTo(temporaryBuffer, code);
+    flushCodePointsConsumedAsACharacterReference();
+    state = returnState;
 }
 
 } // namespace html
