@@ -75,6 +75,7 @@ add_executable(tests
     font_directory_test.cpp
     font_header_tables_test.cpp
     line_metrics_test.cpp
+    paragraph_test.cpp
     character_map_test.cpp
     glyph_paths.cpp
     glyph_outline_test.cpp

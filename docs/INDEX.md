@@ -22,6 +22,7 @@ Every doc, one line each.
 | `docs/architecture/substitution.md` | `src/text/`'s GSUB substitutions: single, multiple and ligature lookups, their passes over a run, ligature ids and classes, the growth cap, their tests |
 | `docs/architecture/contextual-substitution.md` | `src/text/`'s GSUB contextual and chained contextual substitutions: their subtables, matching a rule, nested lookups, the work budget, digests, their tests |
 | `docs/architecture/rasterizer.md` | `src/text/`'s glyph rasterizer: subpixels, curves to lines, coverage, the glyph cache, gamma and contrast, drawing a glyph, their tests |
+| `docs/architecture/paragraph.md` | `src/text/`'s paragraphs: line metrics by DirectWrite's rule and Blink's rounding, filling lines greedily from break opportunities, their tests |
 | `docs/architecture/window.md` | The SDL3 window: starting without idle wake-ups, waiting, waking, showing changed pixels, repainting while resized, input, screenshots, the picture, the main loop |
 | `docs/architecture/build.md` | CMake, the presets, compiler flags, `src/app/`, the code style file |
 | `docs/architecture/settings-and-commands.md` | `src/core/`, the command pipe, `src/app/`: settings, `settings.cfg`, commands, the pipe, launch options |

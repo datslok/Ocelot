@@ -60,21 +60,13 @@ Fonts and text: the font parser, its tests' answers. Kerning (GPOS, GDEF, the li
 - **Segments:** `appendSegments(outline, segments)` gives moves, lines, quadratic curves and closes: a contour starts at its first on-curve point (of only off-curve points, midway between the last and the first), two off-curve points in a row have one on the curve midway, the closing line is left to Close; as fontTools draws contours, so its drawings check ours.
 - **Cost:** no allocation once the caller's vectors have grown; a glyph's bytes read once to learn its layout and once to decode. Reading and drawing all 6253 DejaVu Sans glyphs as text to compare takes 0.07 s in release.
 
-## Line metrics (`text/line_metrics.h`)
-
-A line's ascent, descent and height for `line-height: normal`, as browsers on Windows get them (why and sources: `docs/research/PARAGRAPH.md`).
-
-- **`fontLineMetrics(font)`:** font units, typed as DirectWrite's `DWRITE_FONT_METRICS`, by its rule as Wine reimplements it: with USE_TYPO_METRICS (fsSelection bit 7) the typo values (a descender above the baseline is 0); with no OS/2, hhea's ascender and descender and no gap; else the win values (`usWinDescent` read signed, as some fonts store it) and as gap whatever hhea's ascender, descender and gap reach beyond them, never below 0. Wine's casts are kept, so odd fonts read as DirectWrite reads them.
-- **`pixelLineMetrics(metrics, unitsPerEm, size)`:** each part scaled by size / unitsPerEm in `float` (Skia) and rounded alone as Blink: ascent and descent floor(x + 0.5), the gap `lroundf`, the line height their sum. Segoe UI at 16 px: 17 + 4 + 0 = 21, as Chrome. Blink keeps fractions for tiny fonts only in canvas.
-- **Checked against Windows:** `platform::directWriteLineMetrics(face)` asks DirectWrite itself (the face made from its file, no simulations); `tests/line_metrics_test.cpp` requires every installed face to match field by field, and tests each branch on built fonts and each rounding by hand.
-- **Cost:** a few additions a font and size, nothing kept or allocated.
-
 ## Font files (`platform/system_fonts.h`, `platform/mapped_file.h`)
 
 The parser reads bytes; `platform/` finds the system's fonts and gives it their bytes, Windows code kept to its `.cpp` files (rules 7, 8). Why mapped, as FreeType and Skia read fonts: `docs/research/FONTS.md`.
 
 - **`listSystemFonts()`:** every installed face as `{path, faceIndex}`, sorted by path then index, each once (rule 10), from DirectWrite's shared factory and system font set (Windows 10 on), which lists file references without making a font object a face; files only, names and styles being the font's own (the user's pick). It holds per-user fonts and those app packages install (Windows Terminal's Cascadia, under `WindowsApps`), which a scan of `C:\Windows\Fonts` misses. Only files the local loader reads: fonts Windows would download first have a remote loader. A variable font's named instances share a file and index, so the list is made unique. Plain data, to cross to a sandboxed page process later (rule 9).
 - **Its cost:** made when called, nothing kept. On this machine 170 faces (166 in `C:\Windows\Fonts`, 4 Cascadia) in 20 ms the first time, 6 ms after, in release; the working set grows 0.9 MB, mostly DirectWrite's DLL staying loaded.
+- **`directWriteLineMetrics(face)`:** DirectWrite's own line spacing for a face, the line metrics tests' oracle (`paragraph.md`).
 - **`MappedFile::open(path)`:** the file mapped whole, read-only, others free to read it too; `bytes()` views it. The OS reads a 4 KB page in when first touched and may drop it again, the pages shared with every program mapping the file, so a font costs only the pages the parser touches. Both handles are closed at once, the view keeping the file alive; unmapped when destroyed, a move handing the mapping on.
 - **Errors (`FileError`):** `NotFound` (the file or a folder on its way), `Empty` (Windows maps no file of no bytes), `Unreadable` (anything else: a folder, no permission, locked, a read error). No fallback to reading the file whole (the user's pick): mapping fails only for files no font is.
 - **Only local files:** a mapped file whose disk goes away (a network drive) faults when read; system fonts are local, and web fonts will be downloaded into memory.

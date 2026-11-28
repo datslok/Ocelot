@@ -52,7 +52,7 @@ Milestone: a paragraph in a system font, crisp at any size.
 - [x] Latin shaping, what system fonts' text needs: `latin-shaping`, [plan](docs/research/SHAPING.md)
 - [ ] The milestone's paragraph in the window, wrapped, at any size: `paragraph`, [plan](docs/research/PARAGRAPH.md)
   - [x] 1. Line metrics by DirectWrite's rule, rounded as Blink; checked against DirectWrite on every system face
-  - [ ] 2. Lines filled greedily from break opportunities, the paragraph shaped once; tests on Ahem
+  - [x] 2. Lines filled greedily from break opportunities, the paragraph shaped once; tests on Ahem
   - [ ] 3. The window draws it: x in quarter pixels, a whole-pixel baseline, `paragraph.size` live; a reference picture
 
 ## Phase 2: HTML

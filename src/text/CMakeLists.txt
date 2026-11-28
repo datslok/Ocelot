@@ -4,6 +4,7 @@ add_library(text STATIC
     header_tables.cpp
     font.cpp
     line_metrics.cpp
+    paragraph.cpp
     character_map.cpp
     glyph_outline.cpp
     simple_glyph.cpp
