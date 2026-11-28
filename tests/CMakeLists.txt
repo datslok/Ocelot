@@ -39,6 +39,9 @@ add_executable(tests
     framework_test.cpp
     progress_test.cpp
     utf8_test.cpp
+    utf8_decoder_test.cpp
+    get_encoding_test.cpp
+    bom_sniff_test.cpp
     utf16_test.cpp
     rect_test.cpp
     damage_test.cpp
@@ -133,6 +136,7 @@ add_executable(tests
 )
 target_link_libraries(tests PRIVATE
     base
+    encoding
     unicode
     text
     compression

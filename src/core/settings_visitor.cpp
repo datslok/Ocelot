@@ -1,24 +1,8 @@
 #include "core/settings_visitor.h"
 
+#include "base/ascii.h"
+
 namespace core {
-
-namespace {
-
-// ASCII only, so a key never depends on the C locale (std::isalnum's answer for bytes past 127 does).
-bool isAsciiLetterOrDigit(char character) {
-    return (character >= 'a' && character <= 'z') || (character >= 'A' && character <= 'Z') ||
-           (character >= '0' && character <= '9');
-}
-
-char asciiLower(char character) {
-    return (character >= 'A' && character <= 'Z') ? static_cast<char>(character - 'A' + 'a') : character;
-}
-
-char asciiUpper(char character) {
-    return (character >= 'a' && character <= 'z') ? static_cast<char>(character - 'a' + 'A') : character;
-}
-
-} // namespace
 
 /*
  * Words are runs of letters and digits; everything else only separates them. The first word is lowered whole, so an
@@ -30,7 +14,7 @@ std::string settingKey(const char* label) {
     bool inFirstWord = true;
     bool startOfWord = true;
     for (const char* character = label; *character != '\0'; ++character) {
-        if (!isAsciiLetterOrDigit(*character)) {
+        if (!base::isAsciiAlphanumeric(*character)) {
             startOfWord = true;
             if (!key.empty()) {
                 inFirstWord = false;
@@ -38,9 +22,9 @@ std::string settingKey(const char* label) {
             continue;
         }
         if (inFirstWord) {
-            key += asciiLower(*character);
+            key += base::asciiLower(*character);
         } else if (startOfWord) {
-            key += asciiUpper(*character);
+            key += base::asciiUpper(*character);
         } else {
             key += *character;
         }

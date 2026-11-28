@@ -10,7 +10,7 @@ Status: phases 0 (foundations) and 1 (text) done, phase 2 (HTML) next. `ocelot.e
 
 ## Requirements
 
-Windows with **MSYS2** (UCRT64): GCC with C++23, CMake, Ninja, Python. The first configure downloads about 44 MB, each file checked by its checksum: SDL3 (built then), HarfBuzz (for the tests), Unicode's data, fontTools and two test fonts. Linux support is planned.
+Windows with **MSYS2** (UCRT64): GCC with C++23, CMake, Ninja, Python. The first configure downloads about 44 MB, each file checked by its checksum: SDL3 (built then), HarfBuzz (for the tests), Unicode's data, the Encoding spec's tables, fontTools and two test fonts. Linux support is planned.
 
 ## After cloning
 

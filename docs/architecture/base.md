@@ -2,39 +2,27 @@
 
 Covers: `src/base/`
 
-The lowest layer (`docs/LAYOUT.md`): small pieces every other folder may use, with no dependencies of its own. So far: UTF-8, rects, damage, the pixel buffer, CRC-32, byte views, the direct-mapped cache, hashing and the sRGB curve.
+The lowest layer (`docs/LAYOUT.md`): small pieces every other folder may use, with no dependencies of its own. So far: the UTF-8 encoder, ASCII and UTF-16 helpers, rects, damage, the pixel buffer, CRC-32, byte views, the direct-mapped cache, hashing and the sRGB curve.
 
 ## UTF-8 (`base/utf8.h`)
 
-Bytes to code points and back, to the WHATWG Encoding spec: https://encoding.spec.whatwg.org/#utf-8-decoder and #utf-8-encoder.
-
-| Name | Does |
-|---|---|
-| `Utf8Decoder::decode(bytes, out)` | Decodes one chunk, appending code points to `out`; a sequence the chunk ends inside stays open for the next chunk |
-| `Utf8Decoder::finish(out)` | End of the stream: a sequence still open becomes one U+FFFD; the decoder is then ready for a new stream |
-| `decodeUtf8(bytes)` | A whole buffer at once |
-| `appendUtf8(codePoint, out)`, `encodeUtf8(codePoints)` | Code points to bytes |
-
-**Broken bytes never stop decoding.** Each becomes U+FFFD, one per maximal subpart (the longest start that could still have been valid), the count Chromium, Firefox and the Unicode Standard give. The byte that broke a sequence is read again, as it may start the next character. Overlong forms (`C0 AF` for `/`), surrogates (U+D800 to U+DFFF) and values past U+10FFFF are refused by one range check on the second byte, which the lead byte narrows (`E0`: `A0`-`BF`, `ED`: `80`-`9F`, `F0`: `90`-`BF`, `F4`: `80`-`8F`).
-
-**Chunks:** network data arrives in pieces, and a character can be split across two. The decoder keeps the spec's five values between calls (code point so far, bytes seen, bytes needed, lower and upper boundary), so the cost is one pass over the bytes and no chunk is read twice.
-
-**Differs from the spec once:** at the end of the stream the spec clears only bytes needed, since its decoder lives for one stream. `finish` clears all five, so a reused decoder never waits for a byte that will not come.
+Code points to bytes, the WHATWG Encoding spec's UTF-8 encoder (https://encoding.spec.whatwg.org/#utf-8-encoder): `appendUtf8(codePoint, out)` and `encodeUtf8(codePoints)`. Decoding is `encoding/`'s (`docs/architecture/encoding.md`).
 
 **The encoder takes scalar values only:** a surrogate or a value past U+10FFFF is the caller's mistake and throws `std::invalid_argument`, as the spec's callers turn those into U+FFFD first.
 
-**Output is code points (`std::u32string`):** what fonts (`cmap`), shaping and line breaking need. It lives only until the next step has read it. How the DOM and JS store strings (likely 8-bit or UTF-16, as JS strings are UTF-16) is decided with phase 2's research; that output will come from the same state machine.
+## ASCII (`base/ascii.h`)
 
-Not yet: a fast path for runs of ASCII (measure first), and stripping a byte-order mark (with encoding sniffing, phase 2).
+Infra's ASCII helpers, never the C locale (whose answers for bytes past 127 vary): `isAsciiAlphanumeric`, `asciiLower`, `asciiUpper`, `isAsciiWhitespace` (TAB, LF, FF, CR, SPACE) and `stripAsciiWhitespace`. Used by setting keys and encoding labels; tested through them (`tests/settings_visitor_test.cpp`, `tests/get_encoding_test.cpp`).
 
 ## UTF-16 (`base/utf16.h`)
 
-Reading the code points of UTF-16 text in place, as the line breaker and the shaper take it.
+Reading the code points of UTF-16 text in place, as the line breaker and the shaper take it, and writing them.
 
 - **`codePointAt(text, position)`** gives the `CodePointRead` there, its code point and its `length` in code units: 2 for a high surrogate before a low one, else 1.
 - **A surrogate alone is read as itself,** so each caller decides what it means: the line breaker classes it (SG), the shaper draws U+FFFD.
 - **`isHighSurrogate`, `isLowSurrogate`, `isSurrogate`:** the ranges D800 to DBFF, DC00 to DFFF, and both.
-- **Tests** (`tests/utf16_test.cpp`): BMP characters, the first and last pairs, each kind of lone surrogate, the ranges' edges.
+- **`appendUtf16(codePoint, out)`** writes one unit below U+10000, else a surrogate pair.
+- **Tests** (`tests/utf16_test.cpp`): BMP characters, the first and last pairs, each kind of lone surrogate, the ranges' edges, writing units and pairs.
 
 ## Rects (`base/rect.h`)
 

@@ -1,0 +1,39 @@
+#pragma once
+
+#include <string_view>
+
+namespace base {
+
+// ASCII only, never the C locale (std::isalnum's and std::tolower's answers for bytes past 127 depend on it). Names
+// as the Infra spec's (https://infra.spec.whatwg.org/#ascii-code-point).
+
+constexpr bool isAsciiAlphanumeric(char character) {
+    return (character >= 'a' && character <= 'z') || (character >= 'A' && character <= 'Z') ||
+           (character >= '0' && character <= '9');
+}
+
+constexpr char asciiLower(char character) {
+    return (character >= 'A' && character <= 'Z') ? static_cast<char>(character - 'A' + 'a') : character;
+}
+
+constexpr char asciiUpper(char character) {
+    return (character >= 'a' && character <= 'z') ? static_cast<char>(character - 'a' + 'A') : character;
+}
+
+// https://infra.spec.whatwg.org/#ascii-whitespace: TAB, LF, FF, CR and SPACE.
+constexpr bool isAsciiWhitespace(char character) {
+    return character == '\t' || character == '\n' || character == '\f' || character == '\r' || character == ' ';
+}
+
+// https://infra.spec.whatwg.org/#strip-leading-and-trailing-ascii-whitespace
+constexpr std::string_view stripAsciiWhitespace(std::string_view text) {
+    while (!text.empty() && isAsciiWhitespace(text.front())) {
+        text.remove_prefix(1);
+    }
+    while (!text.empty() && isAsciiWhitespace(text.back())) {
+        text.remove_suffix(1);
+    }
+    return text;
+}
+
+} // namespace base

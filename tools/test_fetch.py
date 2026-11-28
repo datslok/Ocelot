@@ -1,5 +1,5 @@
 """Tests of tools/fetch.py, which checks and unpacks the pinned releases tools/fetch_sdl.py, fetch_ucd.py,
-fetch_fonttools.py, fetch_fonts.py and fetch_break_machines.py download.
+fetch_fonttools.py, fetch_fonts.py, fetch_break_machines.py and fetch_encoding.py download.
 
 Run from the repo root: python -I tools/test_fetch.py (docs/architecture/build.md)
 """
@@ -18,6 +18,7 @@ sys.path.insert(0, str(TOOLS_FOLDER))
 
 import fetch  # noqa: E402
 import fetch_break_machines  # noqa: E402
+import fetch_encoding  # noqa: E402
 import fetch_fonts  # noqa: E402
 import fetch_fonttools  # noqa: E402
 import fetch_harfbuzz  # noqa: E402
@@ -68,13 +69,13 @@ class Checksum(FetchTest):
         for script in (fetch_sdl, fetch_ucd, fetch_fonttools, fetch_harfbuzz):
             self.assertEqual(len(script.SHA256), 64, script.__name__)
             self.assertIn(script.VERSION, script.URL, script.__name__)
-        for download in fetch_fonts.FONTS + fetch_break_machines.MACHINES:
+        for download in fetch_fonts.FONTS + fetch_break_machines.MACHINES + fetch_encoding.FILES:
             self.assertEqual(len(download.sha256), 64, download.name)
             self.assertIn(download.version, download.url, download.name)
 
     # Each download of a list lands in a folder of its own, since each folder holds one stamp.
     def test_each_download_has_its_own_folder(self):
-        for downloads in (fetch_fonts.FONTS, fetch_break_machines.MACHINES):
+        for downloads in (fetch_fonts.FONTS, fetch_break_machines.MACHINES, fetch_encoding.FILES):
             folders = [download.folder for download in downloads]
             self.assertEqual(len(folders), len(set(folders)))
 
