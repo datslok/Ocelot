@@ -451,6 +451,25 @@ class Report(RepoTest):
         })
         self.assertEqual(docs_check.docs_warnings(root), [])
 
+    # Benchmarks and the build file for others' code are ours too: their targets and keywords are names.
+    def test_names_in_benchmarks_and_third_party_pass(self):
+        root = self.repo({
+            "benchmarks/CMakeLists.txt": "add_executable(glyph_benchmark\n    glyph_benchmark.cpp\n)\n",
+            "third_party/CMakeLists.txt": "add_library(harfbuzz STATIC EXCLUDE_FROM_ALL\n)\n",
+            "README.md": "`glyph_benchmark` and `EXCLUDE_FROM_ALL`\n",
+        })
+        self.assertEqual(docs_check.docs_warnings(root), [])
+
+    # And like src/, they need a doc claiming them.
+    def test_benchmarks_no_covers_line_claims_are_named(self):
+        root = self.repo({
+            "docs/architecture/base.md": "Covers: `src/`\n",
+            "benchmarks/glyph_benchmark.cpp": "",
+        })
+        problems = docs_check.check_coverage(root)
+        self.assertEqual(len(problems), 1, problems)
+        self.assertIn("benchmarks/glyph_benchmark.cpp", problems[0])
+
     def test_hex_numbers_are_not_names(self):
         root = self.repo({"README.md": "After `E0` the next byte is `A0`-`BF`; after `ED` it is `80`-`9F`.\n"})
         self.assertEqual(docs_check.docs_warnings(root), [])

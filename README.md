@@ -6,11 +6,11 @@ Ocelot is a web browser written from scratch in C++23: its own HTML, CSS, layout
 - [docs/research/BROWSER_PLAN.md](docs/research/BROWSER_PLAN.md): how it is designed and why
 - [docs/INDEX.md](docs/INDEX.md): every doc
 
-Status: phase 0 (foundations) done, phase 1 (text) next. `ocelot.exe` opens a dark window and takes commands until it is closed or told to quit; it shows no pages yet.
+Status: phases 0 (foundations) and 1 (text) done, phase 2 (HTML) next. `ocelot.exe` opens a dark window showing a paragraph in Segoe UI, shaped, wrapped and drawn by its own font engine, and takes commands until it is closed or told to quit; it shows no pages yet.
 
 ## Requirements
 
-Windows with **MSYS2** (UCRT64): GCC with C++23, CMake, Ninja, Python. SDL3 is downloaded and built on the first configure. Linux support is planned.
+Windows with **MSYS2** (UCRT64): GCC with C++23, CMake, Ninja, Python. The first configure downloads about 44 MB, each file checked by its checksum: SDL3 (built then), HarfBuzz (for the tests), Unicode's data, fontTools and two test fonts. Linux support is planned.
 
 ## After cloning
 
@@ -31,7 +31,7 @@ cmake --preset release
 ninja -C build/release run
 ```
 
-The first command configures once (and fetches SDL3); the second builds and starts Ocelot. `cmake --preset debug` and `ninja -C build/debug` make a build for the debugger, and `powershell -File tools/visible_tests.ps1` runs the tests.
+The first command configures once (and fetches what is downloaded); the second builds and starts Ocelot. `cmake --preset debug` and `ninja -C build/debug` make a build for the debugger, and `powershell -File tools/visible_tests.ps1` runs the tests.
 
 ## Settings and commands
 

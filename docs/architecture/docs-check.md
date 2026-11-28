@@ -21,7 +21,7 @@ Every limit is a named constant at the top of the script.
 | Roadmap steps | A `ROADMAP.md` step or substep past 120 characters of prose; code spans and link targets do not count |
 | Paths | A path in backticks in a current doc does not exist (below) |
 | Index | A doc under `docs/` is missing from `docs/INDEX.md` |
-| Coverage | A code file in `src/`, `tests/` or `tools/` is on no architecture file's `Covers:` line |
+| Coverage | A code file in `src/`, `tests/`, `tools/`, `benchmarks/` or `third_party/` is on no architecture file's `Covers:` line |
 | Layers | A quoted `#include` in `src/` comes from a higher layer or another folder of the same layer of `docs/LAYOUT.md`, uses `../`, or has no folder; or a `src/` folder is not in the table |
 | OS headers | An angle-bracket `#include` of an OS, SDL or GPU header (`<windows.h>`, `<unistd.h>`, `<sys/...>`, `<SDL3/...>`, `<vulkan/...>`, Direct3D; any case) in `src/` outside `platform/`; the list is `OS_HEADER`, and standard headers pass |
 | OS clock | A line in `src/` outside `platform/` and the clock's own files (`CLOCK_FILES`) reads the OS's time: `steady_clock`, `system_clock`, `high_resolution_clock`, `time()`, `clock()`, `GetTickCount`, `QueryPerformanceCounter`, `GetSystemTime...` and POSIX's (`OS_CLOCK`); a line comment, and a name only containing such a word (`runtime()`, `timer.clock()`), pass. Rule 10 |
@@ -55,7 +55,7 @@ The check keeps no list of its own: it reads the program's.
 
 - **Dates** (`2026-11-25`, `Nov 25`): history goes in the build log or roadmap.
 - **Timings** (`16 ms`, `60 fps`): if measured, the build log; a budget may stay.
-- **Names the code no longer has:** a code span that looks like code (a capital past its first letter, an underscore, `::` or a call) whose parts are not names in `src/`, `tests/`, `tools/` or the root build files. A part of an underscored name counts (`RUN_WORDS`). Hex numbers in capitals (`BF`) are not names. Warned once per span in a doc. A rule may name what a later branch builds, which is why these are warnings.
+- **Names the code no longer has:** a code span that looks like code (a capital past its first letter, an underscore, `::` or a call) whose parts are not names in `src/`, `tests/`, `tools/`, `benchmarks/`, `third_party/` or the root build files. A part of an underscored name counts (`RUN_WORDS`). Hex numbers in capitals (`BF`) are not names. Warned once per span in a doc. A rule may name what a later branch builds, which is why these are warnings.
 
 ## Tests
 
