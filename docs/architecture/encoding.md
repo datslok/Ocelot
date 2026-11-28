@@ -2,7 +2,7 @@
 
 Covers: `src/encoding/`, `tools/fetch_encoding.py`, `tools/generate_encoding.py`, `tools/test_generate_encoding.py`
 
-The WHATWG Encoding spec (https://encoding.spec.whatwg.org/): bytes to text and back, for pages, and later CSS, `TextDecoder` and URLs. A low layer (`docs/LAYOUT.md`), above `base/` only. Why our own code and not encoding_rs, and what other engines do: `docs/research/ENCODING.md`. Sniffing a page's encoding (the prescan) is `html/`'s.
+The WHATWG Encoding spec (https://encoding.spec.whatwg.org/): bytes to text and back, for pages, and later CSS, `TextDecoder` and URLs. A low layer (`docs/LAYOUT.md`), above `base/` only. Why our own code and not encoding_rs, and what other engines do: `docs/research/ENCODING.md`. Sniffing a page's encoding (the prescan) is `html/`'s (`html.md`).
 
 ## The spec's data
 

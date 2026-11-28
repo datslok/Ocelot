@@ -56,10 +56,10 @@ Milestone: a paragraph in a system font, crisp at any size.
 
 Milestone: every html5lib tree-construction test passing; a DOM dump of a saved page.
 
-- [ ] Encoding sniffing and decoders, the Encoding spec's rules: `encoding`, [plan](docs/research/ENCODING.md)
+- [x] Encoding sniffing and decoders, the Encoding spec's rules: `encoding`, [plan](docs/research/ENCODING.md)
   - [x] 1. Labels and get an encoding, the BOM sniff, the decoder interface, UTF-8 decoded to UTF-16
   - [x] 2. Single-byte decoders generated from the spec's indexes; UTF-16BE/LE, x-user-defined, replacement
-  - [ ] 3. The prescan, the sniffing order, windows-1252 as the fallback setting; html5lib's encoding tests
+  - [x] 3. The prescan, the sniffing order, windows-1252 as the fallback setting; html5lib's encoding tests
 - [ ] HTML tokenizer (the spec's state machine), html5lib tokenizer tests
 - [ ] Tree builder (insertion modes, adoption agency), DOM nodes, html5lib tree tests
 - [ ] A late `<meta charset>`: switch decoders when the bytes read so far mean the same, else keep it and warn

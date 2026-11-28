@@ -15,6 +15,7 @@ Every doc, one line each.
 | `docs/architecture/testing.md` | The test framework, `tests.exe` and its options, the progress bar, the visible runner |
 | `docs/architecture/base.md` | `src/base/`: UTF-8 encoding, ASCII, UTF-16, rects, damage, the pixel buffer, CRC-32, byte views, hashing, the sRGB curve |
 | `docs/architecture/encoding.md` | `src/encoding/`: the spec's data fetched and generated, labels, the BOM sniff, decoders, UTF-8 to UTF-16, their tests |
+| `docs/architecture/html.md` | `src/html/`: sniffing a page's encoding, the prescan, the fallback setting, html5lib's encoding tests |
 | `docs/architecture/compression.md` | `src/compression/`: zlib streams of stored blocks, Adler-32 |
 | `docs/architecture/image.md` | `src/image/`: the PNG writer |
 | `docs/architecture/unicode.md` | Character data from the UCD: the code point trie, generating C++, the tables, break machines, the line breaker (UAX 14), its speed, their tests |

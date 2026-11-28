@@ -45,6 +45,10 @@ add_executable(tests
     single_byte_decoder_test.cpp
     utf16_decoder_test.cpp
     make_decoder_test.cpp
+    html5lib_encoding_test.cpp
+    meta_charset_test.cpp
+    prescan_test.cpp
+    encoding_sniffing_test.cpp
     utf16_test.cpp
     rect_test.cpp
     damage_test.cpp
@@ -140,6 +144,7 @@ add_executable(tests
 target_link_libraries(tests PRIVATE
     base
     encoding
+    html
     unicode
     text
     compression

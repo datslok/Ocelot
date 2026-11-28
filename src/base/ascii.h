@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <string_view>
 
 namespace base {
@@ -23,6 +24,19 @@ constexpr char asciiUpper(char character) {
 // https://infra.spec.whatwg.org/#ascii-whitespace: TAB, LF, FF, CR and SPACE.
 constexpr bool isAsciiWhitespace(char character) {
     return character == '\t' || character == '\n' || character == '\f' || character == '\r' || character == ' ';
+}
+
+// https://infra.spec.whatwg.org/#ascii-case-insensitive: equal once A to Z are lowered, every other byte as it is.
+constexpr bool equalsIgnoringAsciiCase(std::string_view first, std::string_view second) {
+    if (first.size() != second.size()) {
+        return false;
+    }
+    for (std::size_t index = 0; index < first.size(); ++index) {
+        if (asciiLower(first[index]) != asciiLower(second[index])) {
+            return false;
+        }
+    }
+    return true;
 }
 
 // https://infra.spec.whatwg.org/#strip-leading-and-trailing-ascii-whitespace
