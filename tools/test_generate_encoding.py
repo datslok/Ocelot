@@ -1,6 +1,6 @@
 """Tests of tools/generate_encoding.py: C++ names from the spec's names, reading encodings.json, the checks on its
-labels and the order of the labels it writes. The tables it writes from the spec's data are checked by
-tests/get_encoding_test.cpp.
+labels and the order of the labels it writes; the single-byte indexes it reads, refuses and writes. The tables it
+writes from the spec's data are checked by tests/get_encoding_test.cpp and tests/single_byte_decoder_test.cpp.
 
 Run from the repo root: python -I tools/test_generate_encoding.py
 """
@@ -83,6 +83,61 @@ class Output(unittest.TestCase):
         self.assertIn("encodingCount = 2;", text)
         self.assertIn("labelCount = 5;", text)
         self.assertIn("longestLabel = 17;", text)
+
+
+class SingleByte(unittest.TestCase):
+    NAMES = ["IBM866", "ISO-8859-8", "ISO-8859-8-I"]
+
+    @staticmethod
+    def index(first):
+        """128 entries from first up, the second null."""
+        entries = [first + offset for offset in range(128)]
+        entries[1] = None
+        return entries
+
+    def indexes_json(self, **overrides):
+        indexes = {"ibm866": self.index(0x400), "iso-8859-8": self.index(0x5D0), "big5": [1, 2, 3]}
+        indexes.update(overrides)
+        return json.dumps(indexes)
+
+    def test_single_byte_names_are_read_from_their_group(self):
+        text = encodings_json(("The Encoding", [("UTF-8", ["utf-8"])]),
+                              ("Legacy single-byte encodings", [("IBM866", ["866"]), ("KOI8-R", ["koi8"])]))
+        self.assertEqual(generate_encoding.single_byte_names(text), ["IBM866", "KOI8-R"])
+        with self.assertRaises(GenerateError):
+            generate_encoding.single_byte_names(encodings_json(("The Encoding", [("UTF-8", ["utf-8"])])))
+
+    def test_iso_8859_8_i_reads_iso_8859_8s_index(self):
+        indexes = generate_encoding.read_single_byte_indexes(self.indexes_json(), self.NAMES)
+        self.assertEqual(indexes["ISO-8859-8-I"], indexes["ISO-8859-8"])
+        self.assertEqual(indexes["IBM866"][0], 0x400)
+        self.assertIsNone(indexes["IBM866"][1])
+
+    def test_a_missing_short_or_unfit_index_is_refused(self):
+        bad = {
+            "missing": {"ibm866": None},
+            "short": {"ibm866": [0x400] * 127},
+            "zero": {"ibm866": [0] + [0x400] * 127},
+            "past one unit": {"ibm866": [0x10000] + [0x400] * 127},
+            "not a number": {"ibm866": ["a"] + [0x400] * 127},
+        }
+        for case, override in bad.items():
+            text = json.loads(self.indexes_json())
+            if override["ibm866"] is None:
+                del text["ibm866"]
+            else:
+                text.update(override)
+            with self.assertRaises(GenerateError, msg=case):
+                generate_encoding.read_single_byte_indexes(json.dumps(text), self.NAMES)
+
+    def test_tables_are_written_once_and_pointed_to_by_encoding(self):
+        indexes = generate_encoding.read_single_byte_indexes(self.indexes_json(), self.NAMES)
+        encodings = [("UTF-8", ["utf-8"])] + [(name, [name.lower()]) for name in self.NAMES]
+        source = generate_encoding.single_byte_source(encodings, indexes)
+        self.assertEqual(source.count("constexpr SingleByteIndex iso8859_8 = {"), 1)
+        self.assertEqual(source.count("constexpr SingleByteIndex "), 2)
+        self.assertIn("    nullptr,\n    &ibm866,\n    &iso8859_8,\n    &iso8859_8,\n", source)
+        self.assertIn("constexpr SingleByteIndex ibm866 = {\n    0x0400, 0x0000, 0x0402,", source)
 
 
 if __name__ == "__main__":

@@ -42,6 +42,9 @@ add_executable(tests
     utf8_decoder_test.cpp
     get_encoding_test.cpp
     bom_sniff_test.cpp
+    single_byte_decoder_test.cpp
+    utf16_decoder_test.cpp
+    make_decoder_test.cpp
     utf16_test.cpp
     rect_test.cpp
     damage_test.cpp
