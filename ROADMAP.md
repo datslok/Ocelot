@@ -54,6 +54,8 @@ Milestone: a paragraph in a system font, crisp at any size.
   - [x] 1. Line metrics by DirectWrite's rule, rounded as Blink; checked against DirectWrite on every system face
   - [x] 2. Lines filled greedily from break opportunities, the paragraph shaped once; tests on Ahem
   - [ ] 3. The window draws it: x in quarter pixels, a whole-pixel baseline, `paragraph.size` live; a reference picture
+    - [x] 3a. `text/draw_text` draws filled lines, the tests' `drawTextLine` moved in; DejaVu Sans reference picture
+    - [ ] 3b. The window shows README's first paragraph in Segoe UI, CanvasText, 8 px margins; `paragraph.size` live
 
 ## Phase 2: HTML
 

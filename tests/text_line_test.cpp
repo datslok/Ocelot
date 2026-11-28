@@ -36,8 +36,8 @@ base::PixelBuffer drawnByLine(const test::OpenedFont& font, std::u16string_view 
     const text::MaskGamma gamma(0, 1);
     text::Shaper shaper = font.latinShaper();
     base::PixelBuffer picture = blankPicture();
-    test::drawTextLine(picture, font, shaper, 0, text, {.pixels = pixels, .color = white}, left, baseline, cache,
-                       gamma);
+    test::drawTextLine(picture, font, shaper, 0, text, {.pixelSize = static_cast<float>(pixels), .color = white}, left,
+                       baseline, cache, gamma);
     return picture;
 }
 

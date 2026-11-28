@@ -40,8 +40,9 @@ base::PixelBuffer textPicture(base::Pixel background, base::Pixel color) {
     base::PixelBuffer picture(pictureWidth, pictureHeight);
     picture.fill(picture.bounds(), background);
     for (const Line& line : lines) {
-        test::drawTextLine(picture, dejaVu, shaper, 0, u"Hamburgefonstiv 0123", {.pixels = line.pixels, .color = color},
-                           left, line.baseline, cache, gamma);
+        test::drawTextLine(picture, dejaVu, shaper, 0, u"Hamburgefonstiv 0123",
+                           {.pixelSize = static_cast<float>(line.pixels), .color = color}, left, line.baseline, cache,
+                           gamma);
     }
     return picture;
 }

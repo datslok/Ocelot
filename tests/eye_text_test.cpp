@@ -82,8 +82,8 @@ base::PixelBuffer eyePicture(const test::OpenedFont& font, base::Pixel backgroun
     std::int32_t lineTop = 0;
     for (std::uint32_t size : sizes) {
         const std::int32_t baseline = lineTop + static_cast<std::int32_t>(size * 6 / 5);
-        test::drawTextLine(picture, font, shaper, 0, sample, {.pixels = size, .color = color}, left, baseline, cache,
-                           gamma);
+        test::drawTextLine(picture, font, shaper, 0, sample, {.pixelSize = static_cast<float>(size), .color = color},
+                           left, baseline, cache, gamma);
         lineTop += static_cast<std::int32_t>(size * 3 / 2);
     }
     return picture;
