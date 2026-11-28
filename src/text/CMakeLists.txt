@@ -3,6 +3,8 @@ add_library(text STATIC
     table_directory.cpp
     header_tables.cpp
     font.cpp
+    line_metrics.cpp
+    paragraph.cpp
     character_map.cpp
     glyph_outline.cpp
     simple_glyph.cpp
@@ -33,6 +35,7 @@ add_library(text STATIC
     glyph_cache.cpp
     mask_gamma.cpp
     draw_glyph.cpp
+    draw_text.cpp
 )
 target_link_libraries(text PUBLIC
     base

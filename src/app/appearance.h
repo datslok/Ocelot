@@ -23,4 +23,7 @@ void visit(AppearanceSettings& settings, core::SettingsVisitor& visitor);
 // The Canvas system colour (CSS Color 4): what the window shows behind everything. Chromium's values.
 base::Pixel canvasColor(ColorScheme scheme);
 
+// The CanvasText system colour: text on the Canvas, and `color`'s initial value. Chromium's values.
+base::Pixel canvasTextColor(ColorScheme scheme);
+
 } // namespace app

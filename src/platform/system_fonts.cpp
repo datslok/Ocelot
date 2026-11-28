@@ -8,6 +8,7 @@
 #include <dwrite_3.h>
 
 #include <algorithm>
+#include <cctype>
 #include <optional>
 #include <string>
 #include <utility>
@@ -94,17 +95,21 @@ std::optional<SystemFontFace> faceAt(IDWriteFontSet* fontSet, UINT32 index) {
     return SystemFontFace{.path = *path, .faceIndex = reference->GetFontFaceIndex()};
 }
 
+// DirectWrite's shared factory, which reads the system's font cache rather than every file.
+bool createFactory(ComReference<IDWriteFactory3>& factory) {
+    return SUCCEEDED(DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED, IID_IDWriteFactory3,
+                                         reinterpret_cast<IUnknown**>(factory.out())));
+}
+
 } // namespace
 
-// DirectWrite's shared factory, which reads the system's font cache rather than every file, and its system font set
-// (Windows 10 on), which lists file references without making a font object for each face, as the older
-// IDWriteFontCollection would: Chromium's notes call that costly (docs/research/FONTS.md). A variable font's named
-// instances are listed as faces of one file and index, so the list is made unique.
+// The shared factory's system font set (Windows 10 on), which lists file references without making a font object for
+// each face, as the older IDWriteFontCollection would: Chromium's notes call that costly (docs/research/FONTS.md). A
+// variable font's named instances are listed as faces of one file and index, so the list is made unique.
 std::vector<SystemFontFace> listSystemFonts() {
     std::vector<SystemFontFace> faces;
     ComReference<IDWriteFactory3> factory;
-    if (FAILED(DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED, IID_IDWriteFactory3,
-                                   reinterpret_cast<IUnknown**>(factory.out())))) {
+    if (!createFactory(factory)) {
         return faces;
     }
     ComReference<IDWriteFontSet> fontSet;
@@ -122,6 +127,49 @@ std::vector<SystemFontFace> listSystemFonts() {
     const auto repeated = std::ranges::unique(faces);
     faces.erase(repeated.begin(), repeated.end());
     return faces;
+}
+
+std::optional<SystemFontFace> findSystemFont(std::string_view fileName) {
+    const auto lowered = [](unsigned char character) { return static_cast<char>(std::tolower(character)); };
+    for (const SystemFontFace& face : listSystemFonts()) {
+        const std::u8string name = face.path.filename().u8string();
+        if (std::ranges::equal(name, fileName, {}, lowered, lowered)) {
+            return face;
+        }
+    }
+    return std::nullopt;
+}
+
+// The face made from its file as DirectWrite would draw it, no simulations: a variable font's default instance, as
+// our parser reads it.
+std::optional<DirectWriteLineMetrics> directWriteLineMetrics(const SystemFontFace& face) {
+    ComReference<IDWriteFactory3> factory;
+    if (!createFactory(factory)) {
+        return std::nullopt;
+    }
+    ComReference<IDWriteFontFile> file;
+    if (FAILED(factory->CreateFontFileReference(face.path.c_str(), nullptr, file.out()))) {
+        return std::nullopt;
+    }
+    BOOL supported = FALSE;
+    DWRITE_FONT_FILE_TYPE fileType{};
+    DWRITE_FONT_FACE_TYPE faceType{};
+    UINT32 faceCount = 0;
+    if (FAILED(file->Analyze(&supported, &fileType, &faceType, &faceCount)) || !supported) {
+        return std::nullopt;
+    }
+    IDWriteFontFile* files[] = {file.get()};
+    ComReference<IDWriteFontFace> fontFace;
+    if (FAILED(factory->CreateFontFace(faceType, 1, files, face.faceIndex, DWRITE_FONT_SIMULATIONS_NONE,
+                                       fontFace.out()))) {
+        return std::nullopt;
+    }
+    DWRITE_FONT_METRICS metrics{};
+    fontFace->GetMetrics(&metrics);
+    return DirectWriteLineMetrics{.designUnitsPerEm = metrics.designUnitsPerEm,
+                                  .ascent = metrics.ascent,
+                                  .descent = metrics.descent,
+                                  .lineGap = metrics.lineGap};
 }
 
 } // namespace platform

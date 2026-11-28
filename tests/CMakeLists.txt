@@ -57,6 +57,7 @@ add_executable(tests
     mapped_file_test.cpp
     system_fonts_test.cpp
     picture_test.cpp
+    paragraph_view_test.cpp
     appearance_test.cpp
     screenshot_command_test.cpp
     launch_options_test.cpp
@@ -74,6 +75,9 @@ add_executable(tests
     font_dump.cpp
     font_directory_test.cpp
     font_header_tables_test.cpp
+    line_metrics_test.cpp
+    paragraph_test.cpp
+    draw_text_test.cpp
     character_map_test.cpp
     glyph_paths.cpp
     glyph_outline_test.cpp

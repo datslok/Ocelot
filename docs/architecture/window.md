@@ -1,6 +1,6 @@
 # Window
 
-Covers: `src/platform/window`, `src/platform/input`, `src/app/picture`, `src/app/appearance`, `src/app/screenshot_command`
+Covers: `src/platform/window`, `src/platform/input`, `src/app/picture`, `src/app/appearance`, `src/app/paragraph_view`, `src/app/screenshot_command`
 
 The browser's window, through SDL3 (`platform/window.h`). Why each choice: `docs/research/WINDOW.md`. The rest of the engine never sees SDL: it gets `WindowEvent`s, and the header names SDL's window type only as a forward declaration.
 
@@ -55,12 +55,14 @@ SDL's input becomes our own events, one `InputEvent` (a `std::variant`) each; `d
 
 ## The picture (`app/picture`)
 
-What the window shows: the colour scheme's canvas alone until pages paint (phase 3). `Picture` owns the pixel buffer.
+What the window shows until pages paint (phase 3): the colour scheme's canvas and phase 1's paragraph on it in `CanvasText`. `Picture` owns the pixel buffer.
 
-- **`showWhole()`** sizes the buffer to the window, paints the canvas colour and presents it all: at start, on `repaintNeeded`, and as the repaint function.
-- **`showChanges()`** paints what changed and presents only its damage; so far that is the colour scheme.
+- **`showWhole()`** sizes the buffer to the window, paints the canvas colour and the paragraph and presents it all: at start, on `repaintNeeded` (a resize too, which refills the lines), and as the repaint function.
+- **`showChanges()`** paints what changed and presents only its damage: a new colour scheme or `paragraph.size` repaints it whole.
 
-**The colour scheme** (`app/appearance.h`, until the `browser/` layer exists): the live setting `appearance.colorScheme`, `dark` (the default) or `light`, the CSS keywords. `canvasColor` gives the `Canvas` system colour, Chromium's: `#121212` dark, `#FFFFFF` light. Pages will see the scheme in `prefers-color-scheme`, and one declaring no scheme renders light, the spec's way (`docs/research/COLOR_SCHEME.md`).
+**The paragraph** (`app/paragraph_view`): README's first paragraph in Segoe UI (`platform::findSystemFont("segoeui.ttf")`), from (8, 8) and wrapped to the window less 8 px each side, CSS's default `body` margin; without the font, or one that does not open, the canvas shows alone. The live setting `paragraph.size`, 16 px by default (CSS's `medium`), 1 to 10000 (Blink's `kMaximumAllowedFontSize`; past the rasterizer's 2048 px masks glyphs draw nothing). Shaped once at start (no language yet, so the script's default language system); refilled only when the width or size changes; drawn through its own glyph cache, sized and blended by the `text.*` settings as they are at start (`paragraph.md` for filling and drawing).
+
+**The colour scheme** (`app/appearance.h`, until the `browser/` layer exists): the live setting `appearance.colorScheme`, `dark` (the default) or `light`, the CSS keywords. `canvasColor` gives the `Canvas` system colour, Chromium's: `#121212` dark, `#FFFFFF` light; `canvasTextColor` `CanvasText`, `#FFFFFF` and `#000000`. Pages will see the scheme in `prefers-color-scheme`, and one declaring no scheme renders light, the spec's way (`docs/research/COLOR_SCHEME.md`).
 
 ## Screenshots (`app/screenshot_command`)
 
@@ -68,10 +70,10 @@ What the window shows: the colour scheme's canvas alone until pages paint (phase
 
 ## The main loop (`app/main.cpp`)
 
-The window is made first, then the picture (shown whole once), then the command pipe, which wakes the window; the pipe is closed first. Each turn: wait; quit on `closeRequested`, show whole on `repaintNeeded`, print input on `input` if asked; run every command line the pipe took; show what the commands changed (a new colour scheme). With `commands.enabled` off there is just the window.
+The window is made first, then the paragraph (Segoe UI found, mapped and shaped) and the picture (shown whole once), then the command pipe, which wakes the window; the pipe is closed first. Each turn: wait; quit on `closeRequested`, show whole on `repaintNeeded`, print input on `input` if asked; run every command line the pipe took; show what the commands changed (a new colour scheme or paragraph size). With `commands.enabled` off there is just the window.
 
-**Cost:** asleep while nothing happens: no CPU and no wakes (measured: `docs/BUILDLOG.md`, `window`). RAM: two window-sized pictures, the buffer and the window's bitmap, 4 bytes a pixel each (3.1 MB each at 1024 by 768). Showing a change copies its rects once into the bitmap and once to the screen.
+**Cost:** asleep while nothing happens: no CPU and no wakes (measured: `docs/BUILDLOG.md`, `window`). RAM: two window-sized pictures, the buffer and the window's bitmap, 4 bytes a pixel each (3.1 MB each at 1024 by 768). Showing a change copies its rects once into the bitmap and once to the screen. The paragraph adds its glyph cache (at most `text.glyphCacheKilobytes`, 2 MiB), Segoe UI mapped (only the pages read cost RAM), and its text, glyphs and breaks, a few KB; finding the font lists the system's fonts once at start (6 to 20 ms). A resize refills and redraws it whole each frame: O(text), plus the visible lines' glyphs.
 
 ## Tests
 
-`tests/window_test.cpp`, on hidden windows: the size and not being shown, a new window asking to be painted, a wait timing out, a wake from another thread ending a wait, wakes before a wait being one, `requestClose`, the display scale, `present` copying only its rects and clipping to both sides, a resize asking for a repaint, an expose repainted at once and once only. `tests/input_test.cpp`: each event's line, and each kind sent through SDL by `simulate` and read back, control keys without a character, input kept in order and taken once. `tests/picture_test.cpp`: the scheme's canvas shown whole, the buffer following the window's size, a scheme change repainted once. `tests/appearance_test.cpp`: each scheme's canvas colour, dark by default. `tests/screenshot_command_test.cpp`: the PNG's size and first pixel, a scheme changed but not yet painted, bad uses refused. The live repaint during a drag is checked by eye.
+`tests/window_test.cpp`, on hidden windows: the size and not being shown, a new window asking to be painted, a wait timing out, a wake from another thread ending a wait, wakes before a wait being one, `requestClose`, the display scale, `present` copying only its rects and clipping to both sides, a resize asking for a repaint, an expose repainted at once and once only. `tests/input_test.cpp`: each event's line, and each kind sent through SDL by `simulate` and read back, control keys without a character, input kept in order and taken once. `tests/picture_test.cpp`: the scheme's canvas shown whole, the buffer following the window's size, a scheme change repainted once, the paragraph in DejaVu Sans inside its top and right margins (the left may hold a J's hook), a size change repainted once. `tests/paragraph_view_test.cpp`: the view drawing the `paragraph` reference picture exactly, refilling to the width and size, drawing nothing without a font. `tests/appearance_test.cpp`: each scheme's canvas and text colours, dark by default. `tests/screenshot_command_test.cpp`: the PNG's size and first pixel, a scheme changed but not yet painted, bad uses refused. The live repaint during a drag is checked by eye.

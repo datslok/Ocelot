@@ -46,6 +46,9 @@ struct HeadFields {
 };
 
 struct HheaFields {
+    std::int16_t ascender = 810;
+    std::int16_t descender = -190;
+    std::int16_t lineGap = 33;
     std::uint16_t numberOfHMetrics = 2;
     std::size_t size = 36;
 };
@@ -58,6 +61,12 @@ struct MaxpFields {
 
 struct Os2Fields {
     std::uint16_t version = 4;
+    std::uint16_t fsSelection = 0x40;
+    std::int16_t sTypoAscender = 780;
+    std::int16_t sTypoDescender = -220;
+    std::int16_t sTypoLineGap = 44;
+    std::uint16_t usWinAscent = 900;
+    std::uint16_t usWinDescent = 300;
     std::int16_t sxHeight = 480;
     std::int16_t sCapHeight = 690;
     std::size_t size = 96;

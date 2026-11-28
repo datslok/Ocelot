@@ -73,6 +73,16 @@ TEST(systemFontsListed) {
     CHECK(lists(faces, "cambria.ttc", 1));
 }
 
+// Found by file name whatever its case, as Windows spells some upper case; a name not installed is nothing.
+TEST(systemFontFoundByFileName) {
+    const auto segoeUi = platform::findSystemFont("SegoeUI.TTF");
+    REQUIRE(segoeUi.has_value());
+    CHECK_EQUAL(test::lowercaseFileName(segoeUi->path), "segoeui.ttf");
+    CHECK_EQUAL(segoeUi->faceIndex, 0u);
+    CHECK(!platform::findSystemFont("no-such-font.ttf").has_value());
+    CHECK(!platform::findSystemFont("segoeui.tt").has_value());
+}
+
 // Every face installed is read by our parser: none refused.
 TEST(systemFontsEveryFaceReads) {
     const auto faces = platform::listSystemFonts();

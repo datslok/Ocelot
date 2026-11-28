@@ -1,6 +1,7 @@
 #pragma once
 
 #include "app/appearance.h"
+#include "app/paragraph_view.h"
 #include "core/settings_visitor.h"
 #include "platform/command_pipe.h"
 #include "platform/window.h"
@@ -13,6 +14,7 @@ struct BrowserSettings {
     platform::CommandPipeSettings commands;
     platform::WindowSettings window;
     AppearanceSettings appearance;
+    ParagraphSettings paragraph;
     text::TextSettings text;
 };
 
