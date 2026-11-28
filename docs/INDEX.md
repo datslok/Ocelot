@@ -43,6 +43,7 @@ Every doc, one line each.
 | `docs/research/CLOCK_HEADLESS.md` | Clocks tests can fake, headless runs and hidden copies in shipped browsers; what Ocelot takes |
 | `docs/research/SETTINGS_COMMANDS.md` | How browsers store settings and are driven from outside; why a named pipe, not a port |
 | `docs/research/COLOR_SCHEME.md` | Dark and light: the specs' colour schemes, the canvas colours Chromium, Firefox and WebKit use; what Ocelot takes |
+| `docs/research/ENCODING.md` | Encodings: the Encoding and HTML specs' sniffing and prescan, usage, how five engines decode and sniff, tests; the options |
 | `docs/research/UNICODE.md` | Unicode data: the UCD (18.0), what each feature needs, where engines get theirs, tries and their sizes; what Ocelot takes |
 | `docs/research/FONTS.md` | Reading TrueType and OpenType: how engines do it, the tables, the fonts on Windows measured, parser bugs and limits, finding system fonts, test fonts; what Ocelot takes |
 | `docs/research/KERNING.md` | Kerning: GPOS pair lookups and the kern table, how HarfBuzz picks, Windows' kerning measured; what Ocelot takes |
