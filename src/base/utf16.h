@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <span>
+#include <string>
 
 namespace base {
 
@@ -35,6 +36,18 @@ constexpr CodePointRead codePointAt(std::span<const char16_t> text, std::size_t 
         return {.codePoint = 0x10000 + (high << 10) + low, .length = 2};
     }
     return {.codePoint = unit, .length = 1};
+}
+
+// A code point as UTF-16: one code unit below U+10000, else a surrogate pair (the Unicode Standard, section 3.9,
+// D91). Callers pass scalar values or lone surrogates, which stay one unit; past U+10FFFF is the caller's mistake.
+inline void appendUtf16(char32_t codePoint, std::u16string& out) {
+    if (codePoint < 0x10000) {
+        out.push_back(static_cast<char16_t>(codePoint));
+        return;
+    }
+    const char32_t offset = codePoint - 0x10000;
+    out.push_back(static_cast<char16_t>(0xD800 + (offset >> 10)));
+    out.push_back(static_cast<char16_t>(0xDC00 + (offset & 0x3FF)));
 }
 
 } // namespace base

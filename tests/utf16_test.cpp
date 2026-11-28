@@ -2,6 +2,7 @@
 
 #include "base/utf16.h"
 
+#include <string>
 #include <string_view>
 
 // Reading code points from UTF-16: a pair of surrogates is one code point, a surrogate alone is itself.
@@ -45,4 +46,13 @@ TEST(utf16ReadsLoneSurrogatesAsThemselves) {
     const char16_t lowAlone[] = {0xDC00, 0xDFFF};
     CHECK(base::codePointAt(lowAlone, 0) == (base::CodePointRead{.codePoint = 0xDC00, .length = 1}));
     CHECK(base::codePointAt(lowAlone, 1) == (base::CodePointRead{.codePoint = 0xDFFF, .length = 1}));
+}
+
+// Writing is the reverse of reading: U+FFFF is still one unit, U+10000 and U+10FFFF the first and last pairs.
+TEST(utf16WritesUnitsAndPairs) {
+    std::u16string out;
+    for (char32_t codePoint : {U'A', char32_t{0xFFFF}, char32_t{0x10000}, char32_t{0x1F600}, char32_t{0x10FFFF}}) {
+        base::appendUtf16(codePoint, out);
+    }
+    CHECK_EQUAL(out, std::u16string(u"A\uFFFF\U00010000\U0001F600\U0010FFFF"));
 }

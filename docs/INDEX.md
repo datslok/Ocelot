@@ -11,8 +11,11 @@ Every doc, one line each.
 | `docs/buildlog/phase-00.md` | The build log: planning and phase 0 |
 | `docs/buildlog/phase-01.md` | The build log: phase 1 |
 | `docs/buildlog/phase-01-2.md` | The build log: phase 1, part 2 |
+| `docs/buildlog/phase-02.md` | The build log: phase 2 |
 | `docs/architecture/testing.md` | The test framework, `tests.exe` and its options, the progress bar, the visible runner |
-| `docs/architecture/base.md` | `src/base/`: UTF-8 decoding and encoding, rects, damage, the pixel buffer, CRC-32, byte views, hashing, the sRGB curve |
+| `docs/architecture/base.md` | `src/base/`: UTF-8 encoding, ASCII, UTF-16, rects, damage, the pixel buffer, CRC-32, byte views, hashing, the sRGB curve |
+| `docs/architecture/encoding.md` | `src/encoding/`: the spec's data fetched and generated, labels, the BOM sniff, decoders, UTF-8 to UTF-16, their tests |
+| `docs/architecture/html.md` | `src/html/`: sniffing a page's encoding, the prescan, the fallback setting, html5lib's encoding tests |
 | `docs/architecture/compression.md` | `src/compression/`: zlib streams of stored blocks, Adler-32 |
 | `docs/architecture/image.md` | `src/image/`: the PNG writer |
 | `docs/architecture/unicode.md` | Character data from the UCD: the code point trie, generating C++, the tables, break machines, the line breaker (UAX 14), its speed, their tests |
@@ -43,6 +46,7 @@ Every doc, one line each.
 | `docs/research/CLOCK_HEADLESS.md` | Clocks tests can fake, headless runs and hidden copies in shipped browsers; what Ocelot takes |
 | `docs/research/SETTINGS_COMMANDS.md` | How browsers store settings and are driven from outside; why a named pipe, not a port |
 | `docs/research/COLOR_SCHEME.md` | Dark and light: the specs' colour schemes, the canvas colours Chromium, Firefox and WebKit use; what Ocelot takes |
+| `docs/research/ENCODING.md` | Encodings: the Encoding and HTML specs' sniffing and prescan, usage, how five engines decode and sniff, tests; the options |
 | `docs/research/UNICODE.md` | Unicode data: the UCD (18.0), what each feature needs, where engines get theirs, tries and their sizes; what Ocelot takes |
 | `docs/research/FONTS.md` | Reading TrueType and OpenType: how engines do it, the tables, the fonts on Windows measured, parser bugs and limits, finding system fonts, test fonts; what Ocelot takes |
 | `docs/research/KERNING.md` | Kerning: GPOS pair lookups and the kern table, how HarfBuzz picks, Windows' kerning measured; what Ocelot takes |

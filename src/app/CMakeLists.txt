@@ -10,6 +10,7 @@ target_link_libraries(app PUBLIC
     core
     platform
     text
+    html
 PRIVATE
     image
 )

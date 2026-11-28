@@ -56,9 +56,13 @@ Milestone: a paragraph in a system font, crisp at any size.
 
 Milestone: every html5lib tree-construction test passing; a DOM dump of a saved page.
 
-- [ ] Encoding sniffing and decoders (UTF-8, windows-1252, the Encoding spec's rules)
+- [x] Encoding sniffing and decoders, the Encoding spec's rules: `encoding`, [plan](docs/research/ENCODING.md)
+  - [x] 1. Labels and get an encoding, the BOM sniff, the decoder interface, UTF-8 decoded to UTF-16
+  - [x] 2. Single-byte decoders generated from the spec's indexes; UTF-16BE/LE, x-user-defined, replacement
+  - [x] 3. The prescan, the sniffing order, windows-1252 as the fallback setting; html5lib's encoding tests
 - [ ] HTML tokenizer (the spec's state machine), html5lib tokenizer tests
 - [ ] Tree builder (insertion modes, adoption agency), DOM nodes, html5lib tree tests
+- [ ] A late `<meta charset>`: switch decoders when the bytes read so far mean the same, else keep it and warn
 - [ ] `--headless <file> --dump dom`: a page's DOM without a window
 
 ## Phase 3: CSS and the first layout
@@ -85,6 +89,8 @@ Milestone: browsing Wikipedia and Hacker News without JS; Acid2.
 - [ ] Cookies, HTTP cache, navigation, links, history, tabs
 - [ ] Private windows: nothing to disk (history, cookies, cache, storage in memory, dropped on close), research first
 - [ ] PNG, JPEG, GIF decoders
+- [ ] CJK decoders (EUC-JP, Shift_JIS, ISO-2022-JP, EUC-KR, gb18030, Big5) and legacy encoders for URLs and forms
+- [ ] A late `<meta charset>` re-parses: the spec's reload or Firefox 97's rewind, research first
 - [ ] Web fonts; glyphs flagged as overlapping drawn 4 × 4, as FreeType ([plan](docs/research/RASTERIZER.md))
 - [ ] Latin shaping, the rest, for pages and their fonts: `latin-shaping-2`, [plan](docs/research/SHAPING.md)
   - [ ] 1. The work budget's other charges: skipped runs (1 in 32), a ligature's walk back, renumbered marks, cluster merges

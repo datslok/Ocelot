@@ -25,6 +25,16 @@ execute_process(
     COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_SOURCE_DIR}/tools/fetch_break_machines.py ${CMAKE_SOURCE_DIR}/build/third_party
     COMMAND_ERROR_IS_FATAL ANY
 )
+# The Encoding spec's labels and indexes: data the decoders' tables are generated from (docs/research/ENCODING.md).
+execute_process(
+    COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_SOURCE_DIR}/tools/fetch_encoding.py ${CMAKE_SOURCE_DIR}/build/third_party
+    COMMAND_ERROR_IS_FATAL ANY
+)
+# html5lib-tests: the HTML parser's shared tests, data the C++ tests read (docs/research/ENCODING.md).
+execute_process(
+    COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_SOURCE_DIR}/tools/fetch_html5lib_tests.py ${CMAKE_SOURCE_DIR}/build/third_party
+    COMMAND_ERROR_IS_FATAL ANY
+)
 # HarfBuzz, the shaping tests' oracle (docs/research/SHAPING.md): its one-file source, linked by the tests only.
 execute_process(
     COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_SOURCE_DIR}/tools/fetch_harfbuzz.py ${CMAKE_SOURCE_DIR}/build/third_party
