@@ -178,7 +178,10 @@ Milestone: uBlock Origin-level blocking.
 
 - [ ] HTTP/2
 - [ ] The browser UI in HTML and CSS, drawn by the engine (plugins add UI as HTML)
-- [ ] Ad blocker v2: procedural cosmetics, scriptlets, redirects
+- [ ] Ad blocker v2: procedural cosmetics, scriptlets, redirects (`docs/research/ANTI_ADBLOCK.md`)
+  - [ ] 1. uBO's scriptlets and redirects as its own JS, run before any page script
+  - [ ] 2. Rewriting matched requests and responses in the network layer; HTML filtering in the tokenizer
+  - [ ] 3. Native versions of the five scriptlets that cover 80% of rules, checked against uBO's
 - [ ] Sleeping tabs (scripts frozen, images and caches dropped), then discarded
 - [ ] Game mode, switched by a button or hotkey: visible tabs throttled too (sound and video exempt), EcoQoS, a RAM cap
 - [ ] Only if the switch gets forgotten: switching game mode on when a game runs (research how to detect one first)
@@ -189,6 +192,7 @@ Milestone: YouTube plays.
 
 - [ ] Canvas 2D
 - [ ] Video and audio (dav1d, libopus), WebP, AVIF
+- [ ] Research: skipping ads stitched into a stream on the server (`docs/research/ANTI_ADBLOCK.md`)
 - [ ] WebGL
 
 ## Phase 15: Linux
