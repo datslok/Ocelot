@@ -65,7 +65,7 @@ Milestone: every html5lib tree-construction test (now kept in WPT) passing; a DO
   - [x] 2. Character references: a sorted table generated from `entities.json`, the named and numeric states
   - [ ] 3. RCDATA, RAWTEXT, script data, PLAINTEXT, CDATA: all 7046 runs passing, each also fed in chunks
     - [x] a. Runs fed in pieces of 1, 2 and 3; RCDATA, RAWTEXT, PLAINTEXT and the appropriate end tag
-    - [ ] b. Script data, escaped and double-escaped
+    - [x] b. Script data, escaped and double-escaped
     - [ ] c. CDATA sections, opened only when the tree builder says foreign content
 - [ ] Tree builder (insertion modes, adoption agency), DOM nodes, html5lib tree tests
 - [ ] A late `<meta charset>`: switch decoders when the bytes read so far mean the same, else keep it and warn

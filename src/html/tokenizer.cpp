@@ -158,6 +158,8 @@ void Tokenizer::step(char32_t character) {
         return rcdataState(character);
     case State::rawtext:
         return rawTextState(character, State::rawtextLessThanSign);
+    case State::scriptData:
+        return rawTextState(character, State::scriptDataLessThanSign);
     case State::plaintext:
         return plaintextState(character);
     case State::tagOpen:
@@ -178,6 +180,40 @@ void Tokenizer::step(char32_t character) {
         return textEndTagOpenState(character, State::rawtextEndTagName, State::rawtext);
     case State::rawtextEndTagName:
         return textEndTagNameState(character, State::rawtext);
+    case State::scriptDataLessThanSign:
+        return scriptDataLessThanSignState(character);
+    case State::scriptDataEndTagOpen:
+        return textEndTagOpenState(character, State::scriptDataEndTagName, State::scriptData);
+    case State::scriptDataEndTagName:
+        return textEndTagNameState(character, State::scriptData);
+    case State::scriptDataEscapeStart:
+        return scriptDataEscapeStartState(character, State::scriptDataEscapeStartDash);
+    case State::scriptDataEscapeStartDash:
+        return scriptDataEscapeStartState(character, State::scriptDataEscapedDashDash);
+    case State::scriptDataEscaped:
+        return scriptDataEscapedState(character, false);
+    case State::scriptDataEscapedDash:
+        return scriptDataEscapedDashState(character, false, false);
+    case State::scriptDataEscapedDashDash:
+        return scriptDataEscapedDashState(character, false, true);
+    case State::scriptDataEscapedLessThanSign:
+        return scriptDataEscapedLessThanSignState(character);
+    case State::scriptDataEscapedEndTagOpen:
+        return textEndTagOpenState(character, State::scriptDataEscapedEndTagName, State::scriptDataEscaped);
+    case State::scriptDataEscapedEndTagName:
+        return textEndTagNameState(character, State::scriptDataEscaped);
+    case State::scriptDataDoubleEscapeStart:
+        return scriptDataDoubleEscapeBoundaryState(character, State::scriptDataDoubleEscaped, State::scriptDataEscaped);
+    case State::scriptDataDoubleEscaped:
+        return scriptDataEscapedState(character, true);
+    case State::scriptDataDoubleEscapedDash:
+        return scriptDataEscapedDashState(character, true, false);
+    case State::scriptDataDoubleEscapedDashDash:
+        return scriptDataEscapedDashState(character, true, true);
+    case State::scriptDataDoubleEscapedLessThanSign:
+        return scriptDataDoubleEscapedLessThanSignState(character);
+    case State::scriptDataDoubleEscapeEnd:
+        return scriptDataDoubleEscapeBoundaryState(character, State::scriptDataEscaped, State::scriptDataDoubleEscaped);
     case State::beforeAttributeName:
         return beforeAttributeNameState(character);
     case State::attributeName:
@@ -538,8 +574,9 @@ void Tokenizer::tagNameState(char32_t character) {
     }
 }
 
-// 13.2.5.9 https://html.spec.whatwg.org/multipage/parsing.html#rcdata-less-than-sign-state and 13.2.5.12
-// https://html.spec.whatwg.org/multipage/parsing.html#rawtext-less-than-sign-state
+// 13.2.5.9 https://html.spec.whatwg.org/multipage/parsing.html#rcdata-less-than-sign-state, 13.2.5.12
+// https://html.spec.whatwg.org/multipage/parsing.html#rawtext-less-than-sign-state, and the "/" and anything else
+// steps of script data's two (13.2.5.15 and 13.2.5.23)
 void Tokenizer::textLessThanSignState(char32_t character, State endTagOpen, State text) {
     if (character == '/') {
         temporaryBuffer.clear();
@@ -551,8 +588,9 @@ void Tokenizer::textLessThanSignState(char32_t character, State endTagOpen, Stat
 }
 
 // 13.2.5.10 https://html.spec.whatwg.org/multipage/parsing.html#rcdata-end-tag-open-state, 13.2.5.13
-// https://html.spec.whatwg.org/multipage/parsing.html#rawtext-end-tag-open-state and 13.2.5.16
-// https://html.spec.whatwg.org/multipage/parsing.html#script-data-end-tag-open-state
+// https://html.spec.whatwg.org/multipage/parsing.html#rawtext-end-tag-open-state, 13.2.5.16
+// https://html.spec.whatwg.org/multipage/parsing.html#script-data-end-tag-open-state and 13.2.5.24
+// https://html.spec.whatwg.org/multipage/parsing.html#script-data-escaped-end-tag-open-state
 void Tokenizer::textEndTagOpenState(char32_t character, State endTagName, State text) {
     if (base::isAsciiAlpha(character)) {
         startTag(TokenType::endTag);
@@ -587,6 +625,126 @@ void Tokenizer::textEndTagNameState(char32_t character, State text) {
             emitCharacter(unit);
         }
         reconsumeIn(text);
+    }
+}
+
+// 13.2.5.15 https://html.spec.whatwg.org/multipage/parsing.html#script-data-less-than-sign-state
+void Tokenizer::scriptDataLessThanSignState(char32_t character) {
+    if (character == '!') {
+        state = State::scriptDataEscapeStart;
+        emitCharacter('<');
+        emitCharacter('!');
+        return;
+    }
+    textLessThanSignState(character, State::scriptDataEndTagOpen, State::scriptData);
+}
+
+// 13.2.5.18 https://html.spec.whatwg.org/multipage/parsing.html#script-data-escape-start-state and 13.2.5.19
+// https://html.spec.whatwg.org/multipage/parsing.html#script-data-escape-start-dash-state
+void Tokenizer::scriptDataEscapeStartState(char32_t character, State onDash) {
+    if (character == '-') {
+        state = onDash;
+        emitCharacter('-');
+    } else {
+        reconsumeIn(State::scriptData);
+    }
+}
+
+// 13.2.5.20 https://html.spec.whatwg.org/multipage/parsing.html#script-data-escaped-state and 13.2.5.27
+// https://html.spec.whatwg.org/multipage/parsing.html#script-data-double-escaped-state
+void Tokenizer::scriptDataEscapedState(char32_t character, bool doubleEscaped) {
+    switch (character) {
+    case '-':
+        state = doubleEscaped ? State::scriptDataDoubleEscapedDash : State::scriptDataEscapedDash;
+        emitCharacter('-');
+        return;
+    case '<':
+        // Double-escaped text emits the sign now; escaped text decides in its less-than sign state.
+        if (doubleEscaped) {
+            state = State::scriptDataDoubleEscapedLessThanSign;
+            emitCharacter('<');
+        } else {
+            state = State::scriptDataEscapedLessThanSign;
+        }
+        return;
+    case 0:
+        error(ParseError::unexpectedNullCharacter);
+        emitCharacter(replacementCharacter);
+        return;
+    case endOfFileCharacter:
+        error(ParseError::eofInScriptHtmlCommentLikeText);
+        emitEndOfFile();
+        return;
+    default:
+        emitCharacter(character);
+        return;
+    }
+}
+
+// 13.2.5.21 https://html.spec.whatwg.org/multipage/parsing.html#script-data-escaped-dash-state, 13.2.5.22
+// https://html.spec.whatwg.org/multipage/parsing.html#script-data-escaped-dash-dash-state, 13.2.5.28
+// https://html.spec.whatwg.org/multipage/parsing.html#script-data-double-escaped-dash-state and 13.2.5.29
+// https://html.spec.whatwg.org/multipage/parsing.html#script-data-double-escaped-dash-dash-state
+void Tokenizer::scriptDataEscapedDashState(char32_t character, bool doubleEscaped, bool afterTwoDashes) {
+    const State text = doubleEscaped ? State::scriptDataDoubleEscaped : State::scriptDataEscaped;
+    if (character == '-') {
+        // Dash moves on to dash dash; dash dash stays.
+        if (!afterTwoDashes) {
+            state = doubleEscaped ? State::scriptDataDoubleEscapedDashDash : State::scriptDataEscapedDashDash;
+        }
+        emitCharacter('-');
+    } else if (character == '<') {
+        // The same steps as the escaped and double-escaped states'.
+        scriptDataEscapedState(character, doubleEscaped);
+    } else if (character == '>' && afterTwoDashes) {
+        state = State::scriptData;
+        emitCharacter('>');
+    } else if (character == 0) {
+        error(ParseError::unexpectedNullCharacter);
+        state = text;
+        emitCharacter(replacementCharacter);
+    } else if (character == endOfFileCharacter) {
+        error(ParseError::eofInScriptHtmlCommentLikeText);
+        emitEndOfFile();
+    } else {
+        state = text;
+        emitCharacter(character);
+    }
+}
+
+// 13.2.5.23 https://html.spec.whatwg.org/multipage/parsing.html#script-data-escaped-less-than-sign-state
+void Tokenizer::scriptDataEscapedLessThanSignState(char32_t character) {
+    if (base::isAsciiAlpha(character)) {
+        temporaryBuffer.clear();
+        emitCharacter('<');
+        reconsumeIn(State::scriptDataDoubleEscapeStart);
+        return;
+    }
+    textLessThanSignState(character, State::scriptDataEscapedEndTagOpen, State::scriptDataEscaped);
+}
+
+// 13.2.5.26 https://html.spec.whatwg.org/multipage/parsing.html#script-data-double-escape-start-state and 13.2.5.31
+// https://html.spec.whatwg.org/multipage/parsing.html#script-data-double-escape-end-state
+void Tokenizer::scriptDataDoubleEscapeBoundaryState(char32_t character, State ifScript, State otherwise) {
+    if (isWhitespace(character) || character == '/' || character == '>') {
+        state = temporaryBuffer == u"script" ? ifScript : otherwise;
+        emitCharacter(character);
+    } else if (base::isAsciiAlpha(character)) {
+        appendTo(temporaryBuffer, base::asciiLower(character));
+        emitCharacter(character);
+    } else {
+        reconsumeIn(otherwise);
+    }
+}
+
+// 13.2.5.30 https://html.spec.whatwg.org/multipage/parsing.html#script-data-double-escaped-less-than-sign-state
+void Tokenizer::scriptDataDoubleEscapedLessThanSignState(char32_t character) {
+    if (character == '/') {
+        temporaryBuffer.clear();
+        state = State::scriptDataDoubleEscapeEnd;
+        emitCharacter('/');
+    } else {
+        reconsumeIn(State::scriptDataDoubleEscaped);
     }
 }
 

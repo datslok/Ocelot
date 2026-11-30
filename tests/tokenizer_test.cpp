@@ -7,8 +7,8 @@
 #include <vector>
 
 // The tokenizer beyond html5lib's tests: the same tokens whatever the chunks, waiting for input, the order tokens
-// leave in, duplicate attributes, the end of file, token reuse, error positions far into the input and the last start
-// tag.
+// leave in, duplicate attributes, the end of file, token reuse, error positions far into the input, the last start
+// tag and a script inside an escaped comment.
 
 namespace {
 
@@ -169,4 +169,40 @@ TEST(tokenizerEndsRcdataAtTheLastStartTagItEmitted) {
     REQUIRE(end != nullptr);
     CHECK(end->type == html::TokenType::endTag);
     CHECK(end->name == u"title");
+}
+
+// The tree builder's switch after <script>: inside <!--<script> a </script> stays text, and the next one ends the
+// script (the double-escaped states).
+TEST(tokenizerKeepsAScriptInsideAnEscapedCommentAsText) {
+    html::Tokenizer tokenizer;
+    tokenizer.appendInput(u"<script><!--<script></script>x</script>");
+    tokenizer.closeInput();
+    const html::Token* start = tokenizer.nextToken();
+    REQUIRE(start != nullptr);
+    CHECK(start->type == html::TokenType::startTag);
+    tokenizer.switchTo(html::State::scriptData);
+    const html::Token* text = tokenizer.nextToken();
+    REQUIRE(text != nullptr);
+    CHECK(text->data == u"<!--<script></script>x");
+    const html::Token* end = tokenizer.nextToken();
+    REQUIRE(end != nullptr);
+    CHECK(end->type == html::TokenType::endTag);
+    CHECK(end->name == u"script");
+}
+
+// Two escaped-comment cases html5lib's tests miss: <!--> closes at once, so the end of file after it is no error, and
+// the name that double-escapes is matched in any case.
+TEST(tokenizerClosesAnEmptyEscapedComment) {
+    const test::TokenizerStart start = {.state = html::State::scriptData, .lastStartTagName = u"script"};
+    const test::TokenizerRun run = test::tokenizeText(u"<!-->x", 0, start);
+    const std::vector<std::string> expected = {"token Character \"<!-->x\""};
+    CHECK(run.tokens == expected);
+    CHECK(run.errors.empty());
+}
+
+TEST(tokenizerDoubleEscapesScriptInAnyCase) {
+    const test::TokenizerStart start = {.state = html::State::scriptData, .lastStartTagName = u"script"};
+    const test::TokenizerRun run = test::tokenizeText(u"<!--<SCRIPT></script>x</script>", 0, start);
+    const std::vector<std::string> expected = {"token Character \"<!--<SCRIPT></script>x\"", "token EndTag \"script\""};
+    CHECK(run.tokens == expected);
 }

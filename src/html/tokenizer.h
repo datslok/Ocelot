@@ -14,11 +14,12 @@
 namespace html {
 
 // The tokenizer's states (https://html.spec.whatwg.org/multipage/parsing.html#tokenization), by the spec's names, in
-// its order. Script data's and CDATA's arrive with the rest of substep 3 (ROADMAP.md).
+// its order. CDATA's arrive with substep 3c (ROADMAP.md).
 enum class State {
     data,
     rcdata,
     rawtext,
+    scriptData,
     plaintext,
     tagOpen,
     endTagOpen,
@@ -29,6 +30,23 @@ enum class State {
     rawtextLessThanSign,
     rawtextEndTagOpen,
     rawtextEndTagName,
+    scriptDataLessThanSign,
+    scriptDataEndTagOpen,
+    scriptDataEndTagName,
+    scriptDataEscapeStart,
+    scriptDataEscapeStartDash,
+    scriptDataEscaped,
+    scriptDataEscapedDash,
+    scriptDataEscapedDashDash,
+    scriptDataEscapedLessThanSign,
+    scriptDataEscapedEndTagOpen,
+    scriptDataEscapedEndTagName,
+    scriptDataDoubleEscapeStart,
+    scriptDataDoubleEscaped,
+    scriptDataDoubleEscapedDash,
+    scriptDataDoubleEscapedDashDash,
+    scriptDataDoubleEscapedLessThanSign,
+    scriptDataDoubleEscapeEnd,
     beforeAttributeName,
     attributeName,
     afterAttributeName,
@@ -170,6 +188,19 @@ private:
     void textLessThanSignState(char32_t character, State endTagOpen, State text);
     void textEndTagOpenState(char32_t character, State endTagName, State text);
     void textEndTagNameState(char32_t character, State text);
+    void scriptDataLessThanSignState(char32_t character);
+    // Script data escape start and escape start dash: a dash goes to onDash, anything else back to script data.
+    void scriptDataEscapeStartState(char32_t character, State onDash);
+    // Escaped and double-escaped script data, the text inside <!-- -->; double escaped after a <script> in there,
+    // where </script> does not end the script.
+    void scriptDataEscapedState(char32_t character, bool doubleEscaped);
+    // The escaped and double-escaped dash and dash dash states: after one dash, or after two or more.
+    void scriptDataEscapedDashState(char32_t character, bool doubleEscaped, bool afterTwoDashes);
+    void scriptDataEscapedLessThanSignState(char32_t character);
+    void scriptDataDoubleEscapedLessThanSignState(char32_t character);
+    // Double escape start and end: reads a tag name after <, or </, into the temporary buffer; "script" goes to
+    // ifScript, any other name and anything else to otherwise.
+    void scriptDataDoubleEscapeBoundaryState(char32_t character, State ifScript, State otherwise);
     void beforeAttributeNameState(char32_t character);
     void attributeNameState(char32_t character);
     void afterAttributeNameState(char32_t character);
