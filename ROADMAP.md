@@ -76,6 +76,9 @@ Milestone: every html5lib tree-construction test (now kept in WPT) passing; a DO
     - [x] c. Initial to in body, text, after body: 2182 of 3898 WPT runs pass
     - [x] d. Quirks from the DOCTYPE
   - [ ] 3. Formatting elements: the active list, Noah's Ark, the adoption agency
+    - [x] a. The list of active formatting elements: markers, Noah's Ark, clearing to the last marker
+    - [ ] b. In body's formatting start tags, its markers, reconstructing the active formatting elements
+    - [ ] c. The adoption agency, for formatting end tags and any other end tag
   - [ ] 4. Tables: their seven modes and foster parenting
   - [ ] 5. Templates, framesets; `selectedcontent` copying the selected option (6 WPT runs)
   - [ ] 6. Foreign content: SVG and MathML, the adjustment tables, the tokenizer's CDATA flag

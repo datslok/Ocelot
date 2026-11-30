@@ -28,6 +28,7 @@ add_library(html STATIC
     tokenizer.cpp
     element_categories.cpp
     open_elements.cpp
+    active_formatting_elements.cpp
     doctype_quirks.cpp
     tree_builder.cpp
     tree_builder_insertion.cpp

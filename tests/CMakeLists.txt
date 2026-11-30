@@ -109,6 +109,7 @@ add_library(html_test_files OBJECT
     html5lib_tokenizer_test.cpp
     tree_tests.cpp
     tree_tests_test.cpp
+    active_formatting_elements_test.cpp
     tree_builder_test.cpp
     doctype_quirks_test.cpp
     wpt_tree_test.cpp
