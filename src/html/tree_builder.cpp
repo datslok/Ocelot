@@ -55,6 +55,12 @@ void TreeBuilder::processToken(const Token& token) {
         return inTable(token);
     case InsertionMode::inTableText:
         return inTableText(token);
+    case InsertionMode::inTableBody:
+        return inTableBody(token);
+    case InsertionMode::inRow:
+        return inRow(token);
+    case InsertionMode::inCell:
+        return inCell(token);
     case InsertionMode::afterBody:
         return afterBody(token);
     case InsertionMode::afterAfterBody:
@@ -87,6 +93,12 @@ void TreeBuilder::processCharacters(std::u16string_view characters) {
         return inTableCharacters(characters);
     case InsertionMode::inTableText:
         return inTableTextCharacters(characters);
+    // In table body's and in row's "anything else" is in table's rules, in cell's in body's.
+    case InsertionMode::inTableBody:
+    case InsertionMode::inRow:
+        return inTableCharacters(characters);
+    case InsertionMode::inCell:
+        return inBodyCharacters(characters);
     case InsertionMode::afterBody:
         return afterBodyCharacters(characters);
     case InsertionMode::afterAfterBody:

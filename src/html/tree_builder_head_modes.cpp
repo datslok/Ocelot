@@ -173,11 +173,12 @@ void TreeBuilder::inHead(const Token& token) {
             return;
         }
         if (tagName == LocalName::template_) {
-            // Templates' contents and modes come with ROADMAP.md's tree builder substep 5; until then the end tag
-            // closes the element: steps 1 and 7 of the spec's 10.
+            // Templates' contents, marker and modes come with ROADMAP.md's tree builder substep 5; until then the end
+            // tag closes the element and resets the mode: steps 1, 7 and 10 of the spec's 10.
             if (openElements.containsHtml(LocalName::template_)) {
                 generateAllImpliedEndTagsThoroughly();
                 openElements.popUntil(LocalName::template_);
+                resetInsertionModeAppropriately();
             }
             return;
         }

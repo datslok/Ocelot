@@ -7,6 +7,7 @@
 #include "html/tokenizer.h"
 
 #include <cstddef>
+#include <initializer_list>
 #include <optional>
 #include <span>
 #include <string>
@@ -48,6 +49,9 @@ private:
         text,
         inTable,
         inTableText,
+        inTableBody,
+        inRow,
+        inCell,
         afterBody,
         afterAfterBody,
     };
@@ -119,6 +123,11 @@ private:
     void inTableAnythingElseCharacters(std::u16string_view characters);
     void inTableText(const Token& token);
     void inTableTextCharacters(std::u16string_view characters);
+    void inTableBody(const Token& token);
+    void inRow(const Token& token);
+    void inTableBodyEndSection(const Token& token);
+    void inRowEndRow(const Token& token);
+    void inCell(const Token& token);
     void afterBody(const Token& token);
     void afterBodyCharacters(std::u16string_view characters);
     void afterAfterBody(const Token& token);
@@ -154,6 +163,13 @@ private:
     void closePElementInButtonScope();
     // https://html.spec.whatwg.org/multipage/parsing.html#reconstruct-the-active-formatting-elements
     void reconstructActiveFormattingElements();
+    // https://html.spec.whatwg.org/multipage/parsing.html#clear-the-stack-back-to-a-table-context and its table body
+    // and table row twins: pops until the current node is an HTML element with one of these names.
+    void clearStackBackTo(std::initializer_list<dom::LocalName> localNames);
+    void clearStackBackToTableBodyContext();
+    // https://html.spec.whatwg.org/multipage/parsing.html#close-the-cell
+    void closeTheCell();
+    bool hasCellInTableScope() const;
     // https://html.spec.whatwg.org/multipage/parsing.html#reset-the-insertion-mode-appropriately
     void resetInsertionModeAppropriately();
     // https://html.spec.whatwg.org/multipage/parsing.html#parsing-template-contents

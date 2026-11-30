@@ -750,3 +750,302 @@ TEST(treeBuilderKeepsScriptsAndCommentsInATable) {
 |       <?p d?>
 )");
 }
+
+// A row or cell straight in a table gets a tbody, and a cell a row; an explicit section keeps its attributes.
+TEST(treeBuilderImpliesTheSectionAndRowOfACell) {
+    CHECK_EQUAL(tree(u"<table><tr><td>1"), R"(| <html>
+|   <head>
+|   <body>
+|     <table>
+|       <tbody>
+|         <tr>
+|           <td>
+|             "1"
+)");
+    CHECK_EQUAL(tree(u"<table><td>1"), R"(| <html>
+|   <head>
+|   <body>
+|     <table>
+|       <tbody>
+|         <tr>
+|           <td>
+|             "1"
+)");
+    CHECK_EQUAL(tree(u"<table><thead id=x><tr><th>1"), R"(| <html>
+|   <head>
+|   <body>
+|     <table>
+|       <thead>
+|         id="x"
+|         <tr>
+|           <th>
+|             "1"
+)");
+}
+
+// A new section, row or cell closes the open one of its kind.
+TEST(treeBuilderClosesCellsRowsAndSectionsAtTheirNext) {
+    CHECK_EQUAL(tree(u"<table><thead><tr><td>1<tbody><tr><td>2"), R"(| <html>
+|   <head>
+|   <body>
+|     <table>
+|       <thead>
+|         <tr>
+|           <td>
+|             "1"
+|       <tbody>
+|         <tr>
+|           <td>
+|             "2"
+)");
+    CHECK_EQUAL(tree(u"<table><tr><td>1<tr><td>2"), R"(| <html>
+|   <head>
+|   <body>
+|     <table>
+|       <tbody>
+|         <tr>
+|           <td>
+|             "1"
+|         <tr>
+|           <td>
+|             "2"
+)");
+    CHECK_EQUAL(tree(u"<table><td>1<td>2"), R"(| <html>
+|   <head>
+|   <body>
+|     <table>
+|       <tbody>
+|         <tr>
+|           <td>
+|             "1"
+|           <td>
+|             "2"
+)");
+}
+
+// After a cell, row or section end tag, text is the table's again and goes before it; a table's end tag in a cell
+// closes it all. Other end tags in a cell are in body's.
+TEST(treeBuilderEndsCellsRowsAndTables) {
+    CHECK_EQUAL(tree(u"<table><td>1</td>2"), R"(| <html>
+|   <head>
+|   <body>
+|     "2"
+|     <table>
+|       <tbody>
+|         <tr>
+|           <td>
+|             "1"
+)");
+    CHECK_EQUAL(tree(u"<table><tr><td>1</tr>2"), R"(| <html>
+|   <head>
+|   <body>
+|     "2"
+|     <table>
+|       <tbody>
+|         <tr>
+|           <td>
+|             "1"
+)");
+    CHECK_EQUAL(tree(u"<table><td>1</tbody>2"), R"(| <html>
+|   <head>
+|   <body>
+|     "2"
+|     <table>
+|       <tbody>
+|         <tr>
+|           <td>
+|             "1"
+)");
+    CHECK_EQUAL(tree(u"<table><td>1</table>2"), R"(| <html>
+|   <head>
+|   <body>
+|     <table>
+|       <tbody>
+|         <tr>
+|           <td>
+|             "1"
+|     "2"
+)");
+    CHECK_EQUAL(tree(u"<table><td>1</p>2"), R"(| <html>
+|   <head>
+|   <body>
+|     <table>
+|       <tbody>
+|         <tr>
+|           <td>
+|             "1"
+|             <p>
+|             "2"
+)");
+}
+
+// A cell's marker keeps formatting from outside it from reopening inside, and its end clears the formatting inside.
+TEST(treeBuilderKeepsFormattingOutOfCells) {
+    CHECK_EQUAL(tree(u"<b><table><td>1"), R"(| <html>
+|   <head>
+|   <body>
+|     <b>
+|       <table>
+|         <tbody>
+|           <tr>
+|             <td>
+|               "1"
+)");
+    CHECK_EQUAL(tree(u"<table><td><b>1</td><td>2"), R"(| <html>
+|   <head>
+|   <body>
+|     <table>
+|       <tbody>
+|         <tr>
+|           <td>
+|             <b>
+|               "1"
+|           <td>
+|             "2"
+)");
+}
+
+// Closing a table in a cell is back in the cell; closing a template (an element until substep 5 brings template
+// contents, which changes these trees) in a row or section is back in it.
+TEST(treeBuilderResetsToTheCellRowOrSection) {
+    CHECK_EQUAL(tree(u"<table><td><table></table>1"), R"(| <html>
+|   <head>
+|   <body>
+|     <table>
+|       <tbody>
+|         <tr>
+|           <td>
+|             <table>
+|             "1"
+)");
+    CHECK_EQUAL(tree(u"<table><tr><template></template><td>"), R"(| <html>
+|   <head>
+|   <body>
+|     <table>
+|       <tbody>
+|         <tr>
+|           <template>
+|           <td>
+)");
+    CHECK_EQUAL(tree(u"<table><tbody><template></template><tr>"), R"(| <html>
+|   <head>
+|   <body>
+|     <table>
+|       <tbody>
+|         <template>
+|         <tr>
+)");
+}
+
+// After a section's or row's end tag, the next row or cell opens a new one.
+TEST(treeBuilderOpensANewSectionOrRowAfterItsEndTag) {
+    CHECK_EQUAL(tree(u"<table><tbody><tr><td>1</tbody><tr><td>2"), R"(| <html>
+|   <head>
+|   <body>
+|     <table>
+|       <tbody>
+|         <tr>
+|           <td>
+|             "1"
+|       <tbody>
+|         <tr>
+|           <td>
+|             "2"
+)");
+    CHECK_EQUAL(tree(u"<table><tr><td>1</tr><td>2"), R"(| <html>
+|   <head>
+|   <body>
+|     <table>
+|       <tbody>
+|         <tr>
+|           <td>
+|             "1"
+|         <tr>
+|           <td>
+|             "2"
+)");
+}
+
+// Formatting closed before a table does not reopen in its cells, and formatting left open in a cell does not reopen
+// in the text sent before the table once the cell ends.
+TEST(treeBuilderKeepsCellFormattingInTheCell) {
+    CHECK_EQUAL(tree(u"<p><b>1</p><table><td>2"), R"(| <html>
+|   <head>
+|   <body>
+|     <p>
+|       <b>
+|         "1"
+|     <table>
+|       <tbody>
+|         <tr>
+|           <td>
+|             "2"
+)");
+    CHECK_EQUAL(tree(u"<table><td><b>1</td>2"), R"(| <html>
+|   <head>
+|   <body>
+|     "2"
+|     <table>
+|       <tbody>
+|         <tr>
+|           <td>
+|             <b>
+|               "1"
+)");
+    CHECK_EQUAL(tree(u"<table><td><b>1<tr>2"), R"(| <html>
+|   <head>
+|   <body>
+|     "2"
+|     <table>
+|       <tbody>
+|         <tr>
+|           <td>
+|             <b>
+|               "1"
+|         <tr>
+)");
+}
+
+// After a table inside a cell, the cell's in body rules hold: a form stays open, which in a row it would not.
+TEST(treeBuilderStaysInACellAfterANestedTable) {
+    CHECK_EQUAL(tree(u"<table><td><table></table><form>1"), R"(| <html>
+|   <head>
+|   <body>
+|     <table>
+|       <tbody>
+|         <tr>
+|           <td>
+|             <table>
+|             <form>
+|               "1"
+)");
+}
+
+// A row closes what was open above the table: here a b sent before it.
+TEST(treeBuilderClearsTheStackBackToTheTable) {
+    CHECK_EQUAL(tree(u"<table><b><tr><td>1"), R"(| <html>
+|   <head>
+|   <body>
+|     <b>
+|     <table>
+|       <tbody>
+|         <tr>
+|           <td>
+|             "1"
+)");
+}
+
+// A template's end tag resets the mode: here from the cell inside it to the table section, so the table ends. The
+// template is an element until substep 5 brings template contents, which changes this tree.
+TEST(treeBuilderResetsAtATemplatesEnd) {
+    CHECK_EQUAL(tree(u"<table><thead><template><td></template></table>x"), R"(| <html>
+|   <head>
+|   <body>
+|     <table>
+|       <thead>
+|         <template>
+|           <tr>
+|             <td>
+|     "x"
+)");
+}
