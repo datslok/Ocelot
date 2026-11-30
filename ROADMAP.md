@@ -68,7 +68,8 @@ Milestone: every html5lib tree-construction test (now kept in WPT) passing; a DO
     - [x] b. Script data, escaped and double-escaped
     - [x] c. CDATA sections, opened only when the tree builder says foreign content
 - [ ] Tree builder (insertion modes, adoption agency), DOM nodes, WPT's tree tests: `html-tree-builder`, [plan](docs/research/TREE_BUILDER.md)
-  - [ ] 1. DOM nodes in a per-document arena, the known names table, the tree printed in the tests' format
+  - [x] 1. DOM nodes in a per-document arena, the known names table, the tree printed in the tests' format
+  - [x] A test program per layer, `dom_tests.exe` first: links in seconds, so a plant loop stays fast
   - [ ] 2. WPT's tree tests fetched and run; initial to in body, text, after body; quirks from the DOCTYPE
   - [ ] 3. Formatting elements: the active list, Noah's Ark, the adoption agency
   - [ ] 4. Tables: their seven modes and foster parenting

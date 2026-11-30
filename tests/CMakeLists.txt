@@ -58,9 +58,46 @@ add_custom_command(
         ${TOKENIZER_TESTS}/unicodeCharsProblematic.test
 )
 
-add_executable(tests
+# What every test program shares: TEST and the checks, main and the progress bar, reference pictures and --set's
+# settings, and the two values past a plain list: where the repo is, so tests read their data files from wherever the
+# program starts (test::readSourceFile), and the build folder, where pictures failing their references are saved.
+add_library(test_framework STATIC
     test.cpp
     progress.cpp
+    test_settings.cpp
+    png_reader.cpp
+    image_compare.cpp
+    reference_picture.cpp
+)
+target_link_libraries(test_framework PUBLIC
+    base
+    core
+    image
+    compression
+)
+target_compile_definitions(test_framework PUBLIC
+    OCELOT_SOURCE_DIR="${CMAKE_SOURCE_DIR}"
+    OCELOT_BINARY_DIR="${CMAKE_BINARY_DIR}"
+)
+
+# A layer's tests, compiled once for tests.exe and for the layer's own program, which links in seconds for plant
+# loops (docs/architecture/testing.md).
+add_library(dom_test_files OBJECT
+    local_name_table_test.cpp
+    dom_tree_test.cpp
+    tree_printer_test.cpp
+    node_pool_test.cpp
+)
+target_link_libraries(dom_test_files PUBLIC
+    test_framework
+    dom
+)
+add_executable(dom_tests)
+target_link_libraries(dom_tests PRIVATE
+    dom_test_files
+)
+
+add_executable(tests
     framework_test.cpp
     progress_test.cpp
     utf8_test.cpp
@@ -156,16 +193,12 @@ add_executable(tests
     glyph_cache_test.cpp
     mask_gamma_test.cpp
     draw_glyph_test.cpp
-    png_reader.cpp
     png_reader_test.cpp
-    image_compare.cpp
     image_compare_test.cpp
-    reference_picture.cpp
     reference_picture_test.cpp
     text_line.cpp
     text_line_test.cpp
     reference_text_test.cpp
-    test_settings.cpp
     eye_text_test.cpp
     ${CMAKE_BINARY_DIR}/generated/tests/unicode_test_values.cpp
     ${THIRD_PARTY}/font_dumps/ahem.txt
@@ -173,8 +206,11 @@ add_executable(tests
     ${THIRD_PARTY}/html5lib_tokenizer/tests.txt
 )
 target_link_libraries(tests PRIVATE
+    test_framework
+    dom_test_files
     base
     encoding
+    dom
     html
     unicode
     text
@@ -186,12 +222,6 @@ target_link_libraries(tests PRIVATE
     harfbuzz
 )
 target_include_directories(tests PRIVATE ${CMAKE_BINARY_DIR}/generated)
-# The values past a plain list: where the repo is, so tests read their data files from wherever tests.exe starts
-# (test::readSourceFile), and the build folder, where pictures failing their references are saved.
-target_compile_definitions(tests PRIVATE
-    OCELOT_SOURCE_DIR="${CMAKE_SOURCE_DIR}"
-    OCELOT_BINARY_DIR="${CMAKE_BINARY_DIR}"
-)
 
 # ninja reftest-save: the reference pictures saved anew into tests/references, after looking at them; the user's
 # command only (a hook asks first).

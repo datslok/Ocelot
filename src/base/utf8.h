@@ -10,4 +10,8 @@ namespace base {
 void appendUtf8(char32_t codePoint, std::string& out);
 std::string encodeUtf8(std::u32string_view codePoints);
 
+// UTF-16 as UTF-8, a surrogate without its partner as U+FFFD, as WebIDL converts a DOMString to a USVString
+// (https://webidl.spec.whatwg.org/#dfn-obtain-unicode).
+std::string encodeUtf8(std::u16string_view codeUnits);
+
 } // namespace base
