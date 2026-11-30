@@ -67,7 +67,7 @@ Milestone: every html5lib tree-construction test (now kept in WPT) passing; a DO
     - [x] a. Runs fed in pieces of 1, 2 and 3; RCDATA, RAWTEXT, PLAINTEXT and the appropriate end tag
     - [x] b. Script data, escaped and double-escaped
     - [x] c. CDATA sections, opened only when the tree builder says foreign content
-- [ ] Tree builder (insertion modes, adoption agency), DOM nodes, WPT's tree tests: `html-tree-builder`, [plan](docs/research/TREE_BUILDER.md)
+- [x] Tree builder (insertion modes, adoption agency), DOM nodes, WPT's tree tests: `html-tree-builder`, [plan](docs/research/TREE_BUILDER.md)
   - [x] 1. DOM nodes in a per-document arena, the known names table, the tree printed in the tests' format
   - [x] A test program per layer, `dom_tests.exe` first: links in seconds, so a plant loop stays fast
   - [x] 2. WPT's tree tests fetched and run; initial to in body, text, after body; quirks from the DOCTYPE
@@ -93,9 +93,9 @@ Milestone: every html5lib tree-construction test (now kept in WPT) passing; a DO
   - [x] 6. Foreign content: SVG and MathML, the adjustment tables, the tokenizer's CDATA flag: [research](docs/research/FOREIGN_CONTENT.md)
     - [x] a. In body's `<math>` and `<svg>`: the SVG, MathML and foreign attribute tables, self-closing
     - [x] b. The dispatcher, integration points, the foreign rules, the SVG tag name table, the CDATA flag
-  - [ ] 7. Fragment parsing, the depth limit of 512: all 1967 tests without JS passing: [research](docs/research/FRAGMENTS.md)
+  - [x] 7. Fragment parsing, the depth limit of 512: all 1967 tests without JS passing: [research](docs/research/FRAGMENTS.md)
     - [x] a. `parseFragment`: the temporary document, the redirection map, the fragment cases; the WPT runner's fragments
-    - [ ] b. Blink's depth limit of 512: past it elements become siblings at the deepest level; our own tests
+    - [x] b. Blink's depth limit of 512: past it elements become siblings at the deepest level; our own tests
 - [ ] A late `<meta charset>`: switch decoders when the bytes read so far mean the same, else keep it and warn
 - [ ] `--headless <file> --dump dom`: a page's DOM without a window
 

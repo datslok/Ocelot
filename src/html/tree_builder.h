@@ -187,6 +187,12 @@ private:
     // https://html.spec.whatwg.org/multipage/parsing.html#adjusted-insertion-location: the location given, else the
     // appropriate place for inserting a node, sent on to the fragment when it is the fragment parser's root.
     InsertionLocation adjustedInsertionLocation(std::optional<InsertionLocation> location = std::nullopt) const;
+    // Blink's depth limit (docs/research/FRAGMENTS.md), a spec difference: with stackDepth elements open counting the
+    // new one, an element or comment past the limit goes to its parent's parent, so the tree stops growing deeper.
+    InsertionLocation limitDepth(InsertionLocation location, std::size_t stackDepth) const;
+    // Elements below the root an element may nest: the spec sets none, but layout recurses down the tree. Blink's and
+    // Firefox's number, which pages see, and the spec issue's (whatwg/html#3732): a constant, not a setting.
+    static constexpr std::size_t maximumDepth = 512;
     dom::Element& createElementForToken(dom::LocalName localName, Attributes attributes, dom::Namespace namespaceUri,
                                         dom::Node& intendedParent);
     void insertElementAt(dom::Element& element, std::optional<InsertionLocation> overrideLocation = std::nullopt);

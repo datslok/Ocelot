@@ -76,6 +76,18 @@ TreeBuilder::InsertionLocation TreeBuilder::adjustedInsertionLocation(std::optio
     return insertionTargetRedirection->to;
 }
 
+// Blink's rule (html_construction_site.cc, AttachLater): more than maximumDepth elements below the root, not foster
+// parented, and a parent's parent to go to. Text is not limited: it stays in the element it was written in.
+TreeBuilder::InsertionLocation TreeBuilder::limitDepth(InsertionLocation location, std::size_t stackDepth) const {
+    if (stackDepth <= maximumDepth + 1 || location.parent->parent() == nullptr) {
+        return location;
+    }
+    if (fosterParenting && causesFosterParenting(openElements.currentNode())) {
+        return location;
+    }
+    return {.parent = location.parent->parent(), .referenceChild = nullptr};
+}
+
 // https://html.spec.whatwg.org/multipage/parsing.html#create-an-element-for-the-token: steps 2 and 6 (the document:
 // the adjusted parent's, so an element bound for the fragment parser's root is made in the fragment's document), 7
 // (the local name), 12 (the attributes, every one kept) and 18 (creating the element), then 24 (appending the
@@ -117,8 +129,11 @@ dom::Attribute TreeBuilder::attributeFor(const Attribute& attribute, dom::Namesp
 
 // https://html.spec.whatwg.org/multipage/parsing.html#insert-an-element-at-the-adjusted-insertion-location
 void TreeBuilder::insertElementAt(dom::Element& element, std::optional<InsertionLocation> overrideLocation) {
-    // Step 1.
-    const auto [targetParent, referenceChild] = adjustedInsertionLocation(overrideLocation);
+    // Step 1. Blink counts the stack with the element on it, as it pushes before inserting; a template is pushed
+    // already.
+    const bool pushed = !openElements.empty() && &openElements.currentNode() == &element;
+    const auto [targetParent, referenceChild] =
+        limitDepth(adjustedInsertionLocation(overrideLocation), openElements.size() + (pushed ? 0 : 1));
     // Step 2. Only scripts can make element an ancestor of targetParent, so that check waits for JS.
     if (element.parent() != nullptr || isDocumentWithElementChild(*targetParent)) {
         return;
@@ -196,7 +211,7 @@ void TreeBuilder::flushPendingText() {
 // https://html.spec.whatwg.org/multipage/parsing.html#insert-a-comment
 void TreeBuilder::insertComment(const Token& token, std::optional<InsertionLocation> location) {
     // Steps 2 to 6.
-    const auto [targetParent, referenceChild] = adjustedInsertionLocation(location);
+    const auto [targetParent, referenceChild] = limitDepth(adjustedInsertionLocation(location), openElements.size());
     if (referenceChild != nullptr && referenceChild->parent() != targetParent) {
         return;
     }
