@@ -31,7 +31,7 @@ Each test is written first and seen to fail, then a planted bug in the code it g
 
 - **`test_framework`** (`tests/CMakeLists.txt`): `test.cpp` with `main`, the progress bar, reference pictures and `--set`'s settings, linking `base`, `core`, `image` and `compression`, shared by every test program. It carries `OCELOT_SOURCE_DIR` and `OCELOT_BINARY_DIR`.
 - **A layer's test files** are an object library (`dom_test_files`), compiled once and linked into `tests.exe` and the layer's program both: an object library keeps every file, so each `TEST` registers, where a static library would drop files nothing calls.
-- **So far:** `dom_tests.exe`, `src/dom/`'s tests (`dom.md`), and `html_tests.exe`, `src/html/`'s (`html.md`). It takes the same names and options as `tests.exe` and shares `test_times.txt`, each run keeping the times of tests it did not run.
+- **So far:** `dom_tests.exe`, `src/dom/`'s tests (`dom.md`), and `html_tests.exe`, `src/html/`'s (`html.md`, `tree-builder.md`). It takes the same names and options as `tests.exe` and shares `test_times.txt`, each run keeping the times of tests it did not run.
 - **The suite** is still `tests.exe`, which holds every layer's tests.
 
 ## Running
