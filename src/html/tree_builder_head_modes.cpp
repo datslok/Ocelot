@@ -351,7 +351,10 @@ void TreeBuilder::afterHead(const Token& token) {
             framesetOk = false;
             insertionMode = InsertionMode::inBody;
             return;
-        // frameset waits for its modes (ROADMAP.md's tree builder substep 5) and is anything else until then.
+        case LocalName::frameset:
+            insertHtmlElement(tagName, token.attributes);
+            insertionMode = InsertionMode::inFrameset;
+            return;
         case LocalName::base:
         case LocalName::basefont:
         case LocalName::bgsound:

@@ -1431,3 +1431,110 @@ TEST(treeBuilderLetsHeadTagsInATemplatePickNoMode) {
 |   <body>
 )");
 }
+
+// After head, a frameset takes the body's place; framesets nest, a frame closes at once, its end tag closes one.
+TEST(treeBuilderParsesAFrameset) {
+    CHECK_EQUAL(tree(u"<frameset><frame></frameset>"), R"(| <html>
+|   <head>
+|   <frameset>
+|     <frame>
+)");
+    CHECK_EQUAL(tree(u"<head></head><frameset>"), R"(| <html>
+|   <head>
+|   <frameset>
+)");
+    CHECK_EQUAL(tree(u"<frameset><frameset><frame></frameset><frame></frameset>"), R"(| <html>
+|   <head>
+|   <frameset>
+|     <frameset>
+|       <frame>
+|     <frame>
+)");
+}
+
+// In frameset, each whitespace character is kept and any other dropped; other tags are ignored, html's go to in body,
+// noframes to in head.
+TEST(treeBuilderKeepsOnlyWhitespaceAndCommentsInAFrameset) {
+    CHECK_EQUAL(tree(u"<frameset>a b<!--c--><div></div></frameset>"), R"(| <html>
+|   <head>
+|   <frameset>
+|     " "
+|     <!-- c -->
+)");
+    CHECK_EQUAL(tree(u"<frameset><html a=b><noframes>x</noframes>"), R"(| <html>
+|   a="b"
+|   <head>
+|   <frameset>
+|     <noframes>
+|       "x"
+)");
+    CHECK_EQUAL(tree(u"<frameset></div></frameset>"), R"(| <html>
+|   <head>
+|   <frameset>
+)");
+}
+
+// After the frameset, whitespace, comments and noframes stay in the html element; after its end tag, comments go to
+// the document.
+TEST(treeBuilderParsesAfterTheFrameset) {
+    CHECK_EQUAL(tree(u"<frameset></frameset>a b<!--c--><noframes>x</noframes><div></html>"), R"(| <html>
+|   <head>
+|   <frameset>
+|   " "
+|   <!-- c -->
+|   <noframes>
+|     "x"
+)");
+    CHECK_EQUAL(tree(u"<frameset></frameset></html> a<!--c--><noframes>x</noframes>"), R"(| <html>
+|   <head>
+|   <frameset>
+|   " "
+|   <noframes>
+|     "x"
+| <!-- c -->
+)");
+    CHECK_EQUAL(tree(u"<frameset></frameset></frameset><frame>"), R"(| <html>
+|   <head>
+|   <frameset>
+)");
+}
+
+// In body, a frameset replaces the body and closes what is open in it, then goes on in frameset, unless the page
+// already has content.
+TEST(treeBuilderReplacesTheBodyWithAFrameset) {
+    CHECK_EQUAL(tree(u"<div><frameset><frame>"), R"(| <html>
+|   <head>
+|   <frameset>
+|     <frame>
+)");
+    CHECK_EQUAL(tree(u"<body><div><b>1</b><frameset>"), R"(| <html>
+|   <head>
+|   <body>
+|     <div>
+|       <b>
+|         "1"
+)");
+    CHECK_EQUAL(tree(u"<p>x<frameset>"), R"(| <html>
+|   <head>
+|   <body>
+|     <p>
+|       "x"
+)");
+}
+
+// A template in body makes the page a body's; one in head does not, as the implied body sets frameset-ok again.
+TEST(treeBuilderLetsATemplateStopAFrameset) {
+    CHECK_EQUAL(tree(u"<p><template></template><frameset>"), R"(| <html>
+|   <head>
+|   <body>
+|     <p>
+|       <template>
+|         content
+)");
+    CHECK_EQUAL(tree(u"<template></template><frameset>"), R"(| <html>
+|   <head>
+|     <template>
+|       content
+|   <frameset>
+)");
+}

@@ -524,8 +524,8 @@ void TreeBuilder::clearStackBackToTableBodyContext() {
     clearStackBackTo({LocalName::tbody, LocalName::tfoot, LocalName::thead, LocalName::template_, LocalName::html});
 }
 
-// From the current node up, the first element that names a mode. Step 13, a frameset, comes with substep 5b; the
-// fragment cases (steps 3, 14.1 and 15's context element) with substep 7.
+// From the current node up, the first element that names a mode. The fragment cases (steps 3, 13's frameset, 14.1 and
+// 15's context element) come with substep 7: only a fragment's context reaches them.
 void TreeBuilder::resetInsertionModeAppropriately() {
     // Steps 1 to 3, 16 and 17.
     for (std::size_t index = openElements.size(); index-- > 0;) {

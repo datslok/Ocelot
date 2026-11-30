@@ -70,8 +70,14 @@ void TreeBuilder::processToken(const Token& token) {
         return inTemplate(token);
     case InsertionMode::afterBody:
         return afterBody(token);
+    case InsertionMode::inFrameset:
+        return inFrameset(token);
+    case InsertionMode::afterFrameset:
+        return afterFrameset(token);
     case InsertionMode::afterAfterBody:
         return afterAfterBody(token);
+    case InsertionMode::afterAfterFrameset:
+        return afterAfterFrameset(token);
     }
 }
 
@@ -113,8 +119,13 @@ void TreeBuilder::processCharacters(std::u16string_view characters) {
         return inColumnGroupCharacters(characters);
     case InsertionMode::afterBody:
         return afterBodyCharacters(characters);
+    case InsertionMode::inFrameset:
+    case InsertionMode::afterFrameset:
+        return inFramesetCharacters(characters);
     case InsertionMode::afterAfterBody:
         return afterAfterBodyCharacters(characters);
+    case InsertionMode::afterAfterFrameset:
+        return afterAfterFramesetCharacters(characters);
     }
 }
 

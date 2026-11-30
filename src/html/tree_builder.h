@@ -57,7 +57,10 @@ private:
         inCell,
         inTemplate,
         afterBody,
+        inFrameset,
+        afterFrameset,
         afterAfterBody,
+        afterAfterFrameset,
     };
 
     // https://html.spec.whatwg.org/multipage/parsing.html#insertion-location
@@ -117,6 +120,7 @@ private:
     void inBodyAnchor(const Token& token);
     void inBodyNobr(const Token& token);
     void inBodyFormattingElement(const Token& token);
+    void inBodyFrameset(const Token& token);
     void inBodyAnyOtherEndTag();
     // https://html.spec.whatwg.org/multipage/parsing.html#adoption-agency-algorithm, for the token whose name is
     // tagName.
@@ -146,6 +150,12 @@ private:
     void afterBodyCharacters(std::u16string_view characters);
     void afterAfterBody(const Token& token);
     void afterAfterBodyCharacters(std::u16string_view characters);
+    // tree_builder_frameset_modes.cpp; after frameset's characters are in frameset's.
+    void inFrameset(const Token& token);
+    void inFramesetCharacters(std::u16string_view characters);
+    void afterFrameset(const Token& token);
+    void afterAfterFrameset(const Token& token);
+    void afterAfterFramesetCharacters(std::u16string_view characters);
 
     // https://html.spec.whatwg.org/multipage/parsing.html#creating-and-inserting-nodes (tree_builder_insertion.cpp).
     InsertionLocation appropriatePlaceForInserting(dom::Node* overrideTarget = nullptr) const;

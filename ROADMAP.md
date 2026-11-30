@@ -85,7 +85,7 @@ Milestone: every html5lib tree-construction test (now kept in WPT) passing; a DO
     - [x] c. In caption, in column group
   - [ ] 5. Templates, framesets; `selectedcontent` copying the selected option (6 WPT runs)
     - [x] a. Templates: contents in an inert document, in head's template tags, the stack of template modes, in template
-    - [ ] b. Framesets: in frameset, after frameset, after after frameset, in body's frameset start tag
+    - [x] b. Framesets: in frameset, after frameset, after after frameset, in body's frameset start tag
     - [ ] c. `selectedcontent` copying the selected option
   - [ ] 6. Foreign content: SVG and MathML, the adjustment tables, the tokenizer's CDATA flag
   - [ ] 7. Fragment parsing, the depth limit of 512: all 1967 tests without JS passing

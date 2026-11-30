@@ -11,8 +11,8 @@
 // The "in body", "text", "after body" and "after after body" insertion modes
 // (https://html.spec.whatwg.org/multipage/parsing.html#parsing-main-inbody and the rest), each entry in the spec's
 // order. Parse errors are not reported yet, as in tree_builder_head_modes.cpp. The entries that need what later
-// substeps of ROADMAP.md's tree builder bring are handled as "any other" tag until then: frameset (substep 5), math
-// and svg (6). The adoption agency is in tree_builder_adoption_agency.cpp.
+// substeps of ROADMAP.md's tree builder bring are handled as "any other" tag until then: math and svg (6). The
+// adoption agency is in tree_builder_adoption_agency.cpp.
 
 namespace html {
 
@@ -25,6 +25,28 @@ bool isWhitespace(char16_t character) {
 }
 
 } // namespace
+
+// A frameset replaces the body while nothing has made the page a body's (frameset-ok): the body leaves the tree and
+// everything open in it is closed. A template on the stack clears frameset-ok, so its contents never get here.
+void TreeBuilder::inBodyFrameset(const Token& token) {
+    // The fragment case.
+    if (openElements.size() == 1 || !isHtml(openElements.at(1), LocalName::body)) {
+        return;
+    }
+    if (!framesetOk) {
+        return;
+    }
+    // Steps 1 to 4.
+    dom::Element& body = openElements.at(1);
+    if (body.parent() != nullptr) {
+        dom::remove(body);
+    }
+    while (openElements.size() > 1) {
+        openElements.pop();
+    }
+    insertHtmlElement(tagName, token.attributes);
+    insertionMode = InsertionMode::inFrameset;
+}
 
 bool TreeBuilder::isHiddenInput(const Token& token) {
     return std::ranges::any_of(token.attributes, [](const Attribute& attribute) {
@@ -100,6 +122,8 @@ void TreeBuilder::inBodyStartTag(const Token& token) {
         framesetOk = false;
         appendMissingAttributes(openElements.at(1), token.attributes);
         return;
+    case LocalName::frameset:
+        return inBodyFrameset(token);
     case LocalName::address:
     case LocalName::article:
     case LocalName::aside:
