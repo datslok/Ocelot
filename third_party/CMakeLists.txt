@@ -30,6 +30,12 @@ execute_process(
     COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_SOURCE_DIR}/tools/fetch_encoding.py ${CMAKE_SOURCE_DIR}/build/third_party
     COMMAND_ERROR_IS_FATAL ANY
 )
+# The HTML spec's named character references: data the tokenizer's table is generated from
+# (docs/research/HTML_TOKENIZER.md).
+execute_process(
+    COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_SOURCE_DIR}/tools/fetch_entities.py ${CMAKE_SOURCE_DIR}/build/third_party
+    COMMAND_ERROR_IS_FATAL ANY
+)
 # html5lib-tests: the HTML parser's shared tests, data the C++ tests read (docs/research/ENCODING.md).
 execute_process(
     COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_SOURCE_DIR}/tools/fetch_html5lib_tests.py ${CMAKE_SOURCE_DIR}/build/third_party

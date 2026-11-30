@@ -12,7 +12,7 @@ Code points to bytes, the WHATWG Encoding spec's UTF-8 encoder (https://encoding
 
 ## ASCII (`base/ascii.h`)
 
-Infra's ASCII helpers, never the C locale (whose answers for bytes past 127 vary): `isAsciiAlphanumeric`, `asciiLower`, `asciiUpper`, `isAsciiWhitespace` (TAB, LF, FF, CR, SPACE), `stripAsciiWhitespace` and `equalsIgnoringAsciiCase`. Used by setting keys, encoding labels and the prescan; tested through them (`tests/settings_visitor_test.cpp`, `tests/get_encoding_test.cpp`, `tests/meta_charset_test.cpp`).
+Infra's ASCII helpers, never the C locale (whose answers for bytes past 127 vary): `isAsciiAlphanumeric`, `asciiLower`, `asciiUpper`, `isAsciiWhitespace` (TAB, LF, FF, CR, SPACE), `stripAsciiWhitespace` and `equalsIgnoringAsciiCase`. Code point forms of the tests and `asciiLower` take `char32_t`, with `isAsciiAlpha`, `isAsciiUpperAlpha`, `isAsciiLowerAlpha` and `isAsciiDigit`, for text read as code points; a caller passing `asciiLower` as a function wraps it in a lambda, as the overloads make the name ambiguous. Used by setting keys, encoding labels, the prescan and the tokenizer; tested through them (`tests/settings_visitor_test.cpp`, `tests/get_encoding_test.cpp`, `tests/meta_charset_test.cpp`, `tests/html5lib_tokenizer_test.cpp`).
 
 ## UTF-16 (`base/utf16.h`)
 

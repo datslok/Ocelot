@@ -17,7 +17,7 @@ std::optional<Encoding> getEncoding(std::string_view label) {
         return std::nullopt;
     }
     std::array<char, longestLabel> buffer{};
-    std::ranges::transform(label, buffer.begin(), base::asciiLower);
+    std::ranges::transform(label, buffer.begin(), [](char character) { return base::asciiLower(character); });
     const std::string_view lowered(buffer.data(), label.size());
 
     const auto found = std::ranges::lower_bound(labels, lowered, {}, &Label::label);

@@ -33,6 +33,31 @@ add_custom_command(
     DEPENDS ${FONT_DUMPER} ${THIRD_PARTY}/fonts/DejaVu/dejavu-sans-ttf-2.37/ttf/DejaVuSans.ttf
 )
 
+# html5lib's tokenizer tests as plain lines tests/html5lib_tokenizer_test.cpp reads (tools/convert_tokenizer_tests.py),
+# beside the tests they come from.
+set(TOKENIZER_TESTS ${THIRD_PARTY}/html5lib-tests/tokenizer)
+set(TOKENIZER_CONVERTER ${CMAKE_SOURCE_DIR}/tools/convert_tokenizer_tests.py)
+add_custom_command(
+    OUTPUT ${THIRD_PARTY}/html5lib_tokenizer/tests.txt
+    COMMAND ${Python3_EXECUTABLE} -I ${TOKENIZER_CONVERTER} ${TOKENIZER_TESTS}
+        ${THIRD_PARTY}/html5lib_tokenizer/tests.txt
+    DEPENDS
+        ${TOKENIZER_CONVERTER}
+        ${TOKENIZER_TESTS}/contentModelFlags.test
+        ${TOKENIZER_TESTS}/domjs.test
+        ${TOKENIZER_TESTS}/entities.test
+        ${TOKENIZER_TESTS}/escapeFlag.test
+        ${TOKENIZER_TESTS}/namedEntities.test
+        ${TOKENIZER_TESTS}/numericEntities.test
+        ${TOKENIZER_TESTS}/pendingSpecChanges.test
+        ${TOKENIZER_TESTS}/test1.test
+        ${TOKENIZER_TESTS}/test2.test
+        ${TOKENIZER_TESTS}/test3.test
+        ${TOKENIZER_TESTS}/test4.test
+        ${TOKENIZER_TESTS}/unicodeChars.test
+        ${TOKENIZER_TESTS}/unicodeCharsProblematic.test
+)
+
 add_executable(tests
     test.cpp
     progress.cpp
@@ -49,6 +74,11 @@ add_executable(tests
     meta_charset_test.cpp
     prescan_test.cpp
     encoding_sniffing_test.cpp
+    token_lines.cpp
+    input_stream_test.cpp
+    named_character_reference_matcher_test.cpp
+    tokenizer_test.cpp
+    html5lib_tokenizer_test.cpp
     utf16_test.cpp
     rect_test.cpp
     damage_test.cpp
@@ -140,6 +170,7 @@ add_executable(tests
     ${CMAKE_BINARY_DIR}/generated/tests/unicode_test_values.cpp
     ${THIRD_PARTY}/font_dumps/ahem.txt
     ${THIRD_PARTY}/font_dumps/dejavu_sans.txt
+    ${THIRD_PARTY}/html5lib_tokenizer/tests.txt
 )
 target_link_libraries(tests PRIVATE
     base

@@ -1,9 +1,33 @@
+# The spec's named character references, generated at build time from the entities.json tools/fetch_entities.py
+# downloaded (docs/architecture/html.md): in build/<preset>/generated/html, included as
+# "html/named_character_references.h".
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+
+set(ENTITIES ${CMAKE_SOURCE_DIR}/build/third_party/entities/entities.json)
+set(GENERATED ${CMAKE_BINARY_DIR}/generated)
+
+add_custom_command(
+    OUTPUT
+        ${GENERATED}/html/named_character_references.h
+        ${GENERATED}/html/named_character_references.cpp
+    COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_SOURCE_DIR}/tools/generate_entities.py ${ENTITIES} ${GENERATED}
+    DEPENDS
+        ${CMAKE_SOURCE_DIR}/tools/generate_entities.py
+        ${ENTITIES}
+)
+
 add_library(html STATIC
+    ${GENERATED}/html/named_character_references.cpp
     meta_charset.cpp
     prescan.cpp
     encoding_sniffing.cpp
     html_settings.cpp
+    parse_error.cpp
+    input_stream.cpp
+    named_character_reference_matcher.cpp
+    tokenizer.cpp
 )
+target_include_directories(html PUBLIC ${GENERATED})
 target_link_libraries(html PUBLIC
     base
     core

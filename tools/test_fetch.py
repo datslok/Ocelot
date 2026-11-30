@@ -1,5 +1,6 @@
 """Tests of tools/fetch.py, which checks and unpacks the pinned releases tools/fetch_sdl.py, fetch_ucd.py,
-fetch_fonttools.py, fetch_fonts.py, fetch_break_machines.py, fetch_encoding.py and fetch_html5lib_tests.py download.
+fetch_fonttools.py, fetch_fonts.py, fetch_break_machines.py, fetch_encoding.py, fetch_entities.py and
+fetch_html5lib_tests.py download.
 
 Run from the repo root: python -I tools/test_fetch.py (docs/architecture/build.md)
 """
@@ -19,6 +20,7 @@ sys.path.insert(0, str(TOOLS_FOLDER))
 import fetch  # noqa: E402
 import fetch_break_machines  # noqa: E402
 import fetch_encoding  # noqa: E402
+import fetch_entities  # noqa: E402
 import fetch_fonts  # noqa: E402
 import fetch_fonttools  # noqa: E402
 import fetch_harfbuzz  # noqa: E402
@@ -67,7 +69,7 @@ class Checksum(FetchTest):
     # Each script pins a version, a 64-digit checksum and the URL of that version; a list of downloads one of each a
     # download.
     def test_each_release_is_pinned(self):
-        for script in (fetch_sdl, fetch_ucd, fetch_fonttools, fetch_harfbuzz, fetch_html5lib_tests):
+        for script in (fetch_sdl, fetch_ucd, fetch_fonttools, fetch_harfbuzz, fetch_html5lib_tests, fetch_entities):
             self.assertEqual(len(script.SHA256), 64, script.__name__)
             self.assertIn(script.VERSION, script.URL, script.__name__)
         for download in fetch_fonts.FONTS + fetch_break_machines.MACHINES + fetch_encoding.FILES:
