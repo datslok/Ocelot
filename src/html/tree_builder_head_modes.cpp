@@ -1,5 +1,7 @@
 #include "html/tree_builder.h"
 
+#include "html/doctype_quirks.h"
+
 // The insertion modes from "initial" to "after head"
 // (https://html.spec.whatwg.org/multipage/parsing.html#the-initial-insertion-mode to
 // #the-after-head-insertion-mode), each entry in the spec's order. Parse errors are not reported yet: tree
@@ -36,7 +38,6 @@ void TreeBuilder::initial(const Token& token) {
         return insertProcessingInstruction(token, InsertionLocation{.parent = &document});
     }
     if (token.type == TokenType::doctype) {
-        // Quirks mode from the DOCTYPE comes with ROADMAP.md's piece 2d.
         const Doctype& doctype = token.doctype;
         dom::DocumentType& node = document.createDocumentType(
             doctype.name.value_or(u""), doctype.publicIdentifier.value_or(u""), doctype.systemIdentifier.value_or(u""));
@@ -48,6 +49,9 @@ void TreeBuilder::initial(const Token& token) {
         if (!hasDoctypeOrElement) {
             dom::append(node, document);
         }
+        // No document is an iframe srcdoc document before iframes, and the parser can always change the mode before
+        // fragment parsing, so the mode follows the DOCTYPE alone.
+        document.setMode(documentModeFor(doctype));
         insertionMode = InsertionMode::beforeHtml;
         return;
     }
@@ -64,8 +68,9 @@ void TreeBuilder::initialCharacters(std::u16string_view characters) {
     processCharacters(rest);
 }
 
-// The quirks mode this sets comes with ROADMAP.md's piece 2d; the caller reprocesses the token.
+// No DOCTYPE: quirks mode (no iframe srcdoc documents yet, as above). The caller reprocesses the token.
 void TreeBuilder::initialAnythingElse() {
+    document.setMode(dom::DocumentMode::quirks);
     insertionMode = InsertionMode::beforeHtml;
 }
 
