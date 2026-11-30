@@ -26,10 +26,12 @@ add_library(html STATIC
     input_stream.cpp
     named_character_reference_matcher.cpp
     tokenizer.cpp
+    tree_builder.cpp
 )
 target_include_directories(html PUBLIC ${GENERATED})
 target_link_libraries(html PUBLIC
     base
     core
     encoding
+    dom
 )

@@ -97,6 +97,30 @@ target_link_libraries(dom_tests PRIVATE
     dom_test_files
 )
 
+add_library(html_test_files OBJECT
+    html5lib_encoding_test.cpp
+    meta_charset_test.cpp
+    prescan_test.cpp
+    encoding_sniffing_test.cpp
+    token_lines.cpp
+    input_stream_test.cpp
+    named_character_reference_matcher_test.cpp
+    tokenizer_test.cpp
+    html5lib_tokenizer_test.cpp
+    tree_tests.cpp
+    tree_tests_test.cpp
+    wpt_tree_test.cpp
+    ${THIRD_PARTY}/html5lib_tokenizer/tests.txt
+)
+target_link_libraries(html_test_files PUBLIC
+    test_framework
+    html
+)
+add_executable(html_tests)
+target_link_libraries(html_tests PRIVATE
+    html_test_files
+)
+
 add_executable(tests
     framework_test.cpp
     progress_test.cpp
@@ -107,15 +131,6 @@ add_executable(tests
     single_byte_decoder_test.cpp
     utf16_decoder_test.cpp
     make_decoder_test.cpp
-    html5lib_encoding_test.cpp
-    meta_charset_test.cpp
-    prescan_test.cpp
-    encoding_sniffing_test.cpp
-    token_lines.cpp
-    input_stream_test.cpp
-    named_character_reference_matcher_test.cpp
-    tokenizer_test.cpp
-    html5lib_tokenizer_test.cpp
     utf16_test.cpp
     rect_test.cpp
     damage_test.cpp
@@ -203,11 +218,11 @@ add_executable(tests
     ${CMAKE_BINARY_DIR}/generated/tests/unicode_test_values.cpp
     ${THIRD_PARTY}/font_dumps/ahem.txt
     ${THIRD_PARTY}/font_dumps/dejavu_sans.txt
-    ${THIRD_PARTY}/html5lib_tokenizer/tests.txt
 )
 target_link_libraries(tests PRIVATE
     test_framework
     dom_test_files
+    html_test_files
     base
     encoding
     dom

@@ -16,7 +16,7 @@ Folders under `src/`, lowest layer first. A folder includes only from folders in
 | 3 | `adblock/` | Filter parsing, token index, matching |
 | 3 | `js/` | The JavaScript engine |
 | 4 | `dom/` | Nodes, the tree, events |
-| 4 | `html/` | Encoding sniffing (the prescan), tokenizer, tree builder |
+| 5 | `html/` | Encoding sniffing (the prescan), tokenizer, tree builder |
 | 5 | `css/` | Parser, selectors, cascade, computed values |
 | 6 | `layout/` | The layout tree and formatting contexts |
 | 7 | `paint/` | Display lists, the CPU rasterizer, later the GPU rasterizer and compositor |

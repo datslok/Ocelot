@@ -90,7 +90,7 @@ Each is a choice for the user; cost is per page unless said.
 
 **How the tree builder reaches the DOM.**
 
-- **Directly (Blink, lexbor):** it calls `dom/` (layer 4, beside `html/`, so allowed). Simplest; nothing queued. Parsing off the main thread later would need a queue (Firefox's), added then.
+- **Directly (Blink, lexbor):** it calls `dom/` (layer 4; `html/`, also on 4 when read, moved to layer 5 above it, since a folder includes only from lower layers). Simplest; nothing queued. Parsing off the main thread later would need a queue (Firefox's), added then.
 - **A sink interface (html5ever, Ladybird):** testable with a fake tree, one more layer of calls per node.
 
 **Node storage now, ready for the GC heap.**
