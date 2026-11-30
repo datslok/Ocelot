@@ -106,12 +106,13 @@ void TreeBuilder::adoptIntoFurthestBlock(dom::Element& formattingElement, dom::E
             openElements.removeAt(nodeIndex);
             continue;
         }
-        // Step 4.18.6; finishing the children parsed does nothing yet, as in popping.
+        // Step 4.18.6.
         const std::size_t listIndex = activeFormattingElements.indexOf(*node);
         dom::Element& newElement = createElementForToken(
             node->localName(), activeFormattingElements.at(listIndex).attributes, dom::Namespace::html, commonAncestor);
         activeFormattingElements.replace(listIndex, newElement);
         openElements.replace(nodeIndex, newElement);
+        finishParsingChildren(*node);
         node = &newElement;
         // Step 4.18.7.
         if (bookmarkAfter == nullptr) {

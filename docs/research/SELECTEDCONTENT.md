@@ -37,3 +37,9 @@ Sources **[read]**: Chromium's `third_party/blink/renderer/core/html/forms/html_
 ## What our DOM lacks
 
 Element steps called from insert and remove (the DOM's insert steps 7.4 to 12, left "for JS" until now), "connected", cloning a node with its subtree, replace all, and the parser's children parsed steps on popping an element. Every element with DOM steps (script, style, link, img, iframe, form controls) needs the same hooks later.
+
+## The plan's choices
+
+- **Element steps in `dom/`** (the user's pick, Nov 30, 2026): option, select and selectedcontent beside the nodes, called by insert, remove, attribute appends and the parser's children parsed steps, over an interface or a parser-only copy.
+- **The microtask** (the user's pick, Nov 30, 2026): with no event loop yet, a small microtask queue per page, which `parseDocument` empties when it ends (the end of the parser's task, where the event loop would run a checkpoint), over updating at once as Ladybird does (the final tree can miss later changes) or leaving queued updates out until JS (a removed option would leave a stale copy). The event loop takes the queue over.
+- **Copies never join a select** (the user's pick, Nov 30, 2026): by the spec, an option nested in an option (`<option><div><option selected>x`, which the parser builds) is cloned into the selectedcontent, joins the select there, changes the selection and queues another copy, without end; ours overflowed the stack. Chromium's nearest select (`WalkAncestorsForRelatedParts`, main, Nov 30, 2026) is the spec's, with no guard seen. Ours stops at a selectedcontent, in the nearest select and the list of options alike, as at an hr or datalist, so a copy is only for display. Chosen over a re-entry guard (a copy placed after the options could still end up selected) and waiting on a WHATWG issue behind a depth cap.

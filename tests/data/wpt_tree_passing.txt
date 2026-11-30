@@ -3040,6 +3040,14 @@ webkit02.dat 43 script-off
 webkit02.dat 43 script-on
 webkit02.dat 44 script-off
 webkit02.dat 44 script-on
+webkit02.dat 45 script-off
+webkit02.dat 45 script-on
+webkit02.dat 46 script-off
+webkit02.dat 46 script-on
+webkit02.dat 47 script-off
+webkit02.dat 47 script-on
+webkit02.dat 48 script-off
+webkit02.dat 48 script-on
 webkit02.dat 49 script-off
 webkit02.dat 49 script-on
 webkit02.dat 5 script-off

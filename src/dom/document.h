@@ -5,6 +5,7 @@
 #include "dom/document_type.h"
 #include "dom/element.h"
 #include "dom/local_name_table.h"
+#include "dom/microtask_queue.h"
 #include "dom/namespace.h"
 #include "dom/node.h"
 #include "dom/node_pool.h"
@@ -27,7 +28,7 @@ class Document final : public Node {
 public:
     static constexpr NodeType classType = NodeType::document;
 
-    Document() : Node(classType, *this), names(&ownNames) {}
+    Document() : Node(classType, *this), names(&ownNames), microtasks(&ownMicrotasks) {}
     Document(const Document&) = delete;
     Document& operator=(const Document&) = delete;
 
@@ -36,6 +37,11 @@ public:
     }
     void setMode(DocumentMode mode) {
         documentMode = mode;
+    }
+
+    // The page's microtask queue (dom/microtask_queue.h), shared with its inert template document.
+    MicrotaskQueue& microtaskQueue() {
+        return *microtasks;
     }
 
     LocalNameTable& localNames() {
@@ -77,10 +83,16 @@ public:
     SelectState& selectState(const Element& select) {
         return selectStates[&select];
     }
+    SelectedcontentState& selectedcontentState(const Element& selectedcontent) {
+        return selectedcontentStates[&selectedcontent];
+    }
+    const SelectedcontentState* findSelectedcontentState(const Element& selectedcontent) const;
 
 private:
-    // The inert document that holds this document's template contents: it reads its names from the document's table.
-    Document(CreationKey, LocalNameTable& sharedNames) : Node(classType, *this), names(&sharedNames), inert(true) {}
+    // The inert document that holds this document's template contents: it reads its names from the document's table
+    // and queues its microtasks in the document's queue.
+    Document(CreationKey, Document& page)
+        : Node(classType, *this), names(page.names), microtasks(page.microtasks), inert(true) {}
 
     // https://html.spec.whatwg.org/multipage/scripting.html#appropriate-template-contents-owner-document
     Document& appropriateTemplateContentsOwnerDocument();
@@ -90,6 +102,8 @@ private:
     // builder interns a tag in the page's document and may create its element in the inert one.
     LocalNameTable ownNames;
     LocalNameTable* names;
+    MicrotaskQueue ownMicrotasks;
+    MicrotaskQueue* microtasks;
     // https://html.spec.whatwg.org/multipage/scripting.html#associated-inert-template-document, made with the first
     // template, so a page without one pays nothing; true for the inert document itself, which is its own.
     std::unique_ptr<Document> inertTemplateDocument;
@@ -101,6 +115,7 @@ private:
     // By the element, as the template contents and for the same reasons.
     std::unordered_map<const Element*, OptionState> optionStates;
     std::unordered_map<const Element*, SelectState> selectStates;
+    std::unordered_map<const Element*, SelectedcontentState> selectedcontentStates;
     NodePool<Element> elements;
     NodePool<Text> texts;
     NodePool<Comment> comments;

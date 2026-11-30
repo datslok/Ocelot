@@ -18,14 +18,14 @@ The DOM spec's nodes (https://dom.spec.whatwg.org/), the parts the HTML tree bui
 
 - **Moving a node** (the adoption agency's) is an insert: adopt's step 2 removes it from its old parent first.
 - **A fragment** inserted puts its children in its place, in order, all taken out of it first, and stays empty.
-- **Element steps:** insert runs the insertion steps of each inserted node and every node below it, in tree order, each node once it is linked; remove runs the removing steps of the removed node, then of each node below it. `nextInTreeOrder(node, root)` is the walk, without recursion.
+- **Element steps:** insert runs the insertion steps of each inserted node and every node below it, in tree order, each node once it is linked, then the post-connection steps of those that are connected, gathered first since a step may change the tree (only nodes that have such steps are gathered, so the parser's inserts allocate nothing); remove runs the removing steps of the removed node, then of each node below it. `nextInTreeOrder(node, root)` is the walk, without recursion.
 - **Connected** walks up to the root: a template's contents are their own root, so nothing in them is connected. Shadow roots' hosts come with the shadow DOM.
 - **Left for JS:** live ranges, slots, custom elements, mutation records, moving a node to another document, and pre-insert's validity checks. The tree builder only builds valid trees.
 - **Refused** with `std::logic_error` (a programmer's error): a document inserted, a node of another document, a child that is not the parent's or is the node itself, removing a node without a parent.
 
 ## Element steps (`dom/element_steps.h`)
 
-The steps other specs give elements, called by the DOM: `runInsertionSteps`, `runRemovingSteps`, and `runAttributeChangeSteps`, which appending an attribute runs (the DOM's append step 4, after the attribute is in the list). Each is a switch on the element's namespace and local name; only HTML's option defines steps yet. Moving steps come with JS's `moveBefore`; post-connection and children parsed steps with `selectedcontent`, which they update.
+The steps other specs give elements: `runInsertionSteps`, `runPostConnectionSteps` and `runRemovingSteps`, called by insert and remove; `runAttributeChangeSteps`, which appending an attribute runs (the DOM's append step 4, after the attribute is in the list); and `runChildrenParsedSteps`, which the parser runs when it finishes parsing an element's children (`tree-builder.md`). Each is a switch on the element's namespace and local name; only HTML's option and selectedcontent define steps yet. Moving steps come with JS's `moveBefore`.
 
 ## Option and select (`dom/option_element.h`, `dom/select_element.h`)
 
@@ -37,7 +37,21 @@ HTML's option and select algorithms the steps need, step numbers in the comments
 - **The shortcut:** the spec's algorithm walks the whole list for every option inserted, n²/2 steps for a list of n. `runSelectednessSettingAlgorithmAfter` gives the same answer from the select's one selected option, kept in its state, without a walk wherever that option decides it: any option joining or leaving a select that keeps a selected one, and any option a display size other than 1 ignores. It still walks when a selected option joins a list that has one (tree order decides which stays) and when none is selected and the display size is 1 (the first enabled option decides).
 - **Exact because moves run the steps:** the list is settled after each insert and remove, since a move is a remove then an insert, so its one selected option is the state's. JS's `moveBefore`, whose moving steps run no algorithm, will have to keep that true.
 - **The state:** an option's cached select, selectedness and dirtiness, and a select's selected option, are kept in the document's maps by the element (`dom/select_state.h`), as template contents are: no other element grows.
+- **Copies never join a select** (ours, the user's pick): the nearest select stops at a selectedcontent, and the list of options skips one, as at an hr or datalist. By the spec, an option nested in the selected one would be copied, join the select, change the selection and queue another copy, without end.
 - **Left for JS:** the select's attribute change steps (`size` and `multiple` changing or removed; appends alone change nothing they would), dirtiness, which only scripts and the user set, and `option.selected`.
+
+## Selectedcontent (`dom/selectedcontent_element.h`)
+
+A selectedcontent inside a select's button shows a copy of the select's selected option's children.
+
+- **Disabled and its select:** recalculated on insert and remove: its nearest select is cached, and it is disabled inside an option, another selectedcontent or a second select. A disabled one is never updated.
+- **The copy:** the selected option's children cloned with their subtrees into a fragment, script, SVG script, frame, iframe, embed and object elements removed from it, then put in by replace all; emptied when no option is selected. A `multiple` select updates none. The selected option is the select's state's (`dom/select_state.h`), which the selectedness setting algorithm keeps.
+- **When:** an option's insertion and removing steps queue an update when its select's selection changed or it is selected (a selectedcontent's insertion steps too), setting the select's pending flag; the post-connection steps of the option or selectedcontent then update at once, once for everything inserted together. An option's children parsed steps update when it is selected, so the copy shows the children the parser gave it. A pending flag still set at the next microtask checkpoint updates then: a removed option.
+- **Only when connected:** inserting into a tree outside a document (a template's contents) queues nothing.
+
+## The microtask queue (`dom/microtask_queue.h`)
+
+The HTML spec's microtask queue for one page, shared by its document and the inert template document (the user's pick, `docs/research/SELECTEDCONTENT.md`): `queue(microtask)` and `performCheckpoint()`, which runs every microtask, those queued meanwhile too, oldest first, and does nothing when called from inside one. With no event loop yet, `html::parseDocument` performs the checkpoint when parsing ends, the end of the parser's task; the event loop takes the queue over in phase 7.
 
 ## Cloning (`dom/clone.h`)
 
@@ -91,7 +105,8 @@ The nodes still to print wait on a stack, not in recursion, so no depth overflow
 - **Per name:** a binary search over 514 names, at most 10 comparisons; an unknown name, one hash lookup.
 - **Per template:** a fragment of 64 bytes and its map entry; the inert document once, 472 bytes empty (measured).
 - **Per insert and remove:** a walk of the subtree moved, for its element steps: one step for a node the parser inserts, which has no children yet.
-- **Per option and select:** a map entry, for options only once they join a select or have a `selected` attribute. Each option inserted costs one step against its select's selected option, a walk only in the cases the shortcut names; a select of options all disabled walks each time, quadratic, as the spec's algorithm always is.
+- **Per option, select and selectedcontent:** a map entry, for options only once they join a select or have a `selected` attribute. Each option inserted costs one step against its select's selected option, a walk only in the cases the shortcut names; a select of options all disabled walks each time, quadratic, as the spec's algorithm always is. Queueing an update walks the select's subtree for a selectedcontent; each update walks it again, then clones the selected option's children once per selectedcontent: for a selected option, at its insertion and when the parser finishes it, and once per later change of selection.
+- **Per microtask:** a `std::function` until it runs; nothing while none is queued.
 - **Idle and in the background:** nothing runs; the nodes stay until their document goes.
 
 ## Tests
@@ -104,5 +119,6 @@ In `dom_tests.exe` (`testing.md`) and `tests.exe` alike.
 - **`tests/tree_printer_test.cpp`:** each kind of node at its depth, foreign names and sorted attributes, UTF-8 and unknown names, DOCTYPE identifiers, climbing back up and printing below any node, a template's contents before its own children.
 - **`tests/dom_clone_test.cpp`:** a subtree or one node, attributes in a namespace, a doctype, appending to the parent given, another document's names, a template's contents, a document refused.
 - **`tests/select_option_test.cpp`:** the nearest select past each kind of ancestor and cached on insert, cleared on remove of the option or a node above it, options below an inserted node or in a fragment, the `selected` attribute appended early and late, the first enabled option, the last selected in tree order, `multiple`, display sizes, removing and moving the selected option, an enabled option joining a list of disabled ones. The parser's side is in `tests/tree_builder_test.cpp`.
+- **`tests/selectedcontent_test.cpp`:** the microtask queue's order, a checkpoint inside one, the queue shared with template contents; disabledness inside an option, a selectedcontent and a second select, and after removal; the copy on insert, without scripts, SVG scripts, frames, iframes, embeds and objects, emptied with no option selected, none in a `multiple` select, on children parsed for a selected option only, at the checkpoint after a removal with one microtask for two, nothing until connected, on a reset, and a nested option copied once without joining. The parser's side, the checkpoint when parsing ends and an option the adoption agency closes, is in `tests/tree_builder_test.cpp`.
 - **`tests/template_contents_test.cpp`:** contents hosted by an HTML template only, one inert document for them all and its own owner, the names table shared.
 - **`tools/test_generate_dom_names.py`:** the generator's reading, refusals, enumerators and output.

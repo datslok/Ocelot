@@ -25,6 +25,8 @@ add_library(dom STATIC
     element_steps.cpp
     option_element.cpp
     select_element.cpp
+    selectedcontent_element.cpp
+    microtask_queue.cpp
     tree_printer.cpp
 )
 target_include_directories(dom PUBLIC ${GENERATED})

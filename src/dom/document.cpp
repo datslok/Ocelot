@@ -23,6 +23,11 @@ const OptionState* Document::findOptionState(const Element& option) const {
     return found != optionStates.end() ? &found->second : nullptr;
 }
 
+const SelectedcontentState* Document::findSelectedcontentState(const Element& selectedcontent) const {
+    const auto found = selectedcontentStates.find(&selectedcontent);
+    return found != selectedcontentStates.end() ? &found->second : nullptr;
+}
+
 Document& Document::appropriateTemplateContentsOwnerDocument() {
     // Step 1: the inert document was "created by this algorithm", so it is its own owner. Its browsing context and
     // realm come with navigation and JS, and with no XML documents yet every document is an HTML one.
@@ -31,7 +36,7 @@ Document& Document::appropriateTemplateContentsOwnerDocument() {
     }
     // Step 1.1. Not std::make_unique: the constructor is private.
     if (inertTemplateDocument == nullptr) {
-        inertTemplateDocument = std::unique_ptr<Document>(new Document(CreationKey(), *names));
+        inertTemplateDocument = std::unique_ptr<Document>(new Document(CreationKey(), *this));
     }
     // Steps 1.2 and 2.
     return *inertTemplateDocument;

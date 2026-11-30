@@ -1555,3 +1555,53 @@ TEST(treeBuilderLeavesOneOptionSelected) {
     }
     CHECK_EQUAL(pattern, "-x-x-");
 }
+
+// Parsing ends with a microtask checkpoint, so the selectedcontent updates queued meanwhile have run: none is left.
+TEST(treeBuilderRunsTheMicrotasksWhenParsingEnds) {
+    dom::Document document;
+    html::parseDocument(u"<select><button><selectedcontent></button><option>x", document, false);
+    CHECK(document.microtaskQueue().size() == 0);
+}
+
+// An option nested in the selected one is copied once: a copied option joins no select (ours, as the spec's would
+// copy again without end).
+TEST(treeBuilderCopiesANestedOptionOnce) {
+    CHECK_EQUAL(tree(u"<select><button><selectedcontent></button><option><div><option selected>x"), R"(| <html>
+|   <head>
+|   <body>
+|     <select>
+|       <button>
+|         <selectedcontent>
+|           <div>
+|             <option>
+|               selected=""
+|               "x"
+|       <option>
+|         <div>
+|           <option>
+|             selected=""
+|             "x"
+)");
+}
+
+// The adoption agency takes the option off the stack (its step 4.18.5), which finishes parsing its children then:
+// the copy is the option's children at that moment, before the p moves out.
+TEST(treeBuilderCopiesAnOptionTheAdoptionAgencyCloses) {
+    CHECK_EQUAL(tree(u"<select><button><selectedcontent></button><b><option>x<p>y</b>z"), R"(| <html>
+|   <head>
+|   <body>
+|     <select>
+|       <button>
+|         <selectedcontent>
+|           "x"
+|           <p>
+|             "y"
+|       <b>
+|         <option>
+|           "x"
+|       <p>
+|         <b>
+|           "y"
+|         "z"
+)");
+}

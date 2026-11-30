@@ -29,10 +29,12 @@ bool isDisabled(const Element& option);
 // whose selectedcontent elements need updating, null where fewer than two do.
 std::array<Element*, 2> updateNearestAncestorSelect(Element& option);
 
-// The option HTML element insertion, removing and attribute change steps. Moving steps come with JS's moveBefore,
-// post-connection and children parsed steps with selectedcontent, which they update.
+// The option HTML element insertion, post-connection, removing, attribute change and children parsed steps. Moving
+// steps come with JS's moveBefore.
 void optionInsertionSteps(Element& option);
+void optionPostConnectionSteps(Element& option);
 void optionRemovingSteps(Element& option);
+void optionChildrenParsedSteps(Element& option);
 void optionAttributeChangeSteps(Element& option, LocalName localName, const std::u16string* oldValue,
                                 const std::u16string* value);
 

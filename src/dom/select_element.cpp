@@ -3,6 +3,7 @@
 #include "base/integer_parsing.h"
 #include "dom/document.h"
 #include "dom/option_element.h"
+#include "dom/selectedcontent_element.h"
 
 #include <optional>
 
@@ -49,9 +50,11 @@ std::vector<Element*> listOfOptions(const Element& select) {
         if (isHtml(*node, LocalName::option)) {
             options.push_back(node->as<Element>());
         }
-        // Steps 3.2 and 3.3.
+        // Steps 3.2 and 3.3, and ours: past a selectedcontent's copy, as the nearest ancestor select stops at one
+        // (option_element.cpp).
         const bool skipDescendants = isHtml(*node, LocalName::select) || isHtml(*node, LocalName::hr) ||
                                      isHtml(*node, LocalName::option) || isHtml(*node, LocalName::datalist) ||
+                                     isHtml(*node, LocalName::selectedcontent) ||
                                      (isHtml(*node, LocalName::optgroup) && hasOptgroupBetween(*node, select));
         node = nextInTreeOrder(*node, select, skipDescendants);
     }
@@ -130,7 +133,8 @@ void resetSelectedness(Element& select, bool hasChanged) {
     if (!hasChanged) {
         return;
     }
-    // Step 3, updating the select's selectedcontent elements, comes with selectedcontent.
+    // Step 3.
+    updateSelectedcontents(select);
 }
 
 } // namespace dom

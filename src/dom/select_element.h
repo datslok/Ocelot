@@ -29,8 +29,7 @@ bool runSelectednessSettingAlgorithm(Element& select);
 // with none selected and a display size of 1, still walks, since tree order or the first enabled option decides.
 bool runSelectednessSettingAlgorithmAfter(Element& select, Element& option);
 
-// https://html.spec.whatwg.org/multipage/form-elements.html#reset-a-select's-selectedness. Updating the selectedcontent
-// elements comes with selectedcontent.
+// https://html.spec.whatwg.org/multipage/form-elements.html#reset-a-select's-selectedness
 void resetSelectedness(Element& select, bool hasChanged);
 
 } // namespace dom

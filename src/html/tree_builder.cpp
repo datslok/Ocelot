@@ -227,6 +227,10 @@ void parseDocument(std::u16string_view text, dom::Document& document, bool scrip
     builder.appendInput(text);
     builder.closeInput();
     builder.run();
+    // Parsing is one task here, and the event loop performs a microtask checkpoint after each task
+    // (https://html.spec.whatwg.org/multipage/webappapis.html#event-loop-processing-model): the queued selectedcontent
+    // updates run now. The event loop takes this over with phase 7.
+    document.microtaskQueue().performCheckpoint();
 }
 
 } // namespace html

@@ -61,10 +61,30 @@ void insertOne(Node& node, Node& parent, Node* child) {
     }
 }
 
+// Steps 10 and 11: the nodes with post-connection steps among those inserted and the nodes below them, in tree order,
+// gathered before any step runs, since a step may change the tree. Only those are kept, the rest doing nothing, so
+// the list allocates nothing for the parser's inserts but an option's or selectedcontent's.
+void gatherPostConnection(Node& node, std::vector<Node*>& staticNodeList) {
+    for (Node* each = &node; each != nullptr; each = nextInTreeOrder(*each, node)) {
+        if (hasPostConnectionSteps(*each)) {
+            staticNodeList.push_back(each);
+        }
+    }
+}
+
+// Step 12.
+void runPostConnection(const std::vector<Node*>& staticNodeList) {
+    for (Node* each : staticNodeList) {
+        if (isConnected(*each)) {
+            runPostConnectionSteps(*each);
+        }
+    }
+}
+
 } // namespace
 
 // Steps 5 and 6 (live ranges, the mutation record's previous sibling) and 8 and 9 (mutation records, children changed
-// steps) come with JS; 10 to 12, the post-connection steps, with the elements that define them.
+// steps) come with JS.
 void insert(Node& node, Node& parent, Node* child) {
     if (node.nodeType() == NodeType::document) {
         throw std::logic_error("insert: a document is never inserted");
@@ -72,6 +92,7 @@ void insert(Node& node, Node& parent, Node* child) {
     if (child != nullptr && (child->parent() != &parent || child == &node)) {
         throw std::logic_error("insert: child must be another of parent's children");
     }
+    std::vector<Node*> staticNodeList;
     // Steps 1 to 4: a fragment's children, all taken out of it first.
     if (node.nodeType() == NodeType::documentFragment) {
         std::vector<Node*> nodes;
@@ -85,9 +106,15 @@ void insert(Node& node, Node& parent, Node* child) {
         for (Node* each : nodes) {
             insertOne(*each, parent, child);
         }
+        for (Node* each : nodes) {
+            gatherPostConnection(*each, staticNodeList);
+        }
+        runPostConnection(staticNodeList);
         return;
     }
     insertOne(node, parent, child);
+    gatherPostConnection(node, staticNodeList);
+    runPostConnection(staticNodeList);
 }
 
 void append(Node& node, Node& parent) {

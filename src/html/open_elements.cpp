@@ -1,5 +1,7 @@
 #include "html/open_elements.h"
 
+#include "dom/element_steps.h"
+
 #include "html/element_categories.h"
 
 #include <algorithm>
@@ -49,11 +51,21 @@ bool endsScope(const dom::Element& element, Scope scope) {
 
 } // namespace
 
-void OpenElements::remove(const dom::Element& element) {
+void OpenElements::pop() {
+    dom::Element& element = currentNode();
+    elements.pop_back();
+    finishParsingChildren(element);
+}
+
+void OpenElements::remove(dom::Element& element) {
     const auto found = std::ranges::find(elements, &element);
-    if (found != elements.end()) {
-        elements.erase(found);
+    if (found == elements.end()) {
+        return;
     }
+    // Step 1.
+    elements.erase(found);
+    // Step 2.
+    finishParsingChildren(element);
 }
 
 std::size_t OpenElements::indexOf(const dom::Element& element) const {
@@ -75,7 +87,15 @@ void OpenElements::removeAt(std::size_t index) {
     if (index >= elements.size()) {
         throw std::out_of_range("OpenElements::removeAt: past the end");
     }
+    dom::Element& element = *elements.at(index);
     elements.erase(elements.begin() + static_cast<std::ptrdiff_t>(index));
+    finishParsingChildren(element);
+}
+
+void finishParsingChildren(dom::Element& element) {
+    // Step 1, processing internal resource links, comes with link elements. Step 2: the steps are the DOM's
+    // (dom/element_steps.h), which keeps each element's steps in one place.
+    dom::runChildrenParsedSteps(element);
 }
 
 bool OpenElements::contains(const dom::Element& element) const {

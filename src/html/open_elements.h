@@ -7,6 +7,10 @@
 
 namespace html {
 
+// https://html.spec.whatwg.org/multipage/parsing.html#finish-parsing-the-children: run when an element leaves the
+// stack of open elements, and by the adoption agency for an element it replaces.
+void finishParsingChildren(dom::Element& element);
+
 // The element types that end each kind of scope:
 // https://html.spec.whatwg.org/multipage/parsing.html#has-an-element-in-the-specific-scope.
 enum class Scope { normal, listItem, button, table };
@@ -33,16 +37,15 @@ public:
     void push(dom::Element& element) {
         elements.push_back(&element);
     }
-    // https://html.spec.whatwg.org/multipage/parsing.html#pop-the-current-node: finishing the element's children
-    // parsed does nothing yet (no element defines steps for it before forms, scripts and styles come).
-    void pop() {
-        elements.pop_back();
-    }
+    // https://html.spec.whatwg.org/multipage/parsing.html#pop-the-current-node: removing the current node, which
+    // finishes parsing its children.
+    void pop();
     // https://html.spec.whatwg.org/multipage/parsing.html#remove-an-element-from-the-stack-of-open-elements, wherever
-    // it is in the stack.
-    void remove(const dom::Element& element);
+    // it is in the stack: step 1 removes it, step 2 finishes parsing its children. Nothing for an element not in it.
+    void remove(dom::Element& element);
     // The adoption agency's edits by position: the index of an element in the stack (which must hold it), replacing,
-    // inserting before an index (size() for last), removing.
+    // inserting before an index (size() for last), removing, which is removing an element from the stack as above.
+    // Replacing finishes nothing: the adoption agency finishes the replaced element's children itself.
     std::size_t indexOf(const dom::Element& element) const;
     void replace(std::size_t index, dom::Element& element) {
         elements.at(index) = &element;

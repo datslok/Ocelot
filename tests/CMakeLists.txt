@@ -88,6 +88,7 @@ add_library(dom_test_files OBJECT
     dom_clone_test.cpp
     template_contents_test.cpp
     select_option_test.cpp
+    selectedcontent_test.cpp
     tree_printer_test.cpp
     node_pool_test.cpp
 )
