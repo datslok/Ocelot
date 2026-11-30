@@ -115,6 +115,7 @@ add_library(html_test_files OBJECT
     tree_tests_test.cpp
     active_formatting_elements_test.cpp
     tree_builder_test.cpp
+    fragment_parsing_test.cpp
     doctype_quirks_test.cpp
     foreign_names_test.cpp
     wpt_tree_test.cpp

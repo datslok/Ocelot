@@ -93,7 +93,9 @@ Milestone: every html5lib tree-construction test (now kept in WPT) passing; a DO
   - [x] 6. Foreign content: SVG and MathML, the adjustment tables, the tokenizer's CDATA flag: [research](docs/research/FOREIGN_CONTENT.md)
     - [x] a. In body's `<math>` and `<svg>`: the SVG, MathML and foreign attribute tables, self-closing
     - [x] b. The dispatcher, integration points, the foreign rules, the SVG tag name table, the CDATA flag
-  - [ ] 7. Fragment parsing, the depth limit of 512: all 1967 tests without JS passing
+  - [ ] 7. Fragment parsing, the depth limit of 512: all 1967 tests without JS passing: [research](docs/research/FRAGMENTS.md)
+    - [x] a. `parseFragment`: the temporary document, the redirection map, the fragment cases; the WPT runner's fragments
+    - [ ] b. Blink's depth limit of 512: past it elements become siblings at the deepest level; our own tests
 - [ ] A late `<meta charset>`: switch decoders when the bytes read so far mean the same, else keep it and warn
 - [ ] `--headless <file> --dump dom`: a page's DOM without a window
 

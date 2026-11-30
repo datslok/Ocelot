@@ -5,9 +5,8 @@
 #include "html/element_categories.h"
 
 // https://html.spec.whatwg.org/multipage/parsing.html#creating-and-inserting-nodes. The spec's steps for the
-// sanitizer, custom elements, speculative parsing, the insertion target redirection map (fragments and the
-// sanitizer) and fragment parser aborts are left out: none of them exists before JS and fragment parsing, so each
-// would do nothing.
+// sanitizer, custom elements, speculative parsing, the invalid reference child steps (streaming) and fragment parser
+// aborts are left out: none of them exists before JS, so each would do nothing.
 
 namespace html {
 
@@ -65,19 +64,28 @@ TreeBuilder::InsertionLocation TreeBuilder::fosterParentingTarget(dom::Node* ove
     return {.parent = &openElements.at(index - 2), .referenceChild = nullptr};
 }
 
-// The location given, else the appropriate place for inserting a node: computed only when needed, since it reads the
-// current node, and the stack of open elements is empty before the html element.
-TreeBuilder::InsertionLocation TreeBuilder::locationOr(std::optional<InsertionLocation> location) const {
-    return location ? *location : appropriatePlaceForInserting();
+// The appropriate place is computed only when no location is given, since it reads the current node, and the stack
+// of open elements is empty before the html element.
+TreeBuilder::InsertionLocation TreeBuilder::adjustedInsertionLocation(std::optional<InsertionLocation> location) const {
+    // Steps 1 to 3.
+    const InsertionLocation place = location ? *location : appropriatePlaceForInserting();
+    if (!insertionTargetRedirection || place.parent != insertionTargetRedirection->from) {
+        return place;
+    }
+    // Steps 4 to 7. The root's entry points to the fragment with no reference child, so step 6 has nothing to check.
+    return insertionTargetRedirection->to;
 }
 
-// https://html.spec.whatwg.org/multipage/parsing.html#create-an-element-for-the-token: steps 6 (the document), 7
+// https://html.spec.whatwg.org/multipage/parsing.html#create-an-element-for-the-token: steps 2 and 6 (the document:
+// the adjusted parent's, so an element bound for the fragment parser's root is made in the fragment's document), 7
 // (the local name), 12 (the attributes, every one kept) and 18 (creating the element), then 24 (appending the
 // attributes). The xmlns checks (step 26) are parse errors only; resetting (27) and form association (28) come with
 // forms.
 dom::Element& TreeBuilder::createElementForToken(dom::LocalName localName, Attributes attributes,
                                                  dom::Namespace namespaceUri, dom::Node& intendedParent) {
-    dom::Document& owner = intendedParent.nodeDocument();
+    dom::Document& owner =
+        adjustedInsertionLocation(InsertionLocation{.parent = &intendedParent, .referenceChild = nullptr})
+            .parent->nodeDocument();
     dom::Element& element = owner.createElement(namespaceUri, localName);
     for (const Attribute& attribute : attributes) {
         element.appendAttribute(attributeFor(attribute, namespaceUri, owner.localNames()));
@@ -109,8 +117,8 @@ dom::Attribute TreeBuilder::attributeFor(const Attribute& attribute, dom::Namesp
 
 // https://html.spec.whatwg.org/multipage/parsing.html#insert-an-element-at-the-adjusted-insertion-location
 void TreeBuilder::insertElementAt(dom::Element& element, std::optional<InsertionLocation> overrideLocation) {
-    // Step 1: without a redirection map, the adjusted location is the location itself.
-    const auto [targetParent, referenceChild] = locationOr(overrideLocation);
+    // Step 1.
+    const auto [targetParent, referenceChild] = adjustedInsertionLocation(overrideLocation);
     // Step 2. Only scripts can make element an ancestor of targetParent, so that check waits for JS.
     if (element.parent() != nullptr || isDocumentWithElementChild(*targetParent)) {
         return;
@@ -147,7 +155,7 @@ void TreeBuilder::insertCharacters(std::u16string_view data) {
     if (data.empty()) {
         return;
     }
-    const InsertionLocation location = appropriatePlaceForInserting();
+    const InsertionLocation location = adjustedInsertionLocation();
     if (pendingText && pendingText->location != location) {
         flushPendingText();
     }
@@ -188,7 +196,7 @@ void TreeBuilder::flushPendingText() {
 // https://html.spec.whatwg.org/multipage/parsing.html#insert-a-comment
 void TreeBuilder::insertComment(const Token& token, std::optional<InsertionLocation> location) {
     // Steps 2 to 6.
-    const auto [targetParent, referenceChild] = locationOr(location);
+    const auto [targetParent, referenceChild] = adjustedInsertionLocation(location);
     if (referenceChild != nullptr && referenceChild->parent() != targetParent) {
         return;
     }
@@ -198,7 +206,7 @@ void TreeBuilder::insertComment(const Token& token, std::optional<InsertionLocat
 // https://html.spec.whatwg.org/multipage/parsing.html#insert-a-processing-instruction
 void TreeBuilder::insertProcessingInstruction(const Token& token, std::optional<InsertionLocation> location) {
     // Steps 1 and 3 to 7.
-    const auto [targetParent, referenceChild] = locationOr(location);
+    const auto [targetParent, referenceChild] = adjustedInsertionLocation(location);
     if (referenceChild != nullptr && referenceChild->parent() != targetParent) {
         return;
     }

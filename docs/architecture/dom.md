@@ -51,7 +51,7 @@ A selectedcontent inside a select's button shows a copy of the select's selected
 
 ## The microtask queue (`dom/microtask_queue.h`)
 
-The HTML spec's microtask queue for one page, shared by its document and the inert template document (the user's pick, `docs/research/SELECTEDCONTENT.md`): `queue(microtask)` and `performCheckpoint()`, which runs every microtask, those queued meanwhile too, oldest first, and does nothing when called from inside one. With no event loop yet, `html::parseDocument` performs the checkpoint when parsing ends, the end of the parser's task; the event loop takes the queue over in phase 7.
+The HTML spec's microtask queue for one page, shared by its document, the inert template document and the fragment parser's temporary documents (the user's pick, `docs/research/SELECTEDCONTENT.md`): `queue(microtask)` and `performCheckpoint()`, which runs every microtask, those queued meanwhile too, oldest first, and does nothing when called from inside one. With no event loop yet, `html::parseDocument` performs the checkpoint when parsing ends, the end of the parser's task; the event loop takes the queue over in phase 7.
 
 ## Cloning (`dom/clone.h`)
 
@@ -66,7 +66,7 @@ The HTML spec's microtask queue for one page, shared by its document and the ine
 
 - **Made with the element:** the document creating an HTML `template` gives it its contents (HTML's "template contents"), a fragment whose `host()` is the template; `document.templateContents(element)` finds it, null for any other element.
 - **In an inert document:** the contents belong to the page's "associated inert template document", made with the first template and owned by the page's document, so a page without templates pays nothing. A template inside contents gets its contents in that same inert document, its own owner.
-- **One names table:** the inert document reads and interns names in the page's table, since the tree builder interns a tag in the page's document and may create its element in the inert one.
+- **One names table:** the inert document reads and interns names in the page's table, since the tree builder interns a tag in the page's document and may create its element in the inert one. `createDocumentSharingNames()` makes another such document, not inert, sharing the table and the microtask queue: the fragment parser's temporary one (`tree-builder.md`).
 - **A lookup, not a link:** each template's contents are kept in a hash map by the template, so no element grows by 8 bytes for what few elements are; only looked up, never iterated, so address order never shows. Phase 7's moving collector rehashes it.
 
 ## Owning the nodes (`dom/document.h`, `dom/node_pool.h`)

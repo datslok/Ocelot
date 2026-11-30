@@ -244,7 +244,9 @@ void TreeBuilder::inBodyStartTag(const Token& token) {
     case LocalName::wbr:
         return inBodyVoidElement(token.attributes);
     case LocalName::input:
-        // The fragment case, a select context element, comes with fragment parsing (ROADMAP.md's substep 7).
+        if (fragmentContextElement != nullptr && isHtml(*fragmentContextElement, LocalName::select)) {
+            return;
+        }
         if (openElements.hasInScope(LocalName::select, Scope::normal)) {
             openElements.popUntil(LocalName::select);
         }
@@ -298,7 +300,9 @@ void TreeBuilder::inBodyStartTag(const Token& token) {
         }
         break;
     case LocalName::select:
-        // The fragment case comes with fragment parsing, as for input.
+        if (fragmentContextElement != nullptr && isHtml(*fragmentContextElement, LocalName::select)) {
+            return;
+        }
         if (openElements.hasInScope(LocalName::select, Scope::normal)) {
             openElements.popUntil(LocalName::select);
             return;
@@ -602,9 +606,10 @@ void TreeBuilder::afterBody(const Token& token) {
         }
         break;
     case TokenType::endTag:
-        // The fragment case comes with fragment parsing.
         if (tagName == LocalName::html) {
-            insertionMode = InsertionMode::afterAfterBody;
+            if (fragmentContextElement == nullptr) {
+                insertionMode = InsertionMode::afterAfterBody;
+            }
             return;
         }
         break;

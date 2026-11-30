@@ -86,7 +86,7 @@ void TreeBuilder::adoptIntoFurthestBlock(dom::Element& formattingElement, dom::E
     std::size_t nodeIndex = openElements.indexOf(furthestBlock);
     dom::Element* lastNode = &furthestBlock;
     // Steps 4.14 and 4.15.
-    const InsertionLocation initial = appropriatePlaceForInserting(&commonAncestor);
+    const InsertionLocation initial = adjustedInsertionLocation(appropriatePlaceForInserting(&commonAncestor));
     if (initial.referenceChild != nullptr && initial.referenceChild->parent() != initial.parent) {
         lastNode = nullptr;
     }
@@ -125,7 +125,7 @@ void TreeBuilder::adoptIntoFurthestBlock(dom::Element& formattingElement, dom::E
         lastNode = node;
     }
     // Steps 4.19 to 4.23: lastNode leaves its parent and goes where commonAncestor would take a child.
-    const auto [target, referenceChild] = appropriatePlaceForInserting(&commonAncestor);
+    const auto [target, referenceChild] = adjustedInsertionLocation(appropriatePlaceForInserting(&commonAncestor));
     const bool referenceChildIsTargets = referenceChild == nullptr || referenceChild->parent() == target;
     if (lastNode != nullptr && lastNode->parent() != nullptr && referenceChildIsTargets) {
         dom::remove(*lastNode);

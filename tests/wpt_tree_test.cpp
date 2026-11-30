@@ -17,10 +17,10 @@
 #include <string_view>
 #include <vector>
 
-// WPT's tree construction tests (tools/fetch_wpt_tree_tests.py), each parsed as a document and its tree compared.
-// Most fail until the tree builder is done (ROADMAP.md, phase 2), so the runs that pass are listed in
-// tests/data/wpt_tree_passing.txt: a listed run failing is a regression, and a new pass must be added to the list,
-// so the list only grows. The list this run found is saved in the build folder to copy from.
+// WPT's tree construction tests (tools/fetch_wpt_tree_tests.py), each parsed as a document or a fragment and its tree
+// compared. The runs that pass are listed in tests/data/wpt_tree_passing.txt (all of them now; a newer WPT may bring
+// failing ones): a listed run failing is a regression, and a new pass must be added to the list, so the list only
+// grows. The list this run found is saved in the build folder to copy from.
 
 namespace {
 
@@ -40,14 +40,32 @@ std::vector<std::string> fileNames() {
     return names;
 }
 
-// Fragment tests wait for fragment parsing (ROADMAP.md, the tree builder's piece 7) and count as failing.
-bool passes(const test::TreeTest& tree, bool scripting) {
-    if (tree.fragmentContext) {
-        return false;
+// A fragment test's context element, named as "#document-fragment" gives it: "svg name", "math name" or an HTML name,
+// alone in a no-quirks document.
+dom::Element& contextElement(std::string_view context, dom::Document& document) {
+    dom::Namespace namespaceUri = dom::Namespace::html;
+    std::string_view localName = context;
+    if (localName.starts_with("svg ")) {
+        namespaceUri = dom::Namespace::svg;
+        localName.remove_prefix(4);
+    } else if (localName.starts_with("math ")) {
+        namespaceUri = dom::Namespace::mathml;
+        localName.remove_prefix(5);
     }
+    const std::u16string name(localName.begin(), localName.end());
+    return document.createElement(namespaceUri, document.localNames().intern(name));
+}
+
+// A test's data parsed as a document, or with a fragment context as that element's children, and its tree compared.
+bool passes(const test::TreeTest& tree, bool scripting) {
     const std::span bytes(reinterpret_cast<const std::uint8_t*>(tree.data.data()), tree.data.size());
+    const std::u16string text = encoding::utf8DecodeWithoutBom(bytes);
     dom::Document document;
-    html::parseDocument(encoding::utf8DecodeWithoutBom(bytes), document, scripting);
+    if (tree.fragmentContext) {
+        dom::Element& context = contextElement(*tree.fragmentContext, document);
+        return dom::printTree(html::parseFragment(text, context, scripting)) == tree.document;
+    }
+    html::parseDocument(text, document, scripting);
     return dom::printTree(document) == tree.document;
 }
 

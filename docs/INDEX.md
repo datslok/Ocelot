@@ -54,6 +54,7 @@ Every doc, one line each.
 | `docs/research/TREE_BUILDER.md` | The HTML tree builder and DOM nodes: the spec's 21 insertion modes, WPT's 1973 tree tests, how six parsers build theirs and five engines store nodes; the options |
 | `docs/research/SELECTEDCONTENT.md` | `selectedcontent`: the spec's copy of the selected option, how four engines do it, its cost while parsing, what our DOM lacks |
 | `docs/research/FOREIGN_CONTENT.md` | Foreign content: SVG and MathML in HTML, the dispatcher and the foreign rules, Blink's name tables, the WPT runs waiting, the plan |
+| `docs/research/FRAGMENTS.md` | Fragment parsing (`innerHTML`'s parser): the spec's redirection map, five engines' roots, contexts and fast paths; the depth limit of 512 in five engines and the open spec issue; the plan |
 | `docs/research/UNICODE.md` | Unicode data: the UCD (18.0), what each feature needs, where engines get theirs, tries and their sizes; what Ocelot takes |
 | `docs/research/FONTS.md` | Reading TrueType and OpenType: how engines do it, the tables, the fonts on Windows measured, parser bugs and limits, finding system fonts, test fonts; what Ocelot takes |
 | `docs/research/KERNING.md` | Kerning: GPOS pair lookups and the kern table, how HarfBuzz picks, Windows' kerning measured; what Ocelot takes |

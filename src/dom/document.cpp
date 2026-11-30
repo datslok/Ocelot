@@ -36,7 +36,7 @@ Document& Document::appropriateTemplateContentsOwnerDocument() {
     }
     // Step 1.1. Not std::make_unique: the constructor is private.
     if (inertTemplateDocument == nullptr) {
-        inertTemplateDocument = std::unique_ptr<Document>(new Document(CreationKey(), *this));
+        inertTemplateDocument = std::unique_ptr<Document>(new Document(CreationKey(), *this, true));
     }
     // Steps 1.2 and 2.
     return *inertTemplateDocument;

@@ -206,7 +206,8 @@ void TreeBuilder::reconstructActiveFormattingElements() {
 }
 
 bool TreeBuilder::parsingTemplateContents() const {
-    return openElements.containsHtml(dom::LocalName::template_);
+    return openElements.containsHtml(dom::LocalName::template_) ||
+           (fragmentContextElement != nullptr && isHtml(*fragmentContextElement, dom::LocalName::template_));
 }
 
 TreeBuilder::InsertionMode TreeBuilder::currentTemplateInsertionMode() const {

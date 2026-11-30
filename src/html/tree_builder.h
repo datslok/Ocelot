@@ -36,6 +36,10 @@ public:
     // Handles every token the input holds so far; true once the end-of-file token has stopped parsing.
     bool run();
 
+    // https://html.spec.whatwg.org/multipage/parsing.html#initialize-an-html-fragment-parser, this builder's document
+    // being the temporary one (tree_builder_fragment.cpp): context's children are parsed into fragment.
+    void initializeFragmentParser(dom::Element& context, dom::DocumentFragment& fragment);
+
 private:
     // https://html.spec.whatwg.org/multipage/parsing.html#the-insertion-mode: the modes built so far (ROADMAP.md's
     // tree builder substeps add the rest).
@@ -82,8 +86,8 @@ private:
     // (its tag the current tagName) goes to the current insertion mode, else to the foreign content rules
     // (tree_builder_foreign_content.cpp).
     bool usesInsertionMode(TokenType type) const;
-    // https://html.spec.whatwg.org/multipage/parsing.html#adjusted-current-node: the current node until fragment
-    // parsing brings a context element; null while the stack is empty.
+    // https://html.spec.whatwg.org/multipage/parsing.html#adjusted-current-node: the fragment's context element while
+    // the stack holds only the root, else the current node; null while the stack is empty.
     dom::Element* adjustedCurrentNode() const;
 
     // A token by the rules of the current insertion mode in HTML content, where the modes and the foreign rules
@@ -180,7 +184,9 @@ private:
     // https://html.spec.whatwg.org/multipage/parsing.html#creating-and-inserting-nodes (tree_builder_insertion.cpp).
     InsertionLocation appropriatePlaceForInserting(dom::Node* overrideTarget = nullptr) const;
     InsertionLocation fosterParentingTarget(dom::Node* overrideTarget) const;
-    InsertionLocation locationOr(std::optional<InsertionLocation> location) const;
+    // https://html.spec.whatwg.org/multipage/parsing.html#adjusted-insertion-location: the location given, else the
+    // appropriate place for inserting a node, sent on to the fragment when it is the fragment parser's root.
+    InsertionLocation adjustedInsertionLocation(std::optional<InsertionLocation> location = std::nullopt) const;
     dom::Element& createElementForToken(dom::LocalName localName, Attributes attributes, dom::Namespace namespaceUri,
                                         dom::Node& intendedParent);
     void insertElementAt(dom::Element& element, std::optional<InsertionLocation> overrideLocation = std::nullopt);
@@ -229,8 +235,18 @@ private:
     // https://html.spec.whatwg.org/multipage/parsing.html#stop-parsing
     void stopParsing();
 
+    // The temporary document when parsing a fragment.
     dom::Document& document;
     bool scripting;
+    // https://html.spec.whatwg.org/multipage/parsing.html#fragment-context-element
+    dom::Element* fragmentContextElement = nullptr;
+    // https://html.spec.whatwg.org/multipage/parsing.html#insertion-target-redirection-map: without the sanitizer and
+    // shadow roots it holds at most one entry, the fragment parser's root, whose insertions go to the fragment.
+    struct Redirection {
+        const dom::Node* from = nullptr;
+        InsertionLocation to;
+    };
+    std::optional<Redirection> insertionTargetRedirection;
     Tokenizer tokenizer;
 
     InsertionMode insertionMode = InsertionMode::initial;
@@ -257,5 +273,10 @@ private:
 
 // A whole document's text at once: the tests' and --headless's way in.
 void parseDocument(std::u16string_view text, dom::Document& document, bool scripting);
+
+// https://html.spec.whatwg.org/multipage/parsing.html#html-fragment-parsing-algorithm for an element target, without
+// declarative shadow roots, scripts or a sanitizer: text parsed as context's children, into a new fragment of
+// context's document. context is left as it was.
+dom::DocumentFragment& parseFragment(std::u16string_view text, dom::Element& context, bool scripting);
 
 } // namespace html

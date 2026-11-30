@@ -63,8 +63,7 @@ void TreeBuilder::inFrameset(const Token& token) {
             return;
         }
         openElements.pop();
-        // The fragment context element, null until fragment parsing, keeps the mode as is.
-        if (!isHtml(openElements.currentNode(), LocalName::frameset)) {
+        if (fragmentContextElement == nullptr && !isHtml(openElements.currentNode(), LocalName::frameset)) {
             insertionMode = InsertionMode::afterFrameset;
         }
         return;

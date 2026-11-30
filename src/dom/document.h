@@ -39,7 +39,8 @@ public:
         documentMode = mode;
     }
 
-    // The page's microtask queue (dom/microtask_queue.h), shared with its inert template document.
+    // The page's microtask queue (dom/microtask_queue.h), shared with its inert template document and its fragment
+    // parsers' temporary documents.
     MicrotaskQueue& microtaskQueue() {
         return *microtasks;
     }
@@ -70,6 +71,13 @@ public:
         return fragments.make(CreationKey(), *this, nullptr);
     }
 
+    // A new document that interns its names in this one's table and queues its microtasks in this one's queue: the
+    // fragment parser's temporary document, whose tags are interned there and whose elements are made here.
+    std::unique_ptr<Document> createDocumentSharingNames() {
+        // Not std::make_unique: the constructor is private.
+        return std::unique_ptr<Document>(new Document(CreationKey(), *this, false));
+    }
+
     // https://html.spec.whatwg.org/multipage/scripting.html#template-contents of an HTML template made by this
     // document; null for any other element.
     DocumentFragment* templateContents(const Element& element) const;
@@ -89,17 +97,17 @@ public:
     const SelectedcontentState* findSelectedcontentState(const Element& selectedcontent) const;
 
 private:
-    // The inert document that holds this document's template contents: it reads its names from the document's table
-    // and queues its microtasks in the document's queue.
-    Document(CreationKey, Document& page)
-        : Node(classType, *this), names(page.names), microtasks(page.microtasks), inert(true) {}
+    // A document reading its names from page's table and queueing its microtasks in page's queue: the inert document
+    // that holds page's template contents, or the fragment parser's temporary document.
+    Document(CreationKey, Document& page, bool isInert)
+        : Node(classType, *this), names(page.names), microtasks(page.microtasks), inert(isInert) {}
 
     // https://html.spec.whatwg.org/multipage/scripting.html#appropriate-template-contents-owner-document
     Document& appropriateTemplateContentsOwnerDocument();
 
     DocumentMode documentMode = DocumentMode::noQuirks;
-    // The table this document's names are interned in: its own, or for an inert document the page's, since the tree
-    // builder interns a tag in the page's document and may create its element in the inert one.
+    // The table this document's names are interned in: its own, or for an inert or temporary document the page's,
+    // since the tree builder interns a tag in its parser's document and may create its element in another.
     LocalNameTable ownNames;
     LocalNameTable* names;
     MicrotaskQueue ownMicrotasks;

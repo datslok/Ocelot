@@ -15,7 +15,13 @@ namespace html {
 using dom::LocalName;
 
 dom::Element* TreeBuilder::adjustedCurrentNode() const {
-    return openElements.empty() ? nullptr : &openElements.currentNode();
+    if (openElements.empty()) {
+        return nullptr;
+    }
+    if (fragmentContextElement != nullptr && openElements.size() == 1) {
+        return fragmentContextElement;
+    }
+    return &openElements.currentNode();
 }
 
 bool TreeBuilder::usesInsertionMode(TokenType type) const {
