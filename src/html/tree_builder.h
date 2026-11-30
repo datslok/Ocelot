@@ -109,6 +109,7 @@ private:
     // https://html.spec.whatwg.org/multipage/parsing.html#adoption-agency-algorithm, for the token whose name is
     // tagName.
     void runAdoptionAgency();
+    void adoptIntoFurthestBlock(dom::Element& formattingElement, dom::Element& furthestBlock);
     void text(const Token& token);
     void afterBody(const Token& token);
     void afterBodyCharacters(std::u16string_view characters);
@@ -128,6 +129,8 @@ private:
     void insertComment(const Token& token, std::optional<InsertionLocation> location = std::nullopt);
     void insertProcessingInstruction(const Token& token, std::optional<InsertionLocation> location = std::nullopt);
     void appendMissingAttributes(dom::Element& element, Attributes attributes);
+    // "Is a Document node and has an element child", which no insertion may add a second element to.
+    static bool isDocumentWithElementChild(const dom::Node& node);
 
     // https://html.spec.whatwg.org/multipage/parsing.html#generic-raw-text-element-parsing-algorithm and the RCDATA
     // one: which is the tokenizer state.

@@ -11,8 +11,8 @@
 // The "in body", "text", "after body" and "after after body" insertion modes
 // (https://html.spec.whatwg.org/multipage/parsing.html#parsing-main-inbody and the rest), each entry in the spec's
 // order. Parse errors are not reported yet, as in tree_builder_head_modes.cpp. The entries that need what later
-// substeps of ROADMAP.md's tree builder bring are handled as "any other" tag until then: the adoption agency (substep
-// 3c), table (4), frameset (5), math and svg (6).
+// substeps of ROADMAP.md's tree builder bring are handled as "any other" tag until then: table (substep 4), frameset
+// (5), math and svg (6). The adoption agency is in tree_builder_adoption_agency.cpp.
 
 namespace html {
 
@@ -524,39 +524,6 @@ void TreeBuilder::inBodyAnyOtherEndTag() {
         if (isSpecial(node)) {
             return;
         }
-    }
-}
-
-// Steps 1 to 4.8. ROADMAP.md's substep 3c brings the rest, from 4.9 on, where a special element (the furthest block)
-// sits below the formatting element; until then that case closes the formatting element as if it were the current
-// node, which keeps the stack and the list consistent but builds a different tree than the spec's.
-void TreeBuilder::runAdoptionAgency() {
-    // Steps 1 and 2.
-    const LocalName subject = tagName;
-    if (isHtml(openElements.currentNode(), subject) && !activeFormattingElements.contains(openElements.currentNode())) {
-        openElements.pop();
-        return;
-    }
-    // Steps 3 and 4: at most 8 rounds.
-    constexpr int outerLoopLimit = 8;
-    for (int outerLoopCounter = 0; outerLoopCounter < outerLoopLimit; ++outerLoopCounter) {
-        // Step 4.3.
-        dom::Element* formattingElement = activeFormattingElements.findAfterLastMarker(subject);
-        if (formattingElement == nullptr) {
-            return inBodyAnyOtherEndTag();
-        }
-        // Steps 4.4 and 4.5; 4.6 is only a parse error.
-        if (!openElements.contains(*formattingElement)) {
-            activeFormattingElements.remove(*formattingElement);
-            return;
-        }
-        if (!openElements.hasInScope(*formattingElement, Scope::normal)) {
-            return;
-        }
-        // Steps 4.7 and 4.8: with no furthest block, the formatting element is closed.
-        openElements.popUntil(*formattingElement);
-        activeFormattingElements.remove(*formattingElement);
-        return;
     }
 }
 

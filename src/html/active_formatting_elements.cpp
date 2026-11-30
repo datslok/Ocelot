@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <iterator>
+#include <stdexcept>
+#include <utility>
 
 namespace html {
 
@@ -68,6 +70,23 @@ dom::Element* ActiveFormattingElements::findAfterLastMarker(dom::LocalName local
         }
     }
     return nullptr;
+}
+
+std::size_t ActiveFormattingElements::indexOf(const dom::Element& element) const {
+    const auto found = std::ranges::find_if(entries, [&](const Entry& entry) { return entry.element == &element; });
+    if (found == entries.end()) {
+        throw std::logic_error("ActiveFormattingElements::indexOf: the element is not in the list");
+    }
+    return static_cast<std::size_t>(found - entries.begin());
+}
+
+void ActiveFormattingElements::insert(std::size_t index, dom::Element& element,
+                                      std::vector<Attribute> tokenAttributes) {
+    if (index > entries.size()) {
+        throw std::out_of_range("ActiveFormattingElements::insert: past the end");
+    }
+    entries.insert(entries.begin() + static_cast<std::ptrdiff_t>(index),
+                   {.element = &element, .attributes = std::move(tokenAttributes)});
 }
 
 void ActiveFormattingElements::remove(const dom::Element& element) {

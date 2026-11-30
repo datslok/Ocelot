@@ -7,18 +7,17 @@
 
 namespace html {
 
-namespace {
-
-bool hasElementChild(const dom::Node& parent) {
-    for (const dom::Node* child = parent.firstChild(); child != nullptr; child = child->nextSibling()) {
+bool TreeBuilder::isDocumentWithElementChild(const dom::Node& node) {
+    if (node.nodeType() != dom::NodeType::document) {
+        return false;
+    }
+    for (const dom::Node* child = node.firstChild(); child != nullptr; child = child->nextSibling()) {
         if (child->nodeType() == dom::NodeType::element) {
             return true;
         }
     }
     return false;
 }
-
-} // namespace
 
 // Foster parenting (step 3) comes with tables and template contents (steps 4 to 7) with templates: ROADMAP.md's tree
 // builder substeps 4 and 5.
@@ -53,8 +52,7 @@ void TreeBuilder::insertElementAt(dom::Element& element, std::optional<Insertion
     // Step 1: without a redirection map, the adjusted location is the location itself.
     const auto [targetParent, referenceChild] = locationOr(overrideLocation);
     // Step 2. Only scripts can make element an ancestor of targetParent, so that check waits for JS.
-    if (element.parent() != nullptr ||
-        (targetParent->nodeType() == dom::NodeType::document && hasElementChild(*targetParent))) {
+    if (element.parent() != nullptr || isDocumentWithElementChild(*targetParent)) {
         return;
     }
     // Step 4.

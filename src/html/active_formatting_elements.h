@@ -49,6 +49,10 @@ public:
     // The HTML element of this name after the last marker, or after the start with no marker: null if none.
     dom::Element* findAfterLastMarker(dom::LocalName localName) const;
     void remove(const dom::Element& element);
+    // The index of an element in the list, which must hold it.
+    std::size_t indexOf(const dom::Element& element) const;
+    // Inserts an entry before an index (size() for last), with no Noah's Ark: the adoption agency's bookmark.
+    void insert(std::size_t index, dom::Element& element, std::vector<Attribute> tokenAttributes);
     // The entry at this index now stands for a new element made from the same token: reconstructing's step 9.
     void replace(std::size_t index, dom::Element& newElement) {
         entries.at(index).element = &newElement;

@@ -3,6 +3,7 @@
 #include "html/element_categories.h"
 
 #include <algorithm>
+#include <stdexcept>
 
 namespace html {
 
@@ -53,6 +54,28 @@ void OpenElements::remove(const dom::Element& element) {
     if (found != elements.end()) {
         elements.erase(found);
     }
+}
+
+std::size_t OpenElements::indexOf(const dom::Element& element) const {
+    const auto found = std::ranges::find(elements, &element);
+    if (found == elements.end()) {
+        throw std::logic_error("OpenElements::indexOf: the element is not open");
+    }
+    return static_cast<std::size_t>(found - elements.begin());
+}
+
+void OpenElements::insert(std::size_t index, dom::Element& element) {
+    if (index > elements.size()) {
+        throw std::out_of_range("OpenElements::insert: past the end");
+    }
+    elements.insert(elements.begin() + static_cast<std::ptrdiff_t>(index), &element);
+}
+
+void OpenElements::removeAt(std::size_t index) {
+    if (index >= elements.size()) {
+        throw std::out_of_range("OpenElements::removeAt: past the end");
+    }
+    elements.erase(elements.begin() + static_cast<std::ptrdiff_t>(index));
 }
 
 bool OpenElements::contains(const dom::Element& element) const {

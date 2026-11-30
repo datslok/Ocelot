@@ -41,6 +41,14 @@ public:
     // https://html.spec.whatwg.org/multipage/parsing.html#remove-an-element-from-the-stack-of-open-elements, wherever
     // it is in the stack.
     void remove(const dom::Element& element);
+    // The adoption agency's edits by position: the index of an element in the stack (which must hold it), replacing,
+    // inserting before an index (size() for last), removing.
+    std::size_t indexOf(const dom::Element& element) const;
+    void replace(std::size_t index, dom::Element& element) {
+        elements.at(index) = &element;
+    }
+    void insert(std::size_t index, dom::Element& element);
+    void removeAt(std::size_t index);
 
     bool contains(const dom::Element& element) const;
     bool containsHtml(dom::LocalName localName) const;

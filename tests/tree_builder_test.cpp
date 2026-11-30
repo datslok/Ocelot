@@ -18,6 +18,14 @@ std::string tree(std::u16string_view text, bool scripting = false) {
     return dom::printTree(document);
 }
 
+std::u16string repeat(std::u16string_view text, int count) {
+    std::u16string result;
+    for (int index = 0; index < count; ++index) {
+        result += text;
+    }
+    return result;
+}
+
 } // namespace
 
 TEST(treeBuilderImpliesHtmlHeadAndBody) {
@@ -456,5 +464,134 @@ TEST(treeBuilderClosesAnAOrNobrBeforeAnother) {
 |       "1"
 |     <nobr>
 |       "2"
+)");
+}
+
+// A formatting element closed outside the block inside it: the block moves into a copy of the formatting element's
+// parent's chain, and the block's contents go into a copy of the formatting element. The agency's rounds repeat
+// until no block is below; then the copy is closed.
+TEST(treeBuilderAdoptsTheFurthestBlock) {
+    CHECK_EQUAL(tree(u"<a href=x>1<p>2</a>3"), R"(| <html>
+|   <head>
+|   <body>
+|     <a>
+|       href="x"
+|       "1"
+|     <p>
+|       <a>
+|         href="x"
+|         "2"
+|       "3"
+)");
+}
+
+// The formatting elements between are copied around the block; other elements between are closed and left behind.
+TEST(treeBuilderCopiesTheFormattingElementsBetween) {
+    CHECK_EQUAL(tree(u"<b><i id=y>1<p>2</b>3"), R"(| <html>
+|   <head>
+|   <body>
+|     <b>
+|       <i>
+|         id="y"
+|         "1"
+|     <i>
+|       id="y"
+|       <p>
+|         <b>
+|           "2"
+|         "3"
+)");
+    CHECK_EQUAL(tree(u"<b><span>1<p>2</b>3</p>4"), R"(| <html>
+|   <head>
+|   <body>
+|     <b>
+|       <span>
+|         "1"
+|     <p>
+|       <b>
+|         "2"
+|       "3"
+|     "4"
+)");
+}
+
+// Past the inner loop's third element, formatting elements are dropped instead of copied: here the i.
+TEST(treeBuilderCopiesAtMostThreeFormattingElementsBetween) {
+    CHECK_EQUAL(tree(u"<b><i><u><s><em>1<p>2</b>3"), R"(| <html>
+|   <head>
+|   <body>
+|     <b>
+|       <i>
+|         <u>
+|           <s>
+|             <em>
+|               "1"
+|     <u>
+|       <s>
+|         <em>
+|           <p>
+|             <b>
+|               "2"
+|             "3"
+)");
+}
+
+// The agency stops after 8 rounds: of ten blocks, the last two are left inside the eighth copy.
+TEST(treeBuilderAdoptsForAtMostEightRounds) {
+    CHECK_EQUAL(tree(u"<b><div><div><div><div><div><div><div><div><div><div>x</b>y"), R"(| <html>
+|   <head>
+|   <body>
+|     <b>
+|     <div>
+|       <b>
+|       <div>
+|         <b>
+|         <div>
+|           <b>
+|           <div>
+|             <b>
+|             <div>
+|               <b>
+|               <div>
+|                 <b>
+|                 <div>
+|                   <b>
+|                   <div>
+|                     <b>
+|                       <div>
+|                         <div>
+|                           "xy"
+)");
+}
+
+// The copy of the formatting element goes into the list after the first element copied: here after the i, so the
+// b reopens inside it.
+TEST(treeBuilderPutsTheCopyAtTheBookmark) {
+    CHECK_EQUAL(tree(u"<b><i>" + repeat(u"<div>", 9) + u"</b>" + repeat(u"</div>", 9) + u"x"),
+                R"(| <html>
+|   <head>
+|   <body>
+|     <b>
+|       <i>
+|     <i>
+|       <div>
+|         <b>
+|         <div>
+|           <b>
+|           <div>
+|             <b>
+|             <div>
+|               <b>
+|               <div>
+|                 <b>
+|                 <div>
+|                   <b>
+|                   <div>
+|                     <b>
+|                     <div>
+|                       <b>
+|                         <div>
+|       <b>
+|         "x"
 )");
 }
