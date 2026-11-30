@@ -117,10 +117,70 @@ TEST(domRefusesWhatItsStepsCannotDo) {
     CHECK(throwsLogicError([&] { dom::insert(text, parent, &div(document)); }));
     CHECK(throwsLogicError([&] { dom::remove(text); }));
     CHECK(throwsLogicError([&] { dom::append(other.createText(u"b"), parent); }));
-    CHECK(throwsLogicError([&] { dom::append(document.createDocumentFragment(), parent); }));
+    CHECK(throwsLogicError([&] { dom::append(other, parent); }));
     dom::append(text, parent);
     CHECK(throwsLogicError([&] { dom::insert(text, parent, &text); }));
     CHECK_EQUAL(childTexts(parent), "a");
+}
+
+// https://dom.spec.whatwg.org/#concept-node-insert: a fragment's children move in its place, in order, and leave it
+// empty; an empty fragment changes nothing.
+TEST(domInsertingAFragmentMovesItsChildren) {
+    dom::Document document;
+    dom::Element& parent = div(document);
+    dom::Text& x = appendText(parent, u"x");
+    dom::DocumentFragment& fragment = document.createDocumentFragment();
+    appendText(fragment, u"a");
+    appendText(fragment, u"b");
+    dom::insert(fragment, parent, &x);
+    CHECK_EQUAL(childTexts(parent), "abx");
+    CHECK(fragment.firstChild() == nullptr);
+    dom::append(fragment, parent);
+    CHECK_EQUAL(childTexts(parent), "abx");
+}
+
+// https://dom.spec.whatwg.org/#concept-node-replace-all: the children go, then the node, a fragment's children or
+// nothing come in.
+TEST(domReplaceAllPutsInANodeAFragmentOrNothing) {
+    dom::Document document;
+    dom::Element& parent = div(document);
+    dom::Text& a = appendText(parent, u"a");
+    appendText(parent, u"b");
+    dom::replaceAll(&document.createText(u"c"), parent);
+    CHECK_EQUAL(childTexts(parent), "c");
+    CHECK(a.parent() == nullptr);
+    dom::DocumentFragment& fragment = document.createDocumentFragment();
+    appendText(fragment, u"d");
+    appendText(fragment, u"e");
+    dom::replaceAll(&fragment, parent);
+    CHECK_EQUAL(childTexts(parent), "de");
+    dom::replaceAll(nullptr, parent);
+    CHECK_EQUAL(childTexts(parent), "");
+    // A child put back in its own parent's place stays.
+    dom::Text& f = appendText(parent, u"f");
+    dom::replaceAll(&f, parent);
+    CHECK_EQUAL(childTexts(parent), "f");
+}
+
+// https://dom.spec.whatwg.org/#connected: under a document; not alone, under a fragment, or in a template's contents
+// (their root is the contents, not the template).
+TEST(domConnectedMeansUnderADocument) {
+    dom::Document document;
+    CHECK(dom::isConnected(document));
+    dom::Element& outer = div(document);
+    dom::Element& inner = div(document);
+    dom::append(inner, outer);
+    CHECK(!dom::isConnected(inner));
+    dom::append(outer, document);
+    CHECK(dom::isConnected(inner));
+    dom::DocumentFragment& fragment = document.createDocumentFragment();
+    dom::Text& text = appendText(fragment, u"a");
+    CHECK(!dom::isConnected(text));
+    dom::Element& htmlTemplate = document.createElement(dom::Namespace::html, dom::LocalName::template_);
+    dom::append(htmlTemplate, inner);
+    dom::Text& inContents = appendText(*document.templateContents(htmlTemplate), u"b");
+    CHECK(dom::isConnected(htmlTemplate));
+    CHECK(!dom::isConnected(inContents));
 }
 
 TEST(domNodesAreTheirOwnTypeOnly) {

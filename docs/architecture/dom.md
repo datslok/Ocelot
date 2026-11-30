@@ -14,11 +14,22 @@ The DOM spec's nodes (https://dom.spec.whatwg.org/), the parts the HTML tree bui
 
 ## Changing the tree (`dom/node.h`)
 
-`insert(node, parent, child)`, `append(node, parent)` and `remove(node)`, the spec's insert, append and remove with only the steps the parser needs, step numbers in the comments.
+`insert(node, parent, child)`, `append(node, parent)`, `remove(node)` and `replaceAll(node, parent)`, the spec's insert, append, remove and replace all with only the steps built so far, step numbers in the comments; `isConnected(node)`, whether the node's root is a document.
 
 - **Moving a node** (the adoption agency's) is an insert: adopt's step 2 removes it from its old parent first.
-- **Left for JS:** live ranges, slots, custom elements, mutation records, inserting a fragment's children, moving a node to another document, and pre-insert's validity checks. The tree builder only builds valid trees.
-- **Refused** with `std::logic_error` (a programmer's error): a fragment or a document inserted, a node of another document, a child that is not the parent's or is the node itself, removing a node without a parent.
+- **A fragment** inserted puts its children in its place, in order, all taken out of it first, and stays empty.
+- **Connected** walks up to the root: a template's contents are their own root, so nothing in them is connected. Shadow roots' hosts come with the shadow DOM.
+- **Left for JS:** live ranges, slots, custom elements, mutation records, moving a node to another document, and pre-insert's validity checks. The tree builder only builds valid trees.
+- **Refused** with `std::logic_error` (a programmer's error): a document inserted, a node of another document, a child that is not the parent's or is the node itself, removing a node without a parent.
+
+## Cloning (`dom/clone.h`)
+
+`clone(node, document, subtree, parent)`, the spec's clone: a copy made by `document`, with its subtree when asked, appended to `parent` when given.
+
+- **Each kind of node:** an element with its attributes, text, comments, processing instructions, doctypes, fragments; a document is refused (step 1's assert; copying one comes with JS's cloneNode).
+- **A template's cloning steps:** with the subtree, its contents' children are copied into the copy's own contents, which the template's creation made.
+- **Names** are interned again when the target document's table is not the source's, so an id keeps meaning the same name.
+- **No recursion:** the nodes still to copy wait on a stack, in tree order, so no depth overflows the call stack.
 
 ## Template contents (`dom/document.cpp`)
 
@@ -68,9 +79,10 @@ The nodes still to print wait on a stack, not in recursion, so no depth overflow
 
 In `dom_tests.exe` (`testing.md`) and `tests.exe` alike.
 
-- **`tests/dom_tree_test.cpp`:** appending and inserting before, removing from each place, a removed node keeping its children, moves within and between parents, the refusals, `as<T>()`, attributes by namespace, `appendData`, a 100,000-deep tree freed. Trees are one-letter text nodes, a child list read both ways as `"abc"`.
+- **`tests/dom_tree_test.cpp`:** appending and inserting before, removing from each place, a removed node keeping its children, moves within and between parents, a fragment's children inserted, replace all with a node, a fragment or nothing, connected, the refusals, `as<T>()`, attributes by namespace, `appendData`, a 100,000-deep tree freed. Trees are one-letter text nodes, a child list read both ways as `"abc"`.
 - **`tests/node_pool_test.cpp`:** each node destroyed once across three chunks, addresses that never move, an empty pool.
 - **`tests/local_name_table_test.cpp`:** known names and their enumerators, the table sorted, unknown names' ids, a name's text kept as 1000 more arrive, case kept, an id never given refused.
 - **`tests/tree_printer_test.cpp`:** each kind of node at its depth, foreign names and sorted attributes, UTF-8 and unknown names, DOCTYPE identifiers, climbing back up and printing below any node, a template's contents before its own children.
+- **`tests/dom_clone_test.cpp`:** a subtree or one node, attributes in a namespace, a doctype, appending to the parent given, another document's names, a template's contents, a document refused.
 - **`tests/template_contents_test.cpp`:** contents hosted by an HTML template only, one inert document for them all and its own owner, the names table shared.
 - **`tools/test_generate_dom_names.py`:** the generator's reading, refusals, enumerators and output.

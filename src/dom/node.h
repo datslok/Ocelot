@@ -74,7 +74,7 @@ protected:
     ~Node() = default;
 
 private:
-    friend void insert(Node& node, Node& parent, Node* child);
+    friend void linkChild(Node& node, Node& parent, Node* child);
     friend void remove(Node& node);
 
     NodeType type;
@@ -86,11 +86,11 @@ private:
     TreePointer<Node> next;
 };
 
-// https://dom.spec.whatwg.org/#concept-node-insert: node into parent before child, or last when child is null. The
-// parser's steps only: live ranges, slots, custom elements and mutation records come with JS. Pre-insert's validity
-// checks are the caller's (the tree builder builds valid trees; JS's appendChild will make them). Throws
-// std::logic_error for what the steps here cannot do: a fragment, a document, a node of another document, or a child
-// that is not parent's.
+// https://dom.spec.whatwg.org/#concept-node-insert: node into parent before child, or last when child is null; a
+// fragment's children instead of the fragment, leaving it empty. Live ranges, slots, custom elements and mutation
+// records come with JS. Pre-insert's validity checks are the caller's (the tree builder builds valid trees; JS's
+// appendChild will make them). Throws std::logic_error for what the steps here cannot do: a document, a node of
+// another document, or a child that is not parent's.
 void insert(Node& node, Node& parent, Node* child);
 
 // https://dom.spec.whatwg.org/#concept-node-append without pre-insert's checks, as insert: node becomes parent's last
@@ -100,5 +100,13 @@ void append(Node& node, Node& parent);
 // https://dom.spec.whatwg.org/#concept-node-remove: node leaves its parent, keeping its own children. Throws
 // std::logic_error when node has no parent (the spec's step 2 asserts one).
 void remove(Node& node);
+
+// https://dom.spec.whatwg.org/#concept-node-replace-all: parent's children are removed, then node (a fragment's
+// children, or nothing when null) is inserted in their place.
+void replaceAll(Node* node, Node& parent);
+
+// https://dom.spec.whatwg.org/#connected: the node's root is a document. Shadow roots, whose hosts lead on up, come
+// with the shadow DOM; a template's contents have the contents as their root. Cost: a walk up to the root.
+bool isConnected(const Node& node);
 
 } // namespace dom

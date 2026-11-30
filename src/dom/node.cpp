@@ -1,6 +1,7 @@
 #include "dom/node.h"
 
 #include <stdexcept>
+#include <vector>
 
 namespace dom {
 
@@ -20,14 +21,8 @@ void adopt(Node& node, Document& document) {
 
 } // namespace
 
-void insert(Node& node, Node& parent, Node* child) {
-    if (node.nodeType() == NodeType::documentFragment || node.nodeType() == NodeType::document) {
-        throw std::logic_error("insert: a fragment's children or a document are not inserted yet");
-    }
-    if (child != nullptr && (child->parent() != &parent || child == &node)) {
-        throw std::logic_error("insert: child must be another of parent's children");
-    }
-    // Steps 1 to 6 are a fragment's children, live ranges and the mutation record's previous sibling: none yet.
+// Steps 7.1 to 7.3 for one node: adopt it, then put it in parent's children before child.
+void linkChild(Node& node, Node& parent, Node* child) {
     // Step 7.1.
     adopt(node, parent.nodeDocument());
     node.parentNode = &parent;
@@ -43,8 +38,7 @@ void insert(Node& node, Node& parent, Node* child) {
         parent.last = &node;
         return;
     }
-    // Step 7.3: insert node into parent's children before child. Steps 7.4 to 12 (slots, custom elements, mutation
-    // records, insertion steps) come with JS.
+    // Step 7.3: insert node into parent's children before child.
     node.previous = child->previous;
     if (child->previous) {
         child->previous->next = &node;
@@ -52,6 +46,34 @@ void insert(Node& node, Node& parent, Node* child) {
         parent.first = &node;
     }
     child->previous = &node;
+}
+
+// Steps 5 and 6 (live ranges, the mutation record's previous sibling), 7.4 to 7.7 (slots, custom elements, insertion
+// steps) and 8 to 12 (mutation records, children changed and post-connection steps) come with JS and the elements
+// that define steps.
+void insert(Node& node, Node& parent, Node* child) {
+    if (node.nodeType() == NodeType::document) {
+        throw std::logic_error("insert: a document is never inserted");
+    }
+    if (child != nullptr && (child->parent() != &parent || child == &node)) {
+        throw std::logic_error("insert: child must be another of parent's children");
+    }
+    // Steps 1 to 4: a fragment's children, all taken out of it first.
+    if (node.nodeType() == NodeType::documentFragment) {
+        std::vector<Node*> nodes;
+        for (Node* each = node.firstChild(); each != nullptr; each = each->nextSibling()) {
+            nodes.push_back(each);
+        }
+        for (Node* each : nodes) {
+            remove(*each);
+        }
+        // Step 7.
+        for (Node* each : nodes) {
+            linkChild(*each, parent, child);
+        }
+        return;
+    }
+    linkChild(node, parent, child);
 }
 
 void append(Node& node, Node& parent) {
@@ -80,6 +102,26 @@ void remove(Node& node) {
     node.previous = nullptr;
     node.next = nullptr;
     // Steps 8 to 17 (slots, custom elements, removing steps, mutation records) come with JS.
+}
+
+void replaceAll(Node* node, Node& parent) {
+    // Steps 1 to 4 gather the mutation record's nodes, step 7 queues it: records come with JS.
+    // Step 5.
+    while (Node* child = parent.firstChild()) {
+        remove(*child);
+    }
+    // Step 6.
+    if (node != nullptr) {
+        insert(*node, parent, nullptr);
+    }
+}
+
+bool isConnected(const Node& node) {
+    const Node* root = &node;
+    while (root->parent() != nullptr) {
+        root = root->parent();
+    }
+    return root->nodeType() == NodeType::document;
 }
 
 } // namespace dom

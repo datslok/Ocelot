@@ -20,6 +20,7 @@ add_library(dom STATIC
     local_name_table.cpp
     node.cpp
     document.cpp
+    clone.cpp
     element.cpp
     tree_printer.cpp
 )
