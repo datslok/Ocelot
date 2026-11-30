@@ -53,18 +53,6 @@ std::uint32_t grownCode(std::uint32_t code, std::uint32_t base, std::uint32_t di
     return std::min<std::uint32_t>(code * base + digit, 0x110000);
 }
 
-bool equalsIgnoringAsciiCase(std::u16string_view text, std::u16string_view word) {
-    if (text.size() != word.size()) {
-        return false;
-    }
-    for (std::size_t index = 0; index < text.size(); ++index) {
-        if (base::asciiLower(char32_t{text[index]}) != base::asciiLower(char32_t{word[index]})) {
-            return false;
-        }
-    }
-    return true;
-}
-
 } // namespace
 
 const Token* Tokenizer::nextToken() {
@@ -1439,8 +1427,8 @@ void Tokenizer::processingInstructionOpenState(char32_t character) {
 // 13.2.5.73 https://html.spec.whatwg.org/multipage/parsing.html#processing-instruction-target-state
 void Tokenizer::processingInstructionTargetState(char32_t character) {
     if (isWhitespace(character) || character == '?' || character == '>') {
-        if (equalsIgnoringAsciiCase(temporaryBuffer, u"xml") ||
-            equalsIgnoringAsciiCase(temporaryBuffer, u"xml-stylesheet")) {
+        if (base::equalsIgnoringAsciiCase(temporaryBuffer, u"xml") ||
+            base::equalsIgnoringAsciiCase(temporaryBuffer, u"xml-stylesheet")) {
             error(ParseError::disallowedProcessingInstructionTarget);
             convertTemporaryBufferToComment();
             reconsumeIn(State::bogusComment);

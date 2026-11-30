@@ -2,7 +2,7 @@
 
 Covers: `src/base/`
 
-The lowest layer (`docs/LAYOUT.md`): small pieces every other folder may use, with no dependencies of its own. So far: the UTF-8 encoder, ASCII and UTF-16 helpers, rects, damage, the pixel buffer, CRC-32, byte views, the direct-mapped cache, hashing and the sRGB curve.
+The lowest layer (`docs/LAYOUT.md`): small pieces every other folder may use, with no dependencies of its own. So far: the UTF-8 encoder, ASCII and UTF-16 helpers, HTML integer parsing, rects, damage, the pixel buffer, CRC-32, byte views, the direct-mapped cache, hashing and the sRGB curve.
 
 ## UTF-8 (`base/utf8.h`)
 
@@ -10,9 +10,11 @@ Code points to bytes, the WHATWG Encoding spec's UTF-8 encoder (https://encoding
 
 **The encoder takes scalar values only:** a surrogate or a value past U+10FFFF is the caller's mistake and throws `std::invalid_argument`, as the spec's callers turn those into U+FFFD first.
 
+**From UTF-16:** `encodeUtf8(codeUnits)` joins surrogate pairs and writes a lone surrogate as U+FFFD, as WebIDL turns a DOMString into a USVString. The DOM's tree printer uses it (`dom.md`).
+
 ## ASCII (`base/ascii.h`)
 
-Infra's ASCII helpers, never the C locale (whose answers for bytes past 127 vary): `isAsciiAlphanumeric`, `asciiLower`, `asciiUpper`, `isAsciiWhitespace` (TAB, LF, FF, CR, SPACE), `stripAsciiWhitespace` and `equalsIgnoringAsciiCase`. Code point forms of the tests and `asciiLower` take `char32_t`, with `isAsciiAlpha`, `isAsciiUpperAlpha`, `isAsciiLowerAlpha` and `isAsciiDigit`, for text read as code points; a caller passing `asciiLower` as a function wraps it in a lambda, as the overloads make the name ambiguous. Used by setting keys, encoding labels, the prescan and the tokenizer; tested through them (`tests/settings_visitor_test.cpp`, `tests/get_encoding_test.cpp`, `tests/meta_charset_test.cpp`, `tests/html5lib_tokenizer_test.cpp`).
+Infra's ASCII helpers, never the C locale (whose answers for bytes past 127 vary): `isAsciiAlphanumeric`, `asciiLower`, `asciiUpper`, `isAsciiWhitespace` (TAB, LF, FF, CR, SPACE), `stripAsciiWhitespace` and `equalsIgnoringAsciiCase`. Code point forms of the tests and `asciiLower` take `char32_t`, with `isAsciiAlpha`, `isAsciiUpperAlpha`, `isAsciiLowerAlpha` and `isAsciiDigit`, for text read as code points; `equalsIgnoringAsciiCase` also on UTF-16 (`std::u16string_view`: the tokenizer's processing instruction targets, the tree builder's `type=hidden`), where a surrogate is never A to Z; a caller passing `asciiLower` as a function wraps it in a lambda, as the overloads make the name ambiguous. Used by setting keys, encoding labels, the prescan, the tokenizer and the tree builder; tested through them (`tests/tree_builder_test.cpp`, `tests/settings_visitor_test.cpp`, `tests/get_encoding_test.cpp`, `tests/meta_charset_test.cpp`, `tests/html5lib_tokenizer_test.cpp`).
 
 ## UTF-16 (`base/utf16.h`)
 
@@ -23,6 +25,14 @@ Reading the code points of UTF-16 text in place, as the line breaker and the sha
 - **`isHighSurrogate`, `isLowSurrogate`, `isSurrogate`:** the ranges D800 to DBFF, DC00 to DFFF, and both.
 - **`appendUtf16(codePoint, out)`** writes one unit below U+10000, else a surrogate pair.
 - **Tests** (`tests/utf16_test.cpp`): BMP characters, the first and last pairs, each kind of lone surrogate, the ranges' edges, writing units and pairs.
+
+## Integers (`base/integer_parsing.h`)
+
+HTML's rules for parsing integers and non-negative integers (common microsyntaxes), on UTF-16 attribute values: `parseInteger` and `parseNonNegativeInteger`, null for the spec's error.
+
+- **The spec's steps:** leading ASCII whitespace, one `-` or `+`, then the digits up to the first other character (`5px` is 5); nothing to read is an error.
+- **Clamped:** past int64's range the value stays at its limit, as Chromium clamps to int; callers compare it against small numbers (a select's display size), so no answer changes.
+- **Tests** (`tests/integer_parsing_test.cpp`): whitespace, signs, trailing text, each error, the clamp both ways, negatives refused.
 
 ## Rects (`base/rect.h`)
 

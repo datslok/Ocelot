@@ -26,10 +26,26 @@ add_library(html STATIC
     input_stream.cpp
     named_character_reference_matcher.cpp
     tokenizer.cpp
+    element_categories.cpp
+    open_elements.cpp
+    active_formatting_elements.cpp
+    doctype_quirks.cpp
+    foreign_names.cpp
+    tree_builder.cpp
+    tree_builder_insertion.cpp
+    tree_builder_head_modes.cpp
+    tree_builder_body_modes.cpp
+    tree_builder_adoption_agency.cpp
+    tree_builder_table_modes.cpp
+    tree_builder_frameset_modes.cpp
+    tree_builder_template_mode.cpp
+    tree_builder_foreign_content.cpp
+    tree_builder_fragment.cpp
 )
 target_include_directories(html PUBLIC ${GENERATED})
 target_link_libraries(html PUBLIC
     base
     core
     encoding
+    dom
 )

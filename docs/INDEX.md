@@ -15,7 +15,9 @@ Every doc, one line each.
 | `docs/architecture/testing.md` | The test framework, `tests.exe` and its options, the progress bar, the visible runner |
 | `docs/architecture/base.md` | `src/base/`: UTF-8 encoding, ASCII, UTF-16, rects, damage, the pixel buffer, CRC-32, byte views, hashing, the sRGB curve |
 | `docs/architecture/encoding.md` | `src/encoding/`: the spec's data fetched and generated, labels, the BOM sniff, decoders, UTF-8 to UTF-16, their tests |
-| `docs/architecture/html.md` | `src/html/`: sniffing a page's encoding, the prescan, the fallback setting, html5lib's encoding tests |
+| `docs/architecture/html.md` | `src/html/`: sniffing a page's encoding, the prescan, the fallback setting, the tokenizer, html5lib's tokenizer and encoding tests |
+| `docs/architecture/tree-builder.md` | `src/html/`'s tree builder: the insertion modes, the stack of open elements, formatting elements, tables, templates, framesets, quirks, WPT's tree tests |
+| `docs/architecture/dom.md` | `src/dom/`: nodes and their links, insert and remove, the per-document pools, known and interned names, the tree printed as the tests write it |
 | `docs/architecture/compression.md` | `src/compression/`: zlib streams of stored blocks, Adler-32 |
 | `docs/architecture/image.md` | `src/image/`: the PNG writer |
 | `docs/architecture/unicode.md` | Character data from the UCD: the code point trie, generating C++, the tables, break machines, the line breaker (UAX 14), its speed, their tests |
@@ -49,6 +51,10 @@ Every doc, one line each.
 | `docs/research/COLOR_SCHEME.md` | Dark and light: the specs' colour schemes, the canvas colours Chromium, Firefox and WebKit use; what Ocelot takes |
 | `docs/research/ENCODING.md` | Encodings: the Encoding and HTML specs' sniffing and prescan, usage, how five engines decode and sniff, tests; the options |
 | `docs/research/HTML_TOKENIZER.md` | The HTML tokenizer: the spec's 84 states, character references and their storage, html5lib's tests, how five engines tokenize and what made them fast; the options |
+| `docs/research/TREE_BUILDER.md` | The HTML tree builder and DOM nodes: the spec's 21 insertion modes, WPT's 1973 tree tests, how six parsers build theirs and five engines store nodes; the options |
+| `docs/research/SELECTEDCONTENT.md` | `selectedcontent`: the spec's copy of the selected option, how four engines do it, its cost while parsing, what our DOM lacks |
+| `docs/research/FOREIGN_CONTENT.md` | Foreign content: SVG and MathML in HTML, the dispatcher and the foreign rules, Blink's name tables, the WPT runs waiting, the plan |
+| `docs/research/FRAGMENTS.md` | Fragment parsing (`innerHTML`'s parser): the spec's redirection map, five engines' roots, contexts and fast paths; the depth limit of 512 in five engines and the open spec issue; the plan |
 | `docs/research/UNICODE.md` | Unicode data: the UCD (18.0), what each feature needs, where engines get theirs, tries and their sizes; what Ocelot takes |
 | `docs/research/FONTS.md` | Reading TrueType and OpenType: how engines do it, the tables, the fonts on Windows measured, parser bugs and limits, finding system fonts, test fonts; what Ocelot takes |
 | `docs/research/KERNING.md` | Kerning: GPOS pair lookups and the kern table, how HarfBuzz picks, Windows' kerning measured; what Ocelot takes |

@@ -34,3 +34,10 @@ TEST(encodingASurrogateOrPastTheEndThrows) {
     CHECK(!encodeThrows(0xD7FF));
     CHECK(!encodeThrows(0xE000));
 }
+
+TEST(encodingUtf16JoinsPairsAndReplacesLoneSurrogates) {
+    const std::u16string text = {u'a', char16_t{0xE9}, char16_t{0xD835}, char16_t{0xDD6B}};
+    CHECK_EQUAL(base::encodeUtf8(std::u16string_view(text)), "a\xC3\xA9\xF0\x9D\x95\xAB");
+    const std::u16string loneHalves = {char16_t{0xD835}, u'x', char16_t{0xDD6B}};
+    CHECK_EQUAL(base::encodeUtf8(std::u16string_view(loneHalves)), "\xEF\xBF\xBDx\xEF\xBF\xBD");
+}

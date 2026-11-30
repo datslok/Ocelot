@@ -2,7 +2,7 @@
 
 Covers: `tests/`, `tools/visible_tests.ps1`
 
-Our own small test framework, one program (`tests.exe`) holding every unit test, and a script that runs it in a window the user can watch. Why our own and not plain `assert`: `docs/BUILDLOG.md`, phase 0.
+Our own small test framework, one program (`tests.exe`) holding every unit test, a smaller program per layer holding that layer's, and a script that runs the whole suite in a window the user can watch. Why our own and not plain `assert`: `docs/BUILDLOG.md`, phase 0.
 
 ## Writing a test
 
@@ -25,11 +25,21 @@ TEST(eachLengthDecodesAtItsEdges) {
 
 Each test is written first and seen to fail, then a planted bug in the code it guards must be caught (CLAUDE.md rule 3).
 
+## A program per layer
+
+`tests.exe` links every library and takes most of a minute to relink; a plant loop relinks it once per planted bug. So a layer's tests also make a program of their own that links only what the layer needs, in seconds.
+
+- **`test_framework`** (`tests/CMakeLists.txt`): `test.cpp` with `main`, the progress bar, reference pictures and `--set`'s settings, linking `base`, `core`, `image` and `compression`, shared by every test program. It carries `OCELOT_SOURCE_DIR` and `OCELOT_BINARY_DIR`.
+- **A layer's test files** are an object library (`dom_test_files`), compiled once and linked into `tests.exe` and the layer's program both: an object library keeps every file, so each `TEST` registers, where a static library would drop files nothing calls.
+- **So far:** `dom_tests.exe`, `src/dom/`'s tests (`dom.md`), and `html_tests.exe`, `src/html/`'s (`html.md`, `tree-builder.md`). It takes the same names and options as `tests.exe` and shares `test_times.txt`, each run keeping the times of tests it did not run.
+- **The suite** is still `tests.exe`, which holds every layer's tests.
+
 ## Running
 
 | Command | Does |
 |---|---|
 | `build/debug/tests.exe` | Every test; exit code 1 on any failure |
+| `build/release/dom_tests.exe`, `html_tests.exe` | Only the DOM's or HTML's tests, the same options; links in seconds |
 | `tests.exe utf8 progress` | Only tests whose names contain one of the words; no match is a failure (a typo, not a pass) |
 | `tests.exe --times` | Afterwards, the 30 slowest tests with their share of the run |
 | `tests.exe --set text.gamma=1.2 eyeText` | Tests drawing for the eye with other settings (`--set key=value`, any number, as `ocelot.exe` takes it); checking tests never read them |

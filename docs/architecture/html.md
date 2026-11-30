@@ -2,7 +2,7 @@
 
 Covers: `src/html/`, `tools/fetch_html5lib_tests.py`, `tools/convert_tokenizer_tests.py`, `tools/test_convert_tokenizer_tests.py`, `tools/fetch_entities.py`, `tools/generate_entities.py`, `tools/test_generate_entities.py`
 
-The HTML spec's parsing (https://html.spec.whatwg.org/multipage/parsing.html), built in phase 2's order (`ROADMAP.md`). So far, the encoding sniffing algorithm, which encoding a page's bytes are in, and the tokenizer that reads the decoded text. The decoders themselves are `encoding/`'s (`encoding.md`); the research is `docs/research/ENCODING.md` and `docs/research/HTML_TOKENIZER.md`.
+The HTML spec's parsing (https://html.spec.whatwg.org/multipage/parsing.html), built in phase 2's order (`ROADMAP.md`). Here, the encoding sniffing algorithm, which encoding a page's bytes are in, and the tokenizer that reads the decoded text; the tree builder that turns its tokens into a DOM is `tree-builder.md`. The decoders themselves are `encoding/`'s (`encoding.md`); the research is `docs/research/ENCODING.md` and `docs/research/HTML_TOKENIZER.md`.
 
 ## Sniffing a page's encoding (`html/encoding_sniffing.h`)
 
@@ -41,7 +41,7 @@ The spec's state machine (§13.2.5), one `case` per state and one function per s
 
 - **Pulled:** `appendInput(text)` and `closeInput()` feed it; `nextToken()` gives the next token, or nullptr when the input runs out first. The tree builder handles each token before asking again, so `switchTo(state)` lands between tokens. Every bit of state is a member, so it stops anywhere and resumes when more input arrives.
 - **One token reused:** the token being built, its strings keeping their memory from tag to tag, and a second for a run of characters, handed out first when a tag ends it. After the end-of-file token, the end-of-file token again.
-- **The appropriate end tag:** a start tag's name is kept when it is emitted; `setLastStartTagName` sets it for fragment parsing and the tests. RCDATA's, RAWTEXT's and script data's less-than sign, end tag open and end tag name states are one function each, given the state to fall back to; the spec writes them out per kind.
+- **The appropriate end tag:** a start tag's name is kept when it is emitted; `setLastStartTagName` sets it for html5lib's tokenizer tests; fragment parsing leaves it empty, as the spec says (no end tag ends a raw text context). RCDATA's, RAWTEXT's and script data's less-than sign, end tag open and end tag name states are one function each, given the state to fall back to; the spec writes them out per kind.
 - **CDATA sections:** `<![CDATA[` opens one only when the tree builder has said, with `setCdataAllowed`, that the adjusted current node is outside the HTML namespace (SVG or MathML); otherwise it is a bogus comment with cdata-in-html-content, as html5lib's tests expect. A NULL inside is kept for the tree builder's foreign content rules.
 - **Script data's escapes:** inside `<!--` a script is escaped text, and after `<!--<script` double-escaped text, where `</script>` does not end the script. The spec's escaped and double-escaped states come in pairs of the same shape, one function per pair given the kind: the text, dash and dash dash states, and the double escape start and end.
 - **Lookahead** (`<!--`, `DOCTYPE`, `[CDATA[`, `PUBLIC`, `SYSTEM`): `InputStream::lookahead` answers match, mismatch, or needs more input when what has arrived so far matches the word's start; the tokenizer then waits, the current character kept to read again.

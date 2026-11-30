@@ -43,4 +43,14 @@ std::string encodeUtf8(std::u32string_view codePoints) {
     return out;
 }
 
+std::string encodeUtf8(std::u16string_view codeUnits) {
+    std::string out;
+    for (std::size_t position = 0; position < codeUnits.size();) {
+        const CodePointRead read = codePointAt(codeUnits, position);
+        appendUtf8(isSurrogate(read.codePoint) ? char32_t{0xFFFD} : read.codePoint, out);
+        position += read.length;
+    }
+    return out;
+}
+
 } // namespace base

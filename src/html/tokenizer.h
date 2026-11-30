@@ -129,8 +129,9 @@ public:
         state = newState;
     }
 
-    // The last start tag's name, as if this tokenizer had emitted it: for fragment parsing (and the tests), whose
-    // context element ends RCDATA, RAWTEXT or script data.
+    // The last start tag's name, as if this tokenizer had emitted it: for html5lib's tokenizer tests, whose
+    // lastStartTag ends RCDATA, RAWTEXT or script data. Fragment parsing leaves it empty: "there is no appropriate end
+    // tag token in the fragment case".
     void setLastStartTagName(std::u16string_view name) {
         lastStartTagName = name;
     }

@@ -67,7 +67,35 @@ Milestone: every html5lib tree-construction test (now kept in WPT) passing; a DO
     - [x] a. Runs fed in pieces of 1, 2 and 3; RCDATA, RAWTEXT, PLAINTEXT and the appropriate end tag
     - [x] b. Script data, escaped and double-escaped
     - [x] c. CDATA sections, opened only when the tree builder says foreign content
-- [ ] Tree builder (insertion modes, adoption agency), DOM nodes, html5lib tree tests
+- [x] Tree builder (insertion modes, adoption agency), DOM nodes, WPT's tree tests: `html-tree-builder`, [plan](docs/research/TREE_BUILDER.md)
+  - [x] 1. DOM nodes in a per-document arena, the known names table, the tree printed in the tests' format
+  - [x] A test program per layer, `dom_tests.exe` first: links in seconds, so a plant loop stays fast
+  - [x] 2. WPT's tree tests fetched and run; initial to in body, text, after body; quirks from the DOCTYPE
+    - [x] a. WPT's 62 `.dat` files fetched at a pinned commit, each checked
+    - [x] b. The `.dat` reader and runner; the names of passing tests kept in a list that may only grow
+    - [x] c. Initial to in body, text, after body: 2182 of 3898 WPT runs pass
+    - [x] d. Quirks from the DOCTYPE
+  - [x] 3. Formatting elements: the active list, Noah's Ark, the adoption agency
+    - [x] a. The list of active formatting elements: markers, Noah's Ark, clearing to the last marker
+    - [x] b. In body's formatting start tags, its markers, reconstructing the active formatting elements
+    - [x] c. The adoption agency, for formatting end tags and any other end tag
+  - [x] 4. Tables: their seven modes and foster parenting
+    - [x] a. Foster parenting, in body's table, in table and in table text, resetting the insertion mode
+    - [x] b. In table body, in row, in cell
+    - [x] c. In caption, in column group
+  - [x] 5. Templates, framesets; `selectedcontent` copying the selected option (8 WPT runs)
+    - [x] a. Templates: contents in an inert document, in head's template tags, the stack of template modes, in template
+    - [x] b. Framesets: in frameset, after frameset, after after frameset, in body's frameset start tag
+    - [x] c. `selectedcontent` copying the selected option: [research](docs/research/SELECTEDCONTENT.md)
+      - [x] 1. The DOM's connected, inserting a fragment, cloning a subtree (a template's contents too), replace all
+      - [x] 2. Element steps from insert, remove and attribute appends; option and select: nearest select, selectedness
+      - [x] 3. `selectedcontent`: post-connection, children parsed, a microtask queue, disabledness, the copy; 8 WPT runs
+  - [x] 6. Foreign content: SVG and MathML, the adjustment tables, the tokenizer's CDATA flag: [research](docs/research/FOREIGN_CONTENT.md)
+    - [x] a. In body's `<math>` and `<svg>`: the SVG, MathML and foreign attribute tables, self-closing
+    - [x] b. The dispatcher, integration points, the foreign rules, the SVG tag name table, the CDATA flag
+  - [x] 7. Fragment parsing, the depth limit of 512: all 1967 tests without JS passing: [research](docs/research/FRAGMENTS.md)
+    - [x] a. `parseFragment`: the temporary document, the redirection map, the fragment cases; the WPT runner's fragments
+    - [x] b. Blink's depth limit of 512: past it elements become siblings at the deepest level; our own tests
 - [ ] A late `<meta charset>`: switch decoders when the bytes read so far mean the same, else keep it and warn
 - [ ] `--headless <file> --dump dom`: a page's DOM without a window
 
@@ -132,6 +160,7 @@ Milestone: interactive sites (menus, forms, simple apps).
 
 - [ ] Bindings generated from WebIDL, the DOM on the GC heap
 - [ ] Events, the event loop, timers, microtasks
+- [ ] Shadow DOM; the parser's declarative shadow roots and `<template for>` content patching
 - [ ] The loop waits through the clock: a fake one jumps to the next timer (Chrome's virtual time); coarsened page time
 - [ ] Hidden tabs, all of them when the window is minimised or covered: timers 1/s, 1/min after 5 min; no frames
 - [ ] `fetch`, `XMLHttpRequest`, `localStorage`; a WPT subset
