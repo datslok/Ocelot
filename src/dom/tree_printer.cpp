@@ -73,7 +73,7 @@ void printNode(const Node& node, std::size_t depth, std::string& out) {
         out += indent + doctypeLine(*doctype) + "\n";
     } else if (const ProcessingInstruction* instruction = node.as<ProcessingInstruction>()) {
         out += indent + "<?" + base::encodeUtf8(instruction->target()) + " " + base::encodeUtf8(instruction->data()) +
-               ">\n";
+               "?>\n";
     } else {
         throw std::logic_error("printTree: a document or fragment inside a tree");
     }

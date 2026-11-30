@@ -109,6 +109,7 @@ add_library(html_test_files OBJECT
     html5lib_tokenizer_test.cpp
     tree_tests.cpp
     tree_tests_test.cpp
+    tree_builder_test.cpp
     wpt_tree_test.cpp
     ${THIRD_PARTY}/html5lib_tokenizer/tests.txt
 )

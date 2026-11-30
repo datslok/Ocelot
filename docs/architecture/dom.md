@@ -44,7 +44,7 @@ The DOM spec's nodes (https://dom.spec.whatwg.org/), the parts the HTML tree bui
 | Text | `"data"` |
 | Comment | `<!-- data -->` |
 | DocumentType | `<!DOCTYPE name>`, or `<!DOCTYPE name "public" "system">` when either identifier is there |
-| ProcessingInstruction | `<?target data>` |
+| ProcessingInstruction | `<?target data?>` |
 
 The tree is walked by its links, not by recursion, so no depth overflows the stack. Templates' `content` lines come with templates (substep 5).
 

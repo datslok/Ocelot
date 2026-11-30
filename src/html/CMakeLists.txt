@@ -26,7 +26,12 @@ add_library(html STATIC
     input_stream.cpp
     named_character_reference_matcher.cpp
     tokenizer.cpp
+    element_categories.cpp
+    open_elements.cpp
     tree_builder.cpp
+    tree_builder_insertion.cpp
+    tree_builder_head_modes.cpp
+    tree_builder_body_modes.cpp
 )
 target_include_directories(html PUBLIC ${GENERATED})
 target_link_libraries(html PUBLIC

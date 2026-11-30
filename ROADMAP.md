@@ -73,11 +73,11 @@ Milestone: every html5lib tree-construction test (now kept in WPT) passing; a DO
   - [ ] 2. WPT's tree tests fetched and run; initial to in body, text, after body; quirks from the DOCTYPE
     - [x] a. WPT's 62 `.dat` files fetched at a pinned commit, each checked
     - [x] b. The `.dat` reader and runner; the names of passing tests kept in a list that may only grow
-    - [ ] c. Initial to in body, text, after body
+    - [x] c. Initial to in body, text, after body: 2182 of 3898 WPT runs pass
     - [ ] d. Quirks from the DOCTYPE
   - [ ] 3. Formatting elements: the active list, Noah's Ark, the adoption agency
   - [ ] 4. Tables: their seven modes and foster parenting
-  - [ ] 5. Templates, framesets, the select rules in body
+  - [ ] 5. Templates, framesets; `selectedcontent` copying the selected option (6 WPT runs)
   - [ ] 6. Foreign content: SVG and MathML, the adjustment tables, the tokenizer's CDATA flag
   - [ ] 7. Fragment parsing, the depth limit of 512: all 1967 tests without JS passing
 - [ ] A late `<meta charset>`: switch decoders when the bytes read so far mean the same, else keep it and warn

@@ -1,19 +1,26 @@
 #pragma once
 
 #include "dom/document.h"
+#include "html/open_elements.h"
 #include "html/token.h"
 #include "html/tokenizer.h"
 
+#include <cstddef>
+#include <optional>
+#include <span>
+#include <string>
 #include <string_view>
 
 namespace html {
 
 // https://html.spec.whatwg.org/multipage/parsing.html#tree-construction: builds a document from the tokenizer's
 // tokens, calling the DOM directly (docs/research/TREE_BUILDER.md). Fed text in chunks as the tokenizer is, so it
-// stops wherever the input runs out and goes on when more arrives.
+// stops wherever the input runs out and goes on when more arrives. Cost per token: a mode's switch and at most a walk
+// up the stack of open elements; nothing runs once the page is parsed.
 class TreeBuilder {
 public:
-    // scripting is the spec's scripting flag: whether <noscript> holds markup (off) or text (on).
+    // scripting is the spec's scripting flag, so "parser scripting disabled" is its opposite: with it, <noscript>
+    // holds text; without it, markup. Scripts themselves never run: there is no JS yet.
     TreeBuilder(dom::Document& document, bool scripting) : document(document), scripting(scripting) {}
 
     void appendInput(std::u16string_view text) {
@@ -27,12 +34,126 @@ public:
     bool run();
 
 private:
-    // The insertion modes come in ROADMAP.md's next pieces; until then every token is dropped.
-    void processToken(const Token& token);
+    // https://html.spec.whatwg.org/multipage/parsing.html#the-insertion-mode: the modes built so far (ROADMAP.md's
+    // tree builder substeps add the rest).
+    enum class InsertionMode {
+        initial,
+        beforeHtml,
+        beforeHead,
+        inHead,
+        inHeadNoscript,
+        afterHead,
+        inBody,
+        text,
+        afterBody,
+        afterAfterBody,
+    };
 
-    [[maybe_unused]] dom::Document& document;
-    [[maybe_unused]] bool scripting;
+    // https://html.spec.whatwg.org/multipage/parsing.html#insertion-location
+    struct InsertionLocation {
+        dom::Node* parent = nullptr;
+        dom::Node* referenceChild = nullptr;
+        bool operator==(const InsertionLocation&) const = default;
+    };
+
+    // https://html.spec.whatwg.org/multipage/parsing.html#pending-text
+    struct PendingText {
+        InsertionLocation location;
+        std::u16string data;
+    };
+
+    using Attributes = std::span<const Attribute>;
+
+    // The tree construction dispatcher, for HTML content only until foreign content comes. A run of characters is
+    // handled as one, since the tokenizer joins them: modes that treat whitespace apart split off its leading
+    // whitespace and reprocess the rest.
+    void processToken(const Token& token);
+    void processCharacters(std::u16string_view characters);
+    // The length of the run's leading "U+0009 CHARACTER TABULATION, U+000A LINE FEED (LF), U+000C FORM FEED (FF),
+    // U+000D CARRIAGE RETURN (CR), or U+0020 SPACE", which many modes treat apart from other characters.
+    static std::size_t leadingWhitespace(std::u16string_view characters);
+
+    // The modes, in the spec's order (tree_builder_head_modes.cpp, tree_builder_body_modes.cpp): each takes the
+    // tokens other than characters, and its ...Characters twin takes a run of characters.
+    void initial(const Token& token);
+    void initialCharacters(std::u16string_view characters);
+    void initialAnythingElse();
+    void beforeHtml(const Token& token);
+    void beforeHtmlCharacters(std::u16string_view characters);
+    void beforeHtmlAnythingElse();
+    void beforeHead(const Token& token);
+    void beforeHeadCharacters(std::u16string_view characters);
+    void beforeHeadAnythingElse();
+    void inHead(const Token& token);
+    void inHeadStartTag(const Token& token);
+    void inHeadScript(const Token& token);
+    void inHeadCharacters(std::u16string_view characters);
+    void inHeadAnythingElse();
+    void inHeadNoscript(const Token& token);
+    void inHeadNoscriptCharacters(std::u16string_view characters);
+    void inHeadNoscriptAnythingElse();
+    void afterHead(const Token& token);
+    void afterHeadCharacters(std::u16string_view characters);
+    void afterHeadAnythingElse();
+    void inBody(const Token& token);
+    void inBodyCharacters(std::u16string_view characters);
+    void inBodyStartTag(const Token& token);
+    void inBodyEndTag(const Token& token);
+    void inBodyListItem(const Token& token);
+    void inBodyVoidElement(Attributes attributes);
+    void inBodyAnyOtherEndTag();
+    void text(const Token& token);
+    void afterBody(const Token& token);
+    void afterBodyCharacters(std::u16string_view characters);
+    void afterAfterBody(const Token& token);
+    void afterAfterBodyCharacters(std::u16string_view characters);
+
+    // https://html.spec.whatwg.org/multipage/parsing.html#creating-and-inserting-nodes (tree_builder_insertion.cpp).
+    InsertionLocation appropriatePlaceForInserting(dom::Node* overrideTarget = nullptr) const;
+    InsertionLocation locationOr(std::optional<InsertionLocation> location) const;
+    dom::Element& createElementForToken(dom::LocalName localName, Attributes attributes, dom::Namespace namespaceUri,
+                                        dom::Node& intendedParent);
+    void insertElementAt(dom::Element& element, std::optional<InsertionLocation> overrideLocation = std::nullopt);
+    dom::Element& insertForeignElement(dom::LocalName localName, Attributes attributes, dom::Namespace namespaceUri);
+    dom::Element& insertHtmlElement(dom::LocalName localName, Attributes attributes = {});
+    void insertCharacters(std::u16string_view data);
+    void flushPendingText();
+    void insertComment(const Token& token, std::optional<InsertionLocation> location = std::nullopt);
+    void insertProcessingInstruction(const Token& token, std::optional<InsertionLocation> location = std::nullopt);
+    void appendMissingAttributes(dom::Element& element, Attributes attributes);
+
+    // https://html.spec.whatwg.org/multipage/parsing.html#generic-raw-text-element-parsing-algorithm and the RCDATA
+    // one: which is the tokenizer state.
+    void parseTextElement(const Token& token, State tokenizerState);
+    // https://html.spec.whatwg.org/multipage/parsing.html#generate-implied-end-tags, with an HTML element's name left
+    // out when given.
+    void generateImpliedEndTags(std::optional<dom::LocalName> except = std::nullopt);
+    void generateAllImpliedEndTagsThoroughly();
+    // https://html.spec.whatwg.org/multipage/parsing.html#close-a-p-element
+    void closePElement();
+    void closePElementInButtonScope();
+    // https://html.spec.whatwg.org/multipage/parsing.html#reconstruct-the-active-formatting-elements
+    void reconstructActiveFormattingElements();
+    // https://html.spec.whatwg.org/multipage/parsing.html#parsing-template-contents
+    bool parsingTemplateContents() const;
+    // https://html.spec.whatwg.org/multipage/parsing.html#stop-parsing
+    void stopParsing();
+
+    dom::Document& document;
+    bool scripting;
     Tokenizer tokenizer;
+
+    InsertionMode insertionMode = InsertionMode::initial;
+    InsertionMode originalInsertionMode = InsertionMode::initial;
+    OpenElements openElements;
+    dom::Element* headElement = nullptr;
+    dom::Element* formElement = nullptr;
+    bool framesetOk = true;
+    std::optional<PendingText> pendingText;
+    // The tag token's name as an id, looked up once per token; "image" sets it to img before reprocessing.
+    dom::LocalName tagName{};
+    // A LF starting the next token is dropped: after <pre>, <listing> and <textarea>.
+    bool skipNextNewline = false;
     bool stopped = false;
 };
 

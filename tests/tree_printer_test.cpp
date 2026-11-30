@@ -33,7 +33,7 @@ TEST(treePrinterWritesEachKindOfNodeAtItsDepth) {
 |     id="a"
 |     "Hi"
 |     <!--  c  -->
-|     <?x y>
+|     <?x y?>
 )";
     CHECK_EQUAL(dom::printTree(document), expected);
 }

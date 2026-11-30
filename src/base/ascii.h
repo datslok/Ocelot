@@ -69,6 +69,20 @@ constexpr char32_t asciiLower(char32_t codePoint) {
     return isAsciiUpperAlpha(codePoint) ? codePoint - 'A' + 'a' : codePoint;
 }
 
+// ASCII case-insensitive, as the string_view form, on UTF-16 code units (the tokenizer, the tree builder's
+// attribute values): a surrogate is never A to Z, so units compare as code points would.
+constexpr bool equalsIgnoringAsciiCase(std::u16string_view first, std::u16string_view second) {
+    if (first.size() != second.size()) {
+        return false;
+    }
+    for (std::size_t index = 0; index < first.size(); ++index) {
+        if (asciiLower(char32_t{first[index]}) != asciiLower(char32_t{second[index]})) {
+            return false;
+        }
+    }
+    return true;
+}
+
 // https://infra.spec.whatwg.org/#strip-leading-and-trailing-ascii-whitespace
 constexpr std::string_view stripAsciiWhitespace(std::string_view text) {
     while (!text.empty() && isAsciiWhitespace(text.front())) {
