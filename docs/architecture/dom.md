@@ -71,5 +71,6 @@ In `dom_tests.exe` (`testing.md`) and `tests.exe` alike.
 - **`tests/dom_tree_test.cpp`:** appending and inserting before, removing from each place, a removed node keeping its children, moves within and between parents, the refusals, `as<T>()`, attributes by namespace, `appendData`, a 100,000-deep tree freed. Trees are one-letter text nodes, a child list read both ways as `"abc"`.
 - **`tests/node_pool_test.cpp`:** each node destroyed once across three chunks, addresses that never move, an empty pool.
 - **`tests/local_name_table_test.cpp`:** known names and their enumerators, the table sorted, unknown names' ids, a name's text kept as 1000 more arrive, case kept, an id never given refused.
-- **`tests/tree_printer_test.cpp`:** each kind of node at its depth, foreign names and sorted attributes, UTF-8 and unknown names, DOCTYPE identifiers, climbing back up and printing below any node.
+- **`tests/tree_printer_test.cpp`:** each kind of node at its depth, foreign names and sorted attributes, UTF-8 and unknown names, DOCTYPE identifiers, climbing back up and printing below any node, a template's contents before its own children.
+- **`tests/template_contents_test.cpp`:** contents hosted by an HTML template only, one inert document for them all and its own owner, the names table shared.
 - **`tools/test_generate_dom_names.py`:** the generator's reading, refusals, enumerators and output.
