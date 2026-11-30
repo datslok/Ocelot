@@ -3,7 +3,7 @@
 
 #include <cstddef>
 #include <format>
-#include <optional>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -11,8 +11,7 @@
 // html5lib-tests' tokenizer tests (https://github.com/html5lib/html5lib-tests/tree/master/tokenizer), turned into
 // lines by tools/convert_tokenizer_tests.py: each test's input tokenized from its initial state, its tokens and parse
 // errors (code, line, column) compared with the expected ones. Each input is also fed in pieces of 1, 2 and 3 code
-// units (Servo splits its runs too), so a tokenizer that cannot stop and resume anywhere fails. Tests that need what
-// later substeps build (ROADMAP.md) are counted and left out: the CDATA initial state (substep 3c).
+// units (Servo splits its runs too), so a tokenizer that cannot stop and resume anywhere fails.
 
 namespace {
 
@@ -85,8 +84,8 @@ std::string joined(const std::vector<std::string>& lines) {
 // The piece lengths each input is also fed in; 0 is the whole input at once.
 constexpr std::size_t pieceLengths[] = {0, 1, 2, 3};
 
-// tools/convert_tokenizer_tests.py's names for the initial states; none for those later substeps build.
-std::optional<html::State> initialState(std::string_view name) {
+// tools/convert_tokenizer_tests.py's names for the initial states.
+html::State initialState(std::string_view name) {
     if (name == "data") {
         return html::State::data;
     }
@@ -102,7 +101,10 @@ std::optional<html::State> initialState(std::string_view name) {
     if (name == "plaintext") {
         return html::State::plaintext;
     }
-    return std::nullopt;
+    if (name == "cdataSection") {
+        return html::State::cdataSection;
+    }
+    throw std::logic_error("an initial state the converter does not name: " + std::string(name));
 }
 
 } // namespace
@@ -111,16 +113,11 @@ TEST(html5libTokenizerTests) {
     const std::vector<TokenizerTest> tests = readTests(test::readSourceFile(std::string(convertedPath)));
     CHECK_EQUAL(tests.size(), 6820U);
     std::size_t runs = 0;
-    std::size_t waiting = 0;
     for (const TokenizerTest& current : tests) {
         for (const std::string& stateName : current.states) {
-            const std::optional<html::State> state = initialState(stateName);
-            if (!state) {
-                ++waiting;
-                continue;
-            }
             ++runs;
-            const test::TokenizerStart start = {.state = *state, .lastStartTagName = current.lastStartTagName};
+            const test::TokenizerStart start = {.state = initialState(stateName),
+                                                .lastStartTagName = current.lastStartTagName};
             const std::string expected = joined(current.expectedTokens) + joined(current.expectedErrors);
             for (const std::size_t pieceLength : pieceLengths) {
                 const test::TokenizerRun run = test::tokenizeText(current.input, pieceLength, start);
@@ -129,7 +126,5 @@ TEST(html5libTokenizerTests) {
             }
         }
     }
-    // The split between what runs now and what waits for substep 3: both counts change as they land.
-    CHECK_EQUAL(runs + waiting, 7046U);
-    CHECK_EQUAL(runs, 6990U);
+    CHECK_EQUAL(runs, 7046U);
 }

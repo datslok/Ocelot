@@ -289,6 +289,12 @@ void Tokenizer::step(char32_t character) {
         return afterDoctypeSystemIdentifierState(character);
     case State::bogusDoctype:
         return bogusDoctypeState(character);
+    case State::cdataSection:
+        return cdataSectionState(character);
+    case State::cdataSectionBracket:
+        return cdataSectionBracketState(character);
+    case State::cdataSectionEnd:
+        return cdataSectionEndState(character);
     case State::processingInstructionOpen:
         return processingInstructionOpenState(character);
     case State::processingInstructionTarget:
@@ -935,12 +941,14 @@ bool Tokenizer::markupDeclarationOpenState() {
         input.skip(7);
         state = State::doctype;
     } else if (cdata == Lookahead::match) {
-        // CDATA sections open only in foreign content (an adjusted current node outside the HTML namespace): the
-        // tree builder tells, with substep 3. Until then, always HTML content.
         input.skip(7);
-        errorAt(ParseError::cdataInHtmlContent, input.offset() - 1);
-        startComment(u"[CDATA[");
-        state = State::bogusComment;
+        if (cdataAllowed) {
+            state = State::cdataSection;
+        } else {
+            errorAt(ParseError::cdataInHtmlContent, input.offset() - 1);
+            startComment(u"[CDATA[");
+            state = State::bogusComment;
+        }
     } else if (comment == Lookahead::needMore || doctypeWord == Lookahead::needMore || cdata == Lookahead::needMore) {
         return false;
     } else {
@@ -1375,6 +1383,42 @@ void Tokenizer::bogusDoctypeState(char32_t character) {
     } else if (character == endOfFileCharacter) {
         emitCurrentToken();
         emitEndOfFile();
+    }
+}
+
+// 13.2.5.69 https://html.spec.whatwg.org/multipage/parsing.html#cdata-section-state. A NULL is emitted as it is: the
+// tree builder's rules for foreign content, the only place CDATA sections open, handle it.
+void Tokenizer::cdataSectionState(char32_t character) {
+    if (character == ']') {
+        state = State::cdataSectionBracket;
+    } else if (character == endOfFileCharacter) {
+        error(ParseError::eofInCdata);
+        emitEndOfFile();
+    } else {
+        emitCharacter(character);
+    }
+}
+
+// 13.2.5.70 https://html.spec.whatwg.org/multipage/parsing.html#cdata-section-bracket-state
+void Tokenizer::cdataSectionBracketState(char32_t character) {
+    if (character == ']') {
+        state = State::cdataSectionEnd;
+    } else {
+        emitCharacter(']');
+        reconsumeIn(State::cdataSection);
+    }
+}
+
+// 13.2.5.71 https://html.spec.whatwg.org/multipage/parsing.html#cdata-section-end-state
+void Tokenizer::cdataSectionEndState(char32_t character) {
+    if (character == ']') {
+        emitCharacter(']');
+    } else if (character == '>') {
+        state = State::data;
+    } else {
+        emitCharacter(']');
+        emitCharacter(']');
+        reconsumeIn(State::cdataSection);
     }
 }
 

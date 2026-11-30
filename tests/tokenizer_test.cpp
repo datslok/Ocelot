@@ -8,7 +8,7 @@
 
 // The tokenizer beyond html5lib's tests: the same tokens whatever the chunks, waiting for input, the order tokens
 // leave in, duplicate attributes, the end of file, token reuse, error positions far into the input, the last start
-// tag and a script inside an escaped comment.
+// tag, a script inside an escaped comment and a CDATA section.
 
 namespace {
 
@@ -205,4 +205,23 @@ TEST(tokenizerDoubleEscapesScriptInAnyCase) {
     const test::TokenizerRun run = test::tokenizeText(u"<!--<SCRIPT></script>x</script>", 0, start);
     const std::vector<std::string> expected = {"token Character \"<!--<SCRIPT></script>x\"", "token EndTag \"script\""};
     CHECK(run.tokens == expected);
+}
+
+// In foreign content the tree builder allows CDATA sections between tokens (html5lib's tests start inside one, or
+// never allow it): <![CDATA[ then opens one, whose text runs to ]]> with no error, brackets that do not end it kept.
+TEST(tokenizerOpensACdataSectionWhenTheTreeBuilderAllowsIt) {
+    html::Tokenizer tokenizer;
+    std::size_t errors = 0;
+    tokenizer.setErrorReporter([&](html::ParseError, html::SourcePosition) { ++errors; });
+    tokenizer.appendInput(u"<svg><![CDATA[a<b>]]]x]]>c");
+    tokenizer.closeInput();
+    const html::Token* start = tokenizer.nextToken();
+    REQUIRE(start != nullptr);
+    CHECK(start->type == html::TokenType::startTag);
+    tokenizer.setCdataAllowed(true);
+    const html::Token* text = tokenizer.nextToken();
+    REQUIRE(text != nullptr);
+    CHECK(text->type == html::TokenType::character);
+    CHECK(text->data == u"a<b>]]]xc");
+    CHECK_EQUAL(errors, 0U);
 }

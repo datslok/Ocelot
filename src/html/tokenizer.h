@@ -14,7 +14,7 @@
 namespace html {
 
 // The tokenizer's states (https://html.spec.whatwg.org/multipage/parsing.html#tokenization), by the spec's names, in
-// its order. CDATA's arrive with substep 3c (ROADMAP.md).
+// its order.
 enum class State {
     data,
     rcdata,
@@ -84,6 +84,9 @@ enum class State {
     doctypeSystemIdentifierSingleQuoted,
     afterDoctypeSystemIdentifier,
     bogusDoctype,
+    cdataSection,
+    cdataSectionBracket,
+    cdataSectionEnd,
     processingInstructionOpen,
     processingInstructionTarget,
     afterProcessingInstructionTarget,
@@ -130,6 +133,13 @@ public:
     // context element ends RCDATA, RAWTEXT or script data.
     void setLastStartTagName(std::u16string_view name) {
         lastStartTagName = name;
+    }
+
+    // The tree builder's answer to the markup declaration open state's question: whether there is an adjusted current
+    // node outside the HTML namespace (foreign content, SVG or MathML), where <![CDATA[ opens a CDATA section instead
+    // of a bogus comment. Set before each token; html5lib's tests leave it false.
+    void setCdataAllowed(bool allowed) {
+        cdataAllowed = allowed;
     }
 
     // Parse errors are reported only when someone listens: positions are counted only then.
@@ -233,6 +243,9 @@ private:
     void betweenDoctypePublicAndSystemIdentifiersState(char32_t character);
     void afterDoctypeSystemIdentifierState(char32_t character);
     void bogusDoctypeState(char32_t character);
+    void cdataSectionState(char32_t character);
+    void cdataSectionBracketState(char32_t character);
+    void cdataSectionEndState(char32_t character);
     void processingInstructionOpenState(char32_t character);
     void processingInstructionTargetState(char32_t character);
     void afterProcessingInstructionTargetState(char32_t character);
@@ -277,6 +290,7 @@ private:
 
     std::u16string temporaryBuffer;
     std::u16string lastStartTagName;
+    bool cdataAllowed = false;
     // Where the processing instruction token was created, where its end-of-file error is placed.
     std::size_t processingInstructionStart = 0;
 
