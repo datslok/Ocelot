@@ -26,4 +26,17 @@ bool causesFosterParenting(const dom::Element& element);
 // h1 to h6.
 bool isHeadingName(dom::LocalName localName);
 
+// https://html.spec.whatwg.org/multipage/parsing.html#mathml-text-integration-point: MathML mi, mo, mn, ms, mtext.
+bool isMathmlTextIntegrationPoint(const dom::Element& element);
+
+// https://html.spec.whatwg.org/multipage/parsing.html#html-integration-point: SVG foreignObject, desc and title, and
+// MathML annotation-xml with an encoding of text/html or application/xhtml+xml. The spec reads the encoding from the
+// element's start tag, whose attributes the parser's element holds unchanged.
+bool isHtmlIntegrationPoint(const dom::Element& element);
+
+// The foreign content rules' breakout start tags
+// (https://html.spec.whatwg.org/multipage/parsing.html#parsing-main-inforeign): the 44 names, and font when it has
+// a color, face or size attribute, given by its token's attribute names.
+bool isForeignBreakoutStartTag(dom::LocalName localName, bool fontHasColorFaceOrSize);
+
 } // namespace html

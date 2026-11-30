@@ -1,5 +1,7 @@
 #include "html/element_categories.h"
 
+#include "base/ascii.h"
+
 namespace html {
 
 namespace {
@@ -167,6 +169,79 @@ bool causesFosterParenting(const dom::Element& element) {
 bool isHeadingName(LocalName localName) {
     return localName == LocalName::h1 || localName == LocalName::h2 || localName == LocalName::h3 ||
            localName == LocalName::h4 || localName == LocalName::h5 || localName == LocalName::h6;
+}
+
+bool isMathmlTextIntegrationPoint(const dom::Element& element) {
+    if (element.namespaceUri() != dom::Namespace::mathml) {
+        return false;
+    }
+    const LocalName localName = element.localName();
+    return localName == LocalName::mi || localName == LocalName::mo || localName == LocalName::mn ||
+           localName == LocalName::ms || localName == LocalName::mtext;
+}
+
+bool isHtmlIntegrationPoint(const dom::Element& element) {
+    if (element.is(dom::Namespace::mathml, LocalName::annotationXml)) {
+        const dom::Attribute* encoding = element.findAttribute(dom::Namespace::none, LocalName::encoding);
+        return encoding != nullptr && (base::equalsIgnoringAsciiCase(encoding->value, u"text/html") ||
+                                       base::equalsIgnoringAsciiCase(encoding->value, u"application/xhtml+xml"));
+    }
+    return element.is(dom::Namespace::svg, LocalName::foreignObject) ||
+           element.is(dom::Namespace::svg, LocalName::desc) || element.is(dom::Namespace::svg, LocalName::title);
+}
+
+bool isForeignBreakoutStartTag(LocalName localName, bool fontHasColorFaceOrSize) {
+    switch (localName) {
+    case LocalName::b:
+    case LocalName::big:
+    case LocalName::blockquote:
+    case LocalName::body:
+    case LocalName::br:
+    case LocalName::center:
+    case LocalName::code:
+    case LocalName::dd:
+    case LocalName::div:
+    case LocalName::dl:
+    case LocalName::dt:
+    case LocalName::em:
+    case LocalName::embed:
+    case LocalName::h1:
+    case LocalName::h2:
+    case LocalName::h3:
+    case LocalName::h4:
+    case LocalName::h5:
+    case LocalName::h6:
+    case LocalName::head:
+    case LocalName::hr:
+    case LocalName::i:
+    case LocalName::img:
+    case LocalName::li:
+    case LocalName::listing:
+    case LocalName::menu:
+    case LocalName::meta:
+    case LocalName::nobr:
+    case LocalName::ol:
+    case LocalName::p:
+    case LocalName::pre:
+    case LocalName::ruby:
+    case LocalName::s:
+    case LocalName::small:
+    case LocalName::span:
+    case LocalName::strong:
+    case LocalName::strike:
+    case LocalName::sub:
+    case LocalName::sup:
+    case LocalName::table:
+    case LocalName::tt:
+    case LocalName::u:
+    case LocalName::ul:
+    case LocalName::var:
+        return true;
+    case LocalName::font:
+        return fontHasColorFaceOrSize;
+    default:
+        return false;
+    }
 }
 
 } // namespace html

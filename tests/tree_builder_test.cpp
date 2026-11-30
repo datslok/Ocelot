@@ -1679,3 +1679,249 @@ TEST(treeBuilderReconstructsFormattingBeforeSvg) {
 |       <svg svg>
 )");
 }
+
+// Foreign content: text and elements inside svg stay there until its end tag; the tag's end closes it by name.
+TEST(treeBuilderKeepsContentInsideSvg) {
+    CHECK_EQUAL(tree(u"<svg><g>a</g></svg>b"), R"(| <html>
+|   <head>
+|   <body>
+|     <svg svg>
+|       <svg g>
+|         "a"
+|     "b"
+)");
+}
+
+// In foreign content a NUL becomes U+FFFD, where in body drops it.
+TEST(treeBuilderReplacesNulInForeignContent) {
+    std::u16string text = u"<svg>a";
+    text += char16_t{0};
+    text += u"b";
+    CHECK_EQUAL(tree(text), "| <html>\n|   <head>\n|   <body>\n|     <svg svg>\n|       \"a\xEF\xBF\xBD" "b\"\n");
+}
+
+// Characters other than whitespace and NUL set frameset-ok to "not ok": a frameset after them is ignored.
+TEST(treeBuilderForeignCharactersAndFramesetOk) {
+    std::u16string nul = u"<svg> ";
+    nul += char16_t{0};
+    nul += u"</svg><frameset>";
+    CHECK_EQUAL(tree(nul), R"(| <html>
+|   <head>
+|   <frameset>
+)");
+    CHECK_EQUAL(tree(u"<svg>x</svg><frameset>"), R"(| <html>
+|   <head>
+|   <body>
+|     <svg svg>
+|       "x"
+)");
+}
+
+// Comments and processing instructions are inserted, a DOCTYPE ignored.
+TEST(treeBuilderInsertsCommentsInForeignContent) {
+    CHECK_EQUAL(tree(u"<svg><!--c--><!doctype html><?p d?>"), R"(| <html>
+|   <head>
+|   <body>
+|     <svg svg>
+|       <!-- c -->
+|       <?p d?>
+)");
+}
+
+// The breakout tags pop to HTML content and go to the insertion mode; font only with color, face or size.
+TEST(treeBuilderBreaksOutOfForeignContent) {
+    CHECK_EQUAL(tree(u"<svg><g><p>x"), R"(| <html>
+|   <head>
+|   <body>
+|     <svg svg>
+|       <svg g>
+|     <p>
+|       "x"
+)");
+    CHECK_EQUAL(tree(u"<svg><font><font size=1>"), R"(| <html>
+|   <head>
+|   <body>
+|     <svg svg>
+|       <svg font>
+|     <font>
+|       size="1"
+)");
+    CHECK_EQUAL(tree(u"<svg><g></p>x"), R"(| <html>
+|   <head>
+|   <body>
+|     <svg svg>
+|       <svg g>
+|     <p>
+|     "x"
+)");
+}
+
+// Any other start tag: an element in the adjusted current node's namespace, SVG's names given back their case.
+TEST(treeBuilderAdjustsSvgTagNames) {
+    CHECK_EQUAL(tree(u"<svg><clippath><lineargradient>"), R"(| <html>
+|   <head>
+|   <body>
+|     <svg svg>
+|       <svg clipPath>
+|         <svg linearGradient>
+)");
+    CHECK_EQUAL(tree(u"<math><clippath viewbox=a definitionurl=b>"), R"(| <html>
+|   <head>
+|   <body>
+|     <math math>
+|       <math clippath>
+|         definitionURL="b"
+|         viewbox="a"
+)");
+}
+
+// Self-closing pops at once; an SVG script's end tag pops it, its text never script data.
+TEST(treeBuilderPopsSelfClosingForeignElements) {
+    CHECK_EQUAL(tree(u"<svg><g/><script/>a<script>b<c></script>d"), R"(| <html>
+|   <head>
+|   <body>
+|     <svg svg>
+|       <svg g>
+|       <svg script>
+|       "a"
+|       <svg script>
+|         "b"
+|         <svg c>
+|       "d"
+)");
+}
+
+// Any other end tag: matched by name ignoring case down the stack; an HTML element there hands it to the mode.
+TEST(treeBuilderEndsForeignElementsByName) {
+    CHECK_EQUAL(tree(u"<svg><clipPath><g></clippath>x"), R"(| <html>
+|   <head>
+|   <body>
+|     <svg svg>
+|       <svg clipPath>
+|         <svg g>
+|       "x"
+)");
+    CHECK_EQUAL(tree(u"<div><svg><g></div>x"), R"(| <html>
+|   <head>
+|   <body>
+|     <div>
+|       <svg svg>
+|         <svg g>
+|     "x"
+)");
+}
+
+// Integration points: HTML resumes in SVG's foreignObject, desc and title and in a MathML text integration point
+// (but for mglyph and malignmark), and in annotation-xml only with an HTML encoding, where an svg is SVG again.
+TEST(treeBuilderResumesHtmlAtIntegrationPoints) {
+    CHECK_EQUAL(tree(u"<svg><desc><b>x</b><g>"), R"(| <html>
+|   <head>
+|   <body>
+|     <svg svg>
+|       <svg desc>
+|         <b>
+|           "x"
+|         <g>
+)");
+    CHECK_EQUAL(tree(u"<math><mi><b>x</b><mglyph>"), R"(| <html>
+|   <head>
+|   <body>
+|     <math math>
+|       <math mi>
+|         <b>
+|           "x"
+|         <math mglyph>
+)");
+    CHECK_EQUAL(tree(u"<math><annotation-xml encoding=TEXT/HTML><b>x</b></annotation-xml><annotation-xml><svg>"),
+                R"(| <html>
+|   <head>
+|   <body>
+|     <math math>
+|       <math annotation-xml>
+|         encoding="TEXT/HTML"
+|         <b>
+|           "x"
+|       <math annotation-xml>
+|         <svg svg>
+)");
+    CHECK_EQUAL(tree(u"<math><annotation-xml><b>"), R"(| <html>
+|   <head>
+|   <body>
+|     <math math>
+|       <math annotation-xml>
+|     <b>
+)");
+}
+
+// The tokenizer opens a CDATA section only in foreign content; in HTML the same text is a bogus comment.
+TEST(treeBuilderAllowsCdataOnlyInForeignContent) {
+    CHECK_EQUAL(tree(u"<svg><![CDATA[a<b]]></svg><![CDATA[c]]>"), R"(| <html>
+|   <head>
+|   <body>
+|     <svg svg>
+|       "a<b"
+|     <!-- [CDATA[c]] -->
+)");
+}
+
+// A breakout pops only to an integration point: the p stays in the desc or the mi.
+TEST(treeBuilderBreaksOutToAnIntegrationPoint) {
+    CHECK_EQUAL(tree(u"<svg><desc><svg><p>"), R"(| <html>
+|   <head>
+|   <body>
+|     <svg svg>
+|       <svg desc>
+|         <svg svg>
+|         <p>
+)");
+    CHECK_EQUAL(tree(u"<math><mi><svg><p>"), R"(| <html>
+|   <head>
+|   <body>
+|     <math math>
+|       <math mi>
+|         <svg svg>
+|         <p>
+)");
+}
+
+// The end tag's walk stops at an HTML element, even with a match above it: in body then ignores the g.
+TEST(treeBuilderEndTagWalkStopsAtHtml) {
+    CHECK_EQUAL(tree(u"<svg><g><foreignObject><div><svg></g>x"), R"(| <html>
+|   <head>
+|   <body>
+|     <svg svg>
+|       <svg g>
+|         <svg foreignObject>
+|           <div>
+|             <svg svg>
+|               "x"
+)");
+}
+
+// Characters at an integration point go to the insertion mode, so in body drops their NUL; application/xhtml+xml
+// makes annotation-xml one too.
+TEST(treeBuilderCharactersAtIntegrationPoints) {
+    for (std::u16string_view start :
+         {u"<math><mi>", u"<svg><desc>", u"<math><annotation-xml encoding=application/xhtml+xml>"}) {
+        std::u16string text(start);
+        text += u"a";
+        text += char16_t{0};
+        text += u"b";
+        const std::string printed = tree(text);
+        CHECK(printed.find("\"ab\"") != std::string::npos);
+    }
+}
+
+// Each of the 44 breakout start tags leaves SVG for HTML; a tag not among them stays an SVG element.
+TEST(treeBuilderBreaksOutForEveryBreakoutTag) {
+    for (std::string_view name :
+         {"b",     "big",   "blockquote", "body",   "br",   "center", "code",  "dd", "dl",   "dt",   "div",
+          "em",    "embed", "h1",         "h2",     "h3",   "h4",     "h5",    "h6", "head", "hr",   "i",
+          "img",   "li",    "listing",    "menu",   "meta", "nobr",   "ol",    "p",  "pre",  "ruby", "s",
+          "small", "span",  "strong",     "strike", "sub",  "sup",    "table", "tt", "u",    "ul",   "var"}) {
+        const std::u16string text = u"<svg><" + std::u16string(name.begin(), name.end()) + u">";
+        const std::string inSvg = "<svg " + std::string(name) + ">";
+        CHECK(tree(text).find(inSvg) == std::string::npos);
+    }
+    CHECK(tree(u"<svg><a>").find("<svg a>") != std::string::npos);
+}

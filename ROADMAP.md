@@ -90,9 +90,9 @@ Milestone: every html5lib tree-construction test (now kept in WPT) passing; a DO
       - [x] 1. The DOM's connected, inserting a fragment, cloning a subtree (a template's contents too), replace all
       - [x] 2. Element steps from insert, remove and attribute appends; option and select: nearest select, selectedness
       - [x] 3. `selectedcontent`: post-connection, children parsed, a microtask queue, disabledness, the copy; 8 WPT runs
-  - [ ] 6. Foreign content: SVG and MathML, the adjustment tables, the tokenizer's CDATA flag: [research](docs/research/FOREIGN_CONTENT.md)
+  - [x] 6. Foreign content: SVG and MathML, the adjustment tables, the tokenizer's CDATA flag: [research](docs/research/FOREIGN_CONTENT.md)
     - [x] a. In body's `<math>` and `<svg>`: the SVG, MathML and foreign attribute tables, self-closing
-    - [ ] b. The dispatcher, integration points, the foreign rules, the SVG tag name table, the CDATA flag
+    - [x] b. The dispatcher, integration points, the foreign rules, the SVG tag name table, the CDATA flag
   - [ ] 7. Fragment parsing, the depth limit of 512: all 1967 tests without JS passing
 - [ ] A late `<meta charset>`: switch decoders when the bytes read so far mean the same, else keep it and warn
 - [ ] `--headless <file> --dump dom`: a page's DOM without a window

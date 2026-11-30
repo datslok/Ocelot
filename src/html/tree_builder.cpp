@@ -20,7 +20,12 @@ bool TreeBuilder::run() {
             if (dropNewline && characters.starts_with(u'\n')) {
                 characters.remove_prefix(1);
             }
-            processCharacters(characters);
+            if (usesInsertionMode(TokenType::character)) {
+                processCharacters(characters);
+            } else {
+                foreignContentCharacters(characters);
+            }
+            updateCdataAllowed();
             continue;
         }
         // https://html.spec.whatwg.org/multipage/parsing.html#tree-construction: pending text is flushed before any
@@ -29,7 +34,12 @@ bool TreeBuilder::run() {
         if (token->type == TokenType::startTag || token->type == TokenType::endTag) {
             tagName = document.localNames().intern(token->name);
         }
-        processToken(*token);
+        if (usesInsertionMode(token->type)) {
+            processToken(*token);
+        } else {
+            foreignContent(*token);
+        }
+        updateCdataAllowed();
     }
     return true;
 }

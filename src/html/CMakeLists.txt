@@ -39,6 +39,7 @@ add_library(html STATIC
     tree_builder_table_modes.cpp
     tree_builder_frameset_modes.cpp
     tree_builder_template_mode.cpp
+    tree_builder_foreign_content.cpp
 )
 target_include_directories(html PUBLIC ${GENERATED})
 target_link_libraries(html PUBLIC

@@ -78,11 +78,31 @@ private:
 
     using Attributes = std::span<const Attribute>;
 
-    // The tree construction dispatcher, for HTML content only until foreign content comes. A run of characters is
-    // handled as one, since the tokenizer joins them: modes that treat whitespace apart split off its leading
-    // whitespace and reprocess the rest.
+    // https://html.spec.whatwg.org/multipage/parsing.html#tree-construction-dispatcher: whether a token of this type
+    // (its tag the current tagName) goes to the current insertion mode, else to the foreign content rules
+    // (tree_builder_foreign_content.cpp).
+    bool usesInsertionMode(TokenType type) const;
+    // https://html.spec.whatwg.org/multipage/parsing.html#adjusted-current-node: the current node until fragment
+    // parsing brings a context element; null while the stack is empty.
+    dom::Element* adjustedCurrentNode() const;
+
+    // A token by the rules of the current insertion mode in HTML content, where the modes and the foreign rules
+    // reprocess it. A run of characters is handled as one, since the tokenizer joins them: modes that treat
+    // whitespace apart split off its leading whitespace and reprocess the rest.
     void processToken(const Token& token);
     void processCharacters(std::u16string_view characters);
+
+    // https://html.spec.whatwg.org/multipage/parsing.html#parsing-main-inforeign
+    void foreignContent(const Token& token);
+    void foreignContentCharacters(std::u16string_view characters);
+    void foreignContentStartTag(const Token& token);
+    void foreignContentEndTag(const Token& token);
+    // The breakout's pop: to a MathML text integration point, an HTML integration point or an HTML element.
+    void popToHtmlContent();
+    // The tokenizer's question at <![CDATA[
+    // (https://html.spec.whatwg.org/multipage/parsing.html#markup-declaration-open-state): whether there is an adjusted
+    // current node outside the HTML namespace, answered after each token, before the tokenizer reads on.
+    void updateCdataAllowed();
     // The length of the run's leading "U+0009 CHARACTER TABULATION, U+000A LINE FEED (LF), U+000C FORM FEED (FF),
     // U+000D CARRIAGE RETURN (CR), or U+0020 SPACE", which many modes treat apart from other characters.
     static std::size_t leadingWhitespace(std::u16string_view characters);
