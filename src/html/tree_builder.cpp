@@ -51,6 +51,10 @@ void TreeBuilder::processToken(const Token& token) {
         return inBody(token);
     case InsertionMode::text:
         return text(token);
+    case InsertionMode::inTable:
+        return inTable(token);
+    case InsertionMode::inTableText:
+        return inTableText(token);
     case InsertionMode::afterBody:
         return afterBody(token);
     case InsertionMode::afterAfterBody:
@@ -79,6 +83,10 @@ void TreeBuilder::processCharacters(std::u16string_view characters) {
         return inBodyCharacters(characters);
     case InsertionMode::text:
         return insertCharacters(characters);
+    case InsertionMode::inTable:
+        return inTableCharacters(characters);
+    case InsertionMode::inTableText:
+        return inTableTextCharacters(characters);
     case InsertionMode::afterBody:
         return afterBodyCharacters(characters);
     case InsertionMode::afterAfterBody:

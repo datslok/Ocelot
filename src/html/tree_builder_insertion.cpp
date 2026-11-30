@@ -1,5 +1,7 @@
 #include "html/tree_builder.h"
 
+#include "html/element_categories.h"
+
 // https://html.spec.whatwg.org/multipage/parsing.html#creating-and-inserting-nodes. The spec's steps for the
 // sanitizer, custom elements, speculative parsing, the insertion target redirection map (fragments and the
 // sanitizer) and fragment parser aborts are left out: none of them exists before JS and fragment parsing, so each
@@ -19,12 +21,33 @@ bool TreeBuilder::isDocumentWithElementChild(const dom::Node& node) {
     return false;
 }
 
-// Foster parenting (step 3) comes with tables and template contents (steps 4 to 7) with templates: ROADMAP.md's tree
-// builder substeps 4 and 5.
+// Template contents (steps 4 to 8) come with templates: ROADMAP.md's tree builder substep 5.
 TreeBuilder::InsertionLocation TreeBuilder::appropriatePlaceForInserting(dom::Node* overrideTarget) const {
     // Steps 1 and 2.
     dom::Node* targetParent = overrideTarget != nullptr ? overrideTarget : &openElements.currentNode();
-    return {.parent = targetParent, .referenceChild = nullptr};
+    // Step 3: misnested content in a table goes before the table instead.
+    const dom::Element* targetElement = targetParent->as<dom::Element>();
+    if (!fosterParenting || targetElement == nullptr || !causesFosterParenting(*targetElement)) {
+        return {.parent = targetParent, .referenceChild = nullptr};
+    }
+    // Steps 3.1 and 3.2.
+    std::size_t index = openElements.size();
+    while (index > 0 && !isHtml(openElements.at(index - 1), dom::LocalName::template_) &&
+           !isHtml(openElements.at(index - 1), dom::LocalName::table)) {
+        --index;
+    }
+    if (index == 0) {
+        return {.parent = &openElements.at(0), .referenceChild = nullptr};
+    }
+    // Steps 3.3 to 3.5.
+    dom::Element& lastTemplateOrTable = openElements.at(index - 1);
+    if (isHtml(lastTemplateOrTable, dom::LocalName::template_)) {
+        return {.parent = &lastTemplateOrTable, .referenceChild = nullptr};
+    }
+    if (lastTemplateOrTable.parent() != nullptr) {
+        return {.parent = lastTemplateOrTable.parent(), .referenceChild = &lastTemplateOrTable};
+    }
+    return {.parent = &openElements.at(index - 2), .referenceChild = nullptr};
 }
 
 // The location given, else the appropriate place for inserting a node: computed only when needed, since it reads the

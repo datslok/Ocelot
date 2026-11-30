@@ -35,6 +35,7 @@ add_library(html STATIC
     tree_builder_head_modes.cpp
     tree_builder_body_modes.cpp
     tree_builder_adoption_agency.cpp
+    tree_builder_table_modes.cpp
 )
 target_include_directories(html PUBLIC ${GENERATED})
 target_link_libraries(html PUBLIC

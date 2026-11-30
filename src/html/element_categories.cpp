@@ -155,6 +155,15 @@ bool hasImpliedEndTagThoroughly(const dom::Element& element) {
     }
 }
 
+bool causesFosterParenting(const dom::Element& element) {
+    if (element.namespaceUri() != dom::Namespace::html) {
+        return false;
+    }
+    const LocalName localName = element.localName();
+    return localName == LocalName::table || localName == LocalName::tbody || localName == LocalName::tfoot ||
+           localName == LocalName::thead || localName == LocalName::tr;
+}
+
 bool isHeadingName(LocalName localName) {
     return localName == LocalName::h1 || localName == LocalName::h2 || localName == LocalName::h3 ||
            localName == LocalName::h4 || localName == LocalName::h5 || localName == LocalName::h6;

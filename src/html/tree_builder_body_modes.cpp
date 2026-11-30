@@ -11,8 +11,8 @@
 // The "in body", "text", "after body" and "after after body" insertion modes
 // (https://html.spec.whatwg.org/multipage/parsing.html#parsing-main-inbody and the rest), each entry in the spec's
 // order. Parse errors are not reported yet, as in tree_builder_head_modes.cpp. The entries that need what later
-// substeps of ROADMAP.md's tree builder bring are handled as "any other" tag until then: table (substep 4), frameset
-// (5), math and svg (6). The adoption agency is in tree_builder_adoption_agency.cpp.
+// substeps of ROADMAP.md's tree builder bring are handled as "any other" tag until then: frameset (substep 5), math
+// and svg (6). The adoption agency is in tree_builder_adoption_agency.cpp.
 
 namespace html {
 
@@ -24,14 +24,13 @@ bool isWhitespace(char16_t character) {
     return base::isAsciiWhitespace(char32_t{character});
 }
 
-// The type attribute is an ASCII case-insensitive match for "hidden".
-bool isHiddenInput(const Token& token) {
+} // namespace
+
+bool TreeBuilder::isHiddenInput(const Token& token) {
     return std::ranges::any_of(token.attributes, [](const Attribute& attribute) {
         return attribute.name == u"type" && base::equalsIgnoringAsciiCase(attribute.value, u"hidden");
     });
 }
-
-} // namespace
 
 // https://html.spec.whatwg.org/multipage/parsing.html#parsing-main-inbody
 void TreeBuilder::inBody(const Token& token) {
@@ -201,6 +200,14 @@ void TreeBuilder::inBodyStartTag(const Token& token) {
         insertHtmlElement(tagName, token.attributes);
         activeFormattingElements.pushMarker();
         framesetOk = false;
+        return;
+    case LocalName::table:
+        if (document.mode() != dom::DocumentMode::quirks) {
+            closePElementInButtonScope();
+        }
+        insertHtmlElement(tagName, token.attributes);
+        framesetOk = false;
+        insertionMode = InsertionMode::inTable;
         return;
     case LocalName::area:
     case LocalName::br:

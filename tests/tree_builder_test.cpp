@@ -595,3 +595,158 @@ TEST(treeBuilderPutsTheCopyAtTheBookmark) {
 |         "x"
 )");
 }
+
+// In no-quirks mode a table closes an open p; in quirks mode it nests inside.
+TEST(treeBuilderClosesAPBeforeATableUnlessQuirks) {
+    CHECK_EQUAL(tree(u"<!DOCTYPE html><p><table>"),
+                R"(| <!DOCTYPE html>
+| <html>
+|   <head>
+|   <body>
+|     <p>
+|     <table>
+)");
+    CHECK_EQUAL(tree(u"<p><table>"), R"(| <html>
+|   <head>
+|   <body>
+|     <p>
+|       <table>
+)");
+}
+
+// Text in a table goes before it, the whole run when any of it is not whitespace, NULs dropped; whitespace alone stays.
+TEST(treeBuilderFosterParentsTextInATable) {
+    CHECK_EQUAL(tree(u"<table>x</table>"), R"(| <html>
+|   <head>
+|   <body>
+|     "x"
+|     <table>
+)");
+    CHECK_EQUAL(tree(u"<table> x </table>"), R"(| <html>
+|   <head>
+|   <body>
+|     " x "
+|     <table>
+)");
+    CHECK_EQUAL(tree(u"<table> </table>"), R"(| <html>
+|   <head>
+|   <body>
+|     <table>
+|       " "
+)");
+    // Foster parenting ends with the token: after an element or text sent before the table, whitespace and comments
+    // stay in it.
+    CHECK_EQUAL(tree(u"<table><div></div> </table>"), R"(| <html>
+|   <head>
+|   <body>
+|     <div>
+|     <table>
+|       " "
+)");
+    CHECK_EQUAL(tree(u"<table>x<!--c--> </table>"), R"(| <html>
+|   <head>
+|   <body>
+|     "x"
+|     <table>
+|       <!-- c -->
+|       " "
+)");
+    // Without its NUL the run is whitespace, so it stays.
+    CHECK_EQUAL(tree(std::u16string_view(u"<table>\0 ", 9)),
+                R"(| <html>
+|   <head>
+|   <body>
+|     <table>
+|       " "
+)");
+}
+
+// Elements in a table go before it too, and a formatting element closed by the table's end reopens after it.
+TEST(treeBuilderFosterParentsElementsInATable) {
+    CHECK_EQUAL(tree(u"<table><div>1</div></table>"),
+                R"(| <html>
+|   <head>
+|   <body>
+|     <div>
+|       "1"
+|     <table>
+)");
+    CHECK_EQUAL(tree(u"<table><b>1</table>2"),
+                R"(| <html>
+|   <head>
+|   <body>
+|     <b>
+|       "1"
+|     <table>
+|     <b>
+|       "2"
+)");
+}
+
+// A table inside a table closes the first; after a table's end tag, text is the body's again.
+TEST(treeBuilderEndsATableAtAnotherTableOrItsEndTag) {
+    CHECK_EQUAL(tree(u"<table><table>x"),
+                R"(| <html>
+|   <head>
+|   <body>
+|     <table>
+|     "x"
+|     <table>
+)");
+    CHECK_EQUAL(tree(u"<table></table>x"), R"(| <html>
+|   <head>
+|   <body>
+|     <table>
+|     "x"
+)");
+    // Back in body, a second table opens; in table would ignore it.
+    CHECK_EQUAL(tree(u"<table></table><table>"), R"(| <html>
+|   <head>
+|   <body>
+|     <table>
+|     <table>
+)");
+}
+
+// A hidden input and a form stay in the table, empty; other inputs and the form's text go before it.
+TEST(treeBuilderKeepsHiddenInputsAndFormsInATable) {
+    CHECK_EQUAL(tree(u"<table><input type=HIDDEN><input>"),
+                R"(| <html>
+|   <head>
+|   <body>
+|     <input>
+|     <table>
+|       <input>
+|         type="HIDDEN"
+)");
+    CHECK_EQUAL(tree(u"<table><form>x"),
+                R"(| <html>
+|   <head>
+|   <body>
+|     "x"
+|     <table>
+|       <form>
+)");
+}
+
+// Style, script, comments and processing instructions stay in the table.
+TEST(treeBuilderKeepsScriptsAndCommentsInATable) {
+    CHECK_EQUAL(tree(u"<table><style>a</style><script>b</script>"),
+                R"(| <html>
+|   <head>
+|   <body>
+|     <table>
+|       <style>
+|         "a"
+|       <script>
+|         "b"
+)");
+    CHECK_EQUAL(tree(u"<table><!--c--><?p d?>"),
+                R"(| <html>
+|   <head>
+|   <body>
+|     <table>
+|       <!-- c -->
+|       <?p d?>
+)");
+}

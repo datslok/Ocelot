@@ -46,6 +46,8 @@ private:
         afterHead,
         inBody,
         text,
+        inTable,
+        inTableText,
         afterBody,
         afterAfterBody,
     };
@@ -111,6 +113,12 @@ private:
     void runAdoptionAgency();
     void adoptIntoFurthestBlock(dom::Element& formattingElement, dom::Element& furthestBlock);
     void text(const Token& token);
+    void inTable(const Token& token);
+    void inTableCharacters(std::u16string_view characters);
+    void inTableAnythingElse(const Token& token);
+    void inTableAnythingElseCharacters(std::u16string_view characters);
+    void inTableText(const Token& token);
+    void inTableTextCharacters(std::u16string_view characters);
     void afterBody(const Token& token);
     void afterBodyCharacters(std::u16string_view characters);
     void afterAfterBody(const Token& token);
@@ -131,6 +139,8 @@ private:
     void appendMissingAttributes(dom::Element& element, Attributes attributes);
     // "Is a Document node and has an element child", which no insertion may add a second element to.
     static bool isDocumentWithElementChild(const dom::Node& node);
+    // An input start tag whose type attribute is an ASCII case-insensitive match for "hidden".
+    static bool isHiddenInput(const Token& token);
 
     // https://html.spec.whatwg.org/multipage/parsing.html#generic-raw-text-element-parsing-algorithm and the RCDATA
     // one: which is the tokenizer state.
@@ -144,6 +154,8 @@ private:
     void closePElementInButtonScope();
     // https://html.spec.whatwg.org/multipage/parsing.html#reconstruct-the-active-formatting-elements
     void reconstructActiveFormattingElements();
+    // https://html.spec.whatwg.org/multipage/parsing.html#reset-the-insertion-mode-appropriately
+    void resetInsertionModeAppropriately();
     // https://html.spec.whatwg.org/multipage/parsing.html#parsing-template-contents
     bool parsingTemplateContents() const;
     // https://html.spec.whatwg.org/multipage/parsing.html#stop-parsing
@@ -160,6 +172,11 @@ private:
     dom::Element* headElement = nullptr;
     dom::Element* formElement = nullptr;
     bool framesetOk = true;
+    // https://html.spec.whatwg.org/multipage/parsing.html#foster-parent: set only while in table hands a token to in
+    // body.
+    bool fosterParenting = false;
+    // https://html.spec.whatwg.org/multipage/parsing.html#concept-pending-table-char-tokens, as one run.
+    std::u16string pendingTableCharacters;
     std::optional<PendingText> pendingText;
     // The tag token's name as an id, looked up once per token; "image" sets it to img before reprocessing.
     dom::LocalName tagName{};
