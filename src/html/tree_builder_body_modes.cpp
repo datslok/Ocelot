@@ -339,6 +339,16 @@ void TreeBuilder::inBodyStartTag(const Token& token) {
         }
         insertHtmlElement(tagName, token.attributes);
         return;
+    case LocalName::math:
+    case LocalName::svg:
+        // The math and svg entries: their attributes are adjusted as the element is made (attributeFor).
+        reconstructActiveFormattingElements();
+        insertForeignElement(tagName, token.attributes,
+                             tagName == LocalName::math ? dom::Namespace::mathml : dom::Namespace::svg);
+        if (token.selfClosing) {
+            openElements.pop();
+        }
+        return;
     case LocalName::caption:
     case LocalName::col:
     case LocalName::colgroup:

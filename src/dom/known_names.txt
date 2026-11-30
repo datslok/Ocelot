@@ -444,7 +444,8 @@ onvolumechange
 onwaiting
 onwheel
 
-# Attributes the tree construction rules read, and the local names of its foreign attribute adjustment table
+# Attributes the tree construction rules read, and the prefixes and local names of its foreign attribute adjustment
+# table
 encoding
 face
 actuate
@@ -453,6 +454,7 @@ role
 show
 space
 xlink
+xml
 xmlns
 
 # The camel-case forms of the spec's SVG and MathML attribute adjustment tables, and the common SVG attributes

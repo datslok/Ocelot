@@ -165,6 +165,8 @@ private:
                                         dom::Node& intendedParent);
     void insertElementAt(dom::Element& element, std::optional<InsertionLocation> overrideLocation = std::nullopt);
     dom::Element& insertForeignElement(dom::LocalName localName, Attributes attributes, dom::Namespace namespaceUri);
+    static dom::Attribute attributeFor(const Attribute& attribute, dom::Namespace namespaceUri,
+                                       dom::LocalNameTable& names);
     dom::Element& insertHtmlElement(dom::LocalName localName, Attributes attributes = {});
     void insertCharacters(std::u16string_view data);
     void flushPendingText();

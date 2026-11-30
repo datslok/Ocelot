@@ -78,7 +78,7 @@ The HTML spec's microtask queue for one page, shared by its document and the ine
 
 ## Names (`dom/local_name_table.h`, `src/dom/known_names.txt`)
 
-- **The known names:** `src/dom/known_names.txt` lists 514 local names: the HTML spec's element and attribute indexes, its event handler attributes, the obsolete, MathML and SVG elements the tree construction rules name, the camel-case forms of its SVG and MathML adjustment tables, the foreign attributes' local names and the common SVG shapes and attributes. Tags and attributes share one list, so `title` has one id.
+- **The known names:** `src/dom/known_names.txt` lists 515 local names: the HTML spec's element and attribute indexes, its event handler attributes, the obsolete, MathML and SVG elements the tree construction rules name, the camel-case forms of its SVG and MathML adjustment tables, the foreign attributes' prefixes and local names and the common SVG shapes and attributes. Tags and attributes share one list, so `title` has one id.
 - **Generated:** `tools/generate_dom_names.py` writes `build/<preset>/generated/dom/known_names.h` and `.cpp` at build time: `enum class LocalName`, one enumerator per name (dashes to camel case, `acceptCharset`; a C++ keyword gets an underscore, `template_`), and `knownLocalNames`, sorted by UTF-16 code units, each name at its enumerator's position. It refuses anything but ASCII letters, digits and inner dashes, and two names with one enumerator.
 - **A document's table** (`LocalNameTable`, in each Document): a known name's id is its position, found by a binary search; a name not listed gets the next id past them the first time the document meets it, kept in a deque so its text never moves, found again by a hash map. Per document, so a page making up names grows only its own memory, freed with it. Moving a node to another document will re-intern its names (with JS).
 - **Comparing ids:** the tree builder's rules compare `LocalName` values and namespaces (`element.is(Namespace::html, LocalName::p)`), never strings.
@@ -102,7 +102,7 @@ The nodes still to print wait on a stack, not in recursion, so no depth overflow
 ## Cost
 
 - **Per node** (measured, 64-bit): 56 bytes for the links, type and document; an element 88 plus 48 per attribute and the value's text, a text node 88 plus its text past 7 characters (libstdc++ keeps shorter strings inside). About 150 KB for a median page of 594 elements.
-- **Per name:** a binary search over 514 names, at most 10 comparisons; an unknown name, one hash lookup.
+- **Per name:** a binary search over 515 names, at most 10 comparisons; an unknown name, one hash lookup.
 - **Per template:** a fragment of 64 bytes and its map entry; the inert document once, 472 bytes empty (measured).
 - **Per insert and remove:** a walk of the subtree moved, for its element steps: one step for a node the parser inserts, which has no children yet.
 - **Per option, select and selectedcontent:** a map entry, for options only once they join a select or have a `selected` attribute. Each option inserted costs one step against its select's selected option, a walk only in the cases the shortcut names; a select of options all disabled walks each time, quadratic, as the spec's algorithm always is. Queueing an update walks the select's subtree for a selectedcontent; each update walks it again, then clones the selected option's children once per selectedcontent: for a selected option, at its insertion and when the parser finishes it, and once per later change of selection.

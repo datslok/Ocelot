@@ -1,5 +1,7 @@
 #include "html/tree_builder.h"
 
+#include "html/foreign_names.h"
+
 #include "html/element_categories.h"
 
 // https://html.spec.whatwg.org/multipage/parsing.html#creating-and-inserting-nodes. The spec's steps for the
@@ -78,9 +80,31 @@ dom::Element& TreeBuilder::createElementForToken(dom::LocalName localName, Attri
     dom::Document& owner = intendedParent.nodeDocument();
     dom::Element& element = owner.createElement(namespaceUri, localName);
     for (const Attribute& attribute : attributes) {
-        element.appendAttribute({.localName = owner.localNames().intern(attribute.name), .value = attribute.value});
+        element.appendAttribute(attributeFor(attribute, namespaceUri, owner.localNames()));
     }
     return element;
+}
+
+// A token's attribute as its element keeps it. For an SVG or MathML element, the spec's adjustments, which it makes on
+// the token before inserting a foreign element: adjust SVG or MathML attributes, by the element's namespace (in
+// foreign content the adjusted current node's, which the element takes), then adjust foreign attributes; no name is
+// in both tables, so looking at the foreign one first gives the same answer. Made here, as the names are interned, so
+// the token is never copied.
+dom::Attribute TreeBuilder::attributeFor(const Attribute& attribute, dom::Namespace namespaceUri,
+                                         dom::LocalNameTable& names) {
+    if (namespaceUri != dom::Namespace::svg && namespaceUri != dom::Namespace::mathml) {
+        return {.localName = names.intern(attribute.name), .value = attribute.value};
+    }
+    if (const std::optional<ForeignAttributeName> foreign = adjustedForeignAttributeName(attribute.name)) {
+        return {.namespaceUri = foreign->namespaceUri,
+                .prefix = foreign->prefix,
+                .localName = foreign->localName,
+                .value = attribute.value};
+    }
+    const std::optional<dom::LocalName> adjusted = namespaceUri == dom::Namespace::svg
+                                                       ? adjustedSvgAttributeName(attribute.name)
+                                                       : adjustedMathmlAttributeName(attribute.name);
+    return {.localName = adjusted ? *adjusted : names.intern(attribute.name), .value = attribute.value};
 }
 
 // https://html.spec.whatwg.org/multipage/parsing.html#insert-an-element-at-the-adjusted-insertion-location

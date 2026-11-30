@@ -30,6 +30,7 @@ add_library(html STATIC
     open_elements.cpp
     active_formatting_elements.cpp
     doctype_quirks.cpp
+    foreign_names.cpp
     tree_builder.cpp
     tree_builder_insertion.cpp
     tree_builder_head_modes.cpp

@@ -5,8 +5,10 @@
 #include "dom/tree_printer.h"
 #include "html/tree_builder.h"
 
+#include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 // The tree builder's modes on small documents, one rule each, so a broken rule shows by name; WPT's tests
 // (tests/wpt_tree_test.cpp) cover the combinations. Expected trees are raw strings in the tests' format.
@@ -1603,5 +1605,77 @@ TEST(treeBuilderCopiesAnOptionTheAdoptionAgencyCloses) {
 |         <b>
 |           "y"
 |         "z"
+)");
+}
+
+// In body's svg and math: elements in their namespaces, SVG's attribute names given back their case, MathML's
+// definitionURL, and namespaced attributes split into prefix, local name and namespace; other names stay lowered.
+TEST(treeBuilderInsertsSvgAndMathWithAdjustedAttributes) {
+    CHECK_EQUAL(tree(u"<svg viewbox=a xlink:href=b xml:lang=c xmlns=d xmlns:xlink=e other=f>"), R"(| <html>
+|   <head>
+|   <body>
+|     <svg svg>
+|       other="f"
+|       viewBox="a"
+|       xlink href="b"
+|       xml lang="c"
+|       xmlns xlink="e"
+|       xmlns xmlns="d"
+)");
+    CHECK_EQUAL(tree(u"<math definitionurl=g viewbox=h xlink:show=i>"), R"(| <html>
+|   <head>
+|   <body>
+|     <math math>
+|       definitionURL="g"
+|       viewbox="h"
+|       xlink show="i"
+)");
+}
+
+// An HTML element's attributes are never adjusted.
+TEST(treeBuilderLeavesHtmlAttributesAlone) {
+    CHECK_EQUAL(tree(u"<div viewbox=a xlink:href=b definitionurl=c>"), R"(| <html>
+|   <head>
+|   <body>
+|     <div>
+|       definitionurl="c"
+|       viewbox="a"
+|       xlink:href="b"
+)");
+}
+
+// A self-closing svg or math is popped at once: what follows is its sibling.
+TEST(treeBuilderPopsASelfClosingSvg) {
+    CHECK_EQUAL(tree(u"<svg/><math/><p>"), R"(| <html>
+|   <head>
+|   <body>
+|     <svg svg>
+|     <math math>
+|     <p>
+)");
+}
+
+// The namespaced attribute keeps its prefix, which the printed tree does not show.
+TEST(treeBuilderKeepsAForeignAttributesPrefix) {
+    dom::Document document;
+    html::parseDocument(u"<svg xlink:href=a xmlns=b>", document, false);
+    const dom::Node* svg = document.lastChild()->lastChild()->firstChild();
+    REQUIRE(svg != nullptr && svg->as<dom::Element>() != nullptr);
+    const std::vector<dom::Attribute>& attributes = svg->as<dom::Element>()->attributes();
+    REQUIRE(attributes.size() == 2);
+    CHECK(attributes[0].prefix == std::optional(dom::LocalName::xlink));
+    CHECK(attributes[0].localName == dom::LocalName::href);
+    CHECK(!attributes[1].prefix.has_value());
+}
+
+// An svg start tag reconstructs the formatting elements first: the b the p's end closed opens again around it.
+TEST(treeBuilderReconstructsFormattingBeforeSvg) {
+    CHECK_EQUAL(tree(u"<p><b></p><svg>"), R"(| <html>
+|   <head>
+|   <body>
+|     <p>
+|       <b>
+|     <b>
+|       <svg svg>
 )");
 }

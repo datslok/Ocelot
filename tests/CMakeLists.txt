@@ -116,6 +116,7 @@ add_library(html_test_files OBJECT
     active_formatting_elements_test.cpp
     tree_builder_test.cpp
     doctype_quirks_test.cpp
+    foreign_names_test.cpp
     wpt_tree_test.cpp
     ${THIRD_PARTY}/html5lib_tokenizer/tests.txt
 )
