@@ -1049,3 +1049,183 @@ TEST(treeBuilderResetsAtATemplatesEnd) {
 |     "x"
 )");
 }
+
+// A caption ends at its end tag, at a table part or at the table's end; other end tags in it are ignored.
+TEST(treeBuilderParsesACaption) {
+    CHECK_EQUAL(tree(u"<table><caption>1</caption><tr><td>2"), R"(| <html>
+|   <head>
+|   <body>
+|     <table>
+|       <caption>
+|         "1"
+|       <tbody>
+|         <tr>
+|           <td>
+|             "2"
+)");
+    CHECK_EQUAL(tree(u"<table><caption>1<tr><td>2"), R"(| <html>
+|   <head>
+|   <body>
+|     <table>
+|       <caption>
+|         "1"
+|       <tbody>
+|         <tr>
+|           <td>
+|             "2"
+)");
+    CHECK_EQUAL(tree(u"<table><caption>1</table>2"), R"(| <html>
+|   <head>
+|   <body>
+|     <table>
+|       <caption>
+|         "1"
+|     "2"
+)");
+    CHECK_EQUAL(tree(u"<table><caption>1</td>2"), R"(| <html>
+|   <head>
+|   <body>
+|     <table>
+|       <caption>
+|         "12"
+)");
+    CHECK_EQUAL(tree(u"<table><td>1<caption>2"), R"(| <html>
+|   <head>
+|   <body>
+|     <table>
+|       <tbody>
+|         <tr>
+|           <td>
+|             "1"
+|       <caption>
+|         "2"
+)");
+}
+
+// A caption's marker keeps formatting from before the table out, and its end clears the formatting inside.
+TEST(treeBuilderKeepsCaptionFormattingInTheCaption) {
+    CHECK_EQUAL(tree(u"<p><b>1</p><table><caption>2"), R"(| <html>
+|   <head>
+|   <body>
+|     <p>
+|       <b>
+|         "1"
+|     <table>
+|       <caption>
+|         "2"
+)");
+    CHECK_EQUAL(tree(u"<table><caption><b>1</caption>2"), R"(| <html>
+|   <head>
+|   <body>
+|     "2"
+|     <table>
+|       <caption>
+|         <b>
+|           "1"
+)");
+}
+
+// Columns go in a column group, an implied one for a lone col; whitespace and comments stay in it, and anything else
+// closes it for the table to take.
+TEST(treeBuilderParsesAColumnGroup) {
+    CHECK_EQUAL(tree(u"<table><colgroup><col span=2></colgroup><tr>"), R"(| <html>
+|   <head>
+|   <body>
+|     <table>
+|       <colgroup>
+|         <col>
+|           span="2"
+|       <tbody>
+|         <tr>
+)");
+    CHECK_EQUAL(tree(u"<table><col><tr>"), R"(| <html>
+|   <head>
+|   <body>
+|     <table>
+|       <colgroup>
+|         <col>
+|       <tbody>
+|         <tr>
+)");
+    CHECK_EQUAL(tree(u"<table><colgroup> x"), R"(| <html>
+|   <head>
+|   <body>
+|     "x"
+|     <table>
+|       <colgroup>
+|         " "
+)");
+    CHECK_EQUAL(tree(u"<table><colgroup><tbody>"), R"(| <html>
+|   <head>
+|   <body>
+|     <table>
+|       <colgroup>
+|       <tbody>
+)");
+    CHECK_EQUAL(tree(u"<table><colgroup><!--c--></col>"), R"(| <html>
+|   <head>
+|   <body>
+|     <table>
+|       <colgroup>
+|         <!-- c -->
+)");
+}
+
+// Closing a table in a caption is back in the caption; closing a template (an element until substep 5, which changes
+// this tree) in a column group is back in it.
+TEST(treeBuilderResetsToTheCaptionOrColumnGroup) {
+    CHECK_EQUAL(tree(u"<table><caption><table></table>1"), R"(| <html>
+|   <head>
+|   <body>
+|     <table>
+|       <caption>
+|         <table>
+|         "1"
+)");
+    CHECK_EQUAL(tree(u"<table><colgroup><template></template><col>"), R"(| <html>
+|   <head>
+|   <body>
+|     <table>
+|       <colgroup>
+|         <template>
+|         <col>
+)");
+}
+
+// A body end tag in a caption is ignored: the caption still ends at its own end tag.
+TEST(treeBuilderIgnoresBodyEndTagsInACaption) {
+    CHECK_EQUAL(tree(u"<table><caption>1</body></caption>2"), R"(| <html>
+|   <head>
+|   <body>
+|     "2"
+|     <table>
+|       <caption>
+|         "1"
+)");
+}
+
+// After a column group's end tag, whitespace is the table's and a col opens a new group.
+TEST(treeBuilderLeavesAColumnGroupAtItsEndTag) {
+    CHECK_EQUAL(tree(u"<table><colgroup></colgroup> <col>"), R"(| <html>
+|   <head>
+|   <body>
+|     <table>
+|       <colgroup>
+|       " "
+|       <colgroup>
+|         <col>
+)");
+}
+
+// After a table inside a caption, the caption still ends at its end tag.
+TEST(treeBuilderStaysInACaptionAfterANestedTable) {
+    CHECK_EQUAL(tree(u"<table><caption><table></table>1</caption>2"), R"(| <html>
+|   <head>
+|   <body>
+|     "2"
+|     <table>
+|       <caption>
+|         <table>
+|         "1"
+)");
+}

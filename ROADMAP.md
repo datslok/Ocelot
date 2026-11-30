@@ -79,10 +79,10 @@ Milestone: every html5lib tree-construction test (now kept in WPT) passing; a DO
     - [x] a. The list of active formatting elements: markers, Noah's Ark, clearing to the last marker
     - [x] b. In body's formatting start tags, its markers, reconstructing the active formatting elements
     - [x] c. The adoption agency, for formatting end tags and any other end tag
-  - [ ] 4. Tables: their seven modes and foster parenting
+  - [x] 4. Tables: their seven modes and foster parenting
     - [x] a. Foster parenting, in body's table, in table and in table text, resetting the insertion mode
     - [x] b. In table body, in row, in cell
-    - [ ] c. In caption, in column group
+    - [x] c. In caption, in column group
   - [ ] 5. Templates, framesets; `selectedcontent` copying the selected option (6 WPT runs)
   - [ ] 6. Foreign content: SVG and MathML, the adjustment tables, the tokenizer's CDATA flag
   - [ ] 7. Fragment parsing, the depth limit of 512: all 1967 tests without JS passing

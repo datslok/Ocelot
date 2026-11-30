@@ -9,9 +9,7 @@
 #include <utility>
 
 // The table insertion modes (https://html.spec.whatwg.org/multipage/parsing.html#parsing-main-intable and the rest),
-// each entry in the spec's order. Parse errors are not reported yet, as in the other modes. The entries for caption,
-// colgroup and col come with their modes in ROADMAP.md's tree builder substep 4c; until then those tags go to
-// "anything else".
+// each entry in the spec's order. Parse errors are not reported yet, as in the other modes.
 
 namespace html {
 
@@ -28,6 +26,22 @@ void TreeBuilder::inTable(const Token& token) {
         return;
     case TokenType::startTag:
         switch (tagName) {
+        case LocalName::caption:
+            clearStackBackTo({LocalName::table, LocalName::template_, LocalName::html});
+            activeFormattingElements.pushMarker();
+            insertHtmlElement(tagName, token.attributes);
+            insertionMode = InsertionMode::inCaption;
+            return;
+        case LocalName::colgroup:
+            clearStackBackTo({LocalName::table, LocalName::template_, LocalName::html});
+            insertHtmlElement(tagName, token.attributes);
+            insertionMode = InsertionMode::inColumnGroup;
+            return;
+        case LocalName::col:
+            clearStackBackTo({LocalName::table, LocalName::template_, LocalName::html});
+            insertHtmlElement(LocalName::colgroup);
+            insertionMode = InsertionMode::inColumnGroup;
+            return processToken(token);
         case LocalName::tbody:
         case LocalName::tfoot:
         case LocalName::thead:
@@ -156,6 +170,131 @@ void TreeBuilder::inTableText(const Token& token) {
 void TreeBuilder::inTableTextCharacters(std::u16string_view characters) {
     std::ranges::copy_if(characters, std::back_inserter(pendingTableCharacters),
                          [](char16_t unit) { return unit != u'\0'; });
+}
+
+// https://html.spec.whatwg.org/multipage/parsing.html#parsing-main-incaption
+void TreeBuilder::inCaption(const Token& token) {
+    const bool endsCaption = token.type == TokenType::endTag && tagName == LocalName::caption;
+    bool reprocesses = false;
+    if (token.type == TokenType::startTag) {
+        switch (tagName) {
+        case LocalName::caption:
+        case LocalName::col:
+        case LocalName::colgroup:
+        case LocalName::tbody:
+        case LocalName::td:
+        case LocalName::tfoot:
+        case LocalName::th:
+        case LocalName::thead:
+        case LocalName::tr:
+            reprocesses = true;
+            break;
+        default:
+            break;
+        }
+    }
+    if (token.type == TokenType::endTag) {
+        switch (tagName) {
+        case LocalName::table:
+            reprocesses = true;
+            break;
+        case LocalName::body:
+        case LocalName::col:
+        case LocalName::colgroup:
+        case LocalName::html:
+        case LocalName::tbody:
+        case LocalName::td:
+        case LocalName::tfoot:
+        case LocalName::th:
+        case LocalName::thead:
+        case LocalName::tr:
+            return;
+        default:
+            break;
+        }
+    }
+    if (!endsCaption && !reprocesses) {
+        // Anything else.
+        return inBody(token);
+    }
+    // The caption end tag's steps, which the table's parts and end tag share, then reprocess.
+    if (!openElements.hasInScope(LocalName::caption, Scope::table)) {
+        return;
+    }
+    generateImpliedEndTags();
+    openElements.popUntil(LocalName::caption);
+    activeFormattingElements.clearToLastMarker();
+    insertionMode = InsertionMode::inTable;
+    if (reprocesses) {
+        processToken(token);
+    }
+}
+
+// https://html.spec.whatwg.org/multipage/parsing.html#parsing-main-incolgroup
+void TreeBuilder::inColumnGroup(const Token& token) {
+    switch (token.type) {
+    case TokenType::comment:
+        return insertComment(token);
+    case TokenType::processingInstruction:
+        return insertProcessingInstruction(token);
+    case TokenType::doctype:
+        return;
+    case TokenType::startTag:
+        switch (tagName) {
+        case LocalName::html:
+            return inBody(token);
+        case LocalName::col:
+            insertHtmlElement(tagName, token.attributes);
+            openElements.pop();
+            return;
+        case LocalName::template_:
+            return inHead(token);
+        default:
+            break;
+        }
+        break;
+    case TokenType::endTag:
+        switch (tagName) {
+        case LocalName::colgroup:
+            if (!isHtml(openElements.currentNode(), LocalName::colgroup)) {
+                return;
+            }
+            openElements.pop();
+            insertionMode = InsertionMode::inTable;
+            return;
+        case LocalName::col:
+            return;
+        case LocalName::template_:
+            return inHead(token);
+        default:
+            break;
+        }
+        break;
+    case TokenType::endOfFile:
+        return inBody(token);
+    case TokenType::character:
+        return inColumnGroupCharacters(token.data);
+    }
+    // Anything else.
+    if (!isHtml(openElements.currentNode(), LocalName::colgroup)) {
+        return;
+    }
+    openElements.pop();
+    insertionMode = InsertionMode::inTable;
+    processToken(token);
+}
+
+// Whitespace is inserted; the rest is "anything else": the column group closes and the table takes the text.
+void TreeBuilder::inColumnGroupCharacters(std::u16string_view characters) {
+    const std::size_t whitespace = leadingWhitespace(characters);
+    insertCharacters(characters.substr(0, whitespace));
+    const std::u16string_view rest = characters.substr(whitespace);
+    if (rest.empty() || !isHtml(openElements.currentNode(), LocalName::colgroup)) {
+        return;
+    }
+    openElements.pop();
+    insertionMode = InsertionMode::inTable;
+    processCharacters(rest);
 }
 
 // https://html.spec.whatwg.org/multipage/parsing.html#parsing-main-intbody
@@ -385,9 +524,8 @@ void TreeBuilder::clearStackBackToTableBodyContext() {
     clearStackBackTo({LocalName::tbody, LocalName::tfoot, LocalName::thead, LocalName::template_, LocalName::html});
 }
 
-// From the current node up, the first element that names a mode. Steps 7 and 8, caption and colgroup, come with
-// their modes (substep 4c); step 10, a template, and 13, a frameset, with substep 5; the fragment cases (steps 3,
-// 14.1 and 15's context element) with substep 7.
+// From the current node up, the first element that names a mode. Step 10, a template, and 13, a frameset, come with
+// substep 5; the fragment cases (steps 3, 14.1 and 15's context element) with substep 7.
 void TreeBuilder::resetInsertionModeAppropriately() {
     // Steps 1 to 3, 16 and 17.
     for (std::size_t index = openElements.size(); index-- > 0;) {
@@ -404,6 +542,15 @@ void TreeBuilder::resetInsertionModeAppropriately() {
         }
         if (isHtml(node, LocalName::tbody) || isHtml(node, LocalName::thead) || isHtml(node, LocalName::tfoot)) {
             insertionMode = InsertionMode::inTableBody;
+            return;
+        }
+        // Steps 7 and 8.
+        if (isHtml(node, LocalName::caption)) {
+            insertionMode = InsertionMode::inCaption;
+            return;
+        }
+        if (isHtml(node, LocalName::colgroup)) {
+            insertionMode = InsertionMode::inColumnGroup;
             return;
         }
         // Steps 9, 11 and 12.

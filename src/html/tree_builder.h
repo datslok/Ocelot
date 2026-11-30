@@ -49,6 +49,8 @@ private:
         text,
         inTable,
         inTableText,
+        inCaption,
+        inColumnGroup,
         inTableBody,
         inRow,
         inCell,
@@ -123,6 +125,9 @@ private:
     void inTableAnythingElseCharacters(std::u16string_view characters);
     void inTableText(const Token& token);
     void inTableTextCharacters(std::u16string_view characters);
+    void inCaption(const Token& token);
+    void inColumnGroup(const Token& token);
+    void inColumnGroupCharacters(std::u16string_view characters);
     void inTableBody(const Token& token);
     void inRow(const Token& token);
     void inTableBodyEndSection(const Token& token);
