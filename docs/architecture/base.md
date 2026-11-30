@@ -10,6 +10,8 @@ Code points to bytes, the WHATWG Encoding spec's UTF-8 encoder (https://encoding
 
 **The encoder takes scalar values only:** a surrogate or a value past U+10FFFF is the caller's mistake and throws `std::invalid_argument`, as the spec's callers turn those into U+FFFD first.
 
+**From UTF-16:** `encodeUtf8(codeUnits)` joins surrogate pairs and writes a lone surrogate as U+FFFD, as WebIDL turns a DOMString into a USVString. The DOM's tree printer uses it (`dom.md`).
+
 ## ASCII (`base/ascii.h`)
 
 Infra's ASCII helpers, never the C locale (whose answers for bytes past 127 vary): `isAsciiAlphanumeric`, `asciiLower`, `asciiUpper`, `isAsciiWhitespace` (TAB, LF, FF, CR, SPACE), `stripAsciiWhitespace` and `equalsIgnoringAsciiCase`. Code point forms of the tests and `asciiLower` take `char32_t`, with `isAsciiAlpha`, `isAsciiUpperAlpha`, `isAsciiLowerAlpha` and `isAsciiDigit`, for text read as code points; a caller passing `asciiLower` as a function wraps it in a lambda, as the overloads make the name ambiguous. Used by setting keys, encoding labels, the prescan and the tokenizer; tested through them (`tests/settings_visitor_test.cpp`, `tests/get_encoding_test.cpp`, `tests/meta_charset_test.cpp`, `tests/html5lib_tokenizer_test.cpp`).
