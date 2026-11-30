@@ -1,6 +1,6 @@
 # HTML
 
-Covers: `src/html/`, `tools/fetch_html5lib_tests.py`, `tools/convert_tokenizer_tests.py`, `tools/test_convert_tokenizer_tests.py`, `tools/fetch_entities.py`, `tools/generate_entities.py`, `tools/test_generate_entities.py`
+Covers: `src/html/`, `tools/fetch_html5lib_tests.py`, `tools/fetch_wpt_tree_tests.py`, `tools/convert_tokenizer_tests.py`, `tools/test_convert_tokenizer_tests.py`, `tools/fetch_entities.py`, `tools/generate_entities.py`, `tools/test_generate_entities.py`
 
 The HTML spec's parsing (https://html.spec.whatwg.org/multipage/parsing.html), built in phase 2's order (`ROADMAP.md`). So far, the encoding sniffing algorithm, which encoding a page's bytes are in, and the tokenizer that reads the decoded text. The decoders themselves are `encoding/`'s (`encoding.md`); the research is `docs/research/ENCODING.md` and `docs/research/HTML_TOKENIZER.md`.
 

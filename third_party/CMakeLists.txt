@@ -41,6 +41,11 @@ execute_process(
     COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_SOURCE_DIR}/tools/fetch_html5lib_tests.py ${CMAKE_SOURCE_DIR}/build/third_party
     COMMAND_ERROR_IS_FATAL ANY
 )
+# web-platform-tests' tree construction tests, data the tree builder's tests read (docs/research/TREE_BUILDER.md).
+execute_process(
+    COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_SOURCE_DIR}/tools/fetch_wpt_tree_tests.py ${CMAKE_SOURCE_DIR}/build/third_party
+    COMMAND_ERROR_IS_FATAL ANY
+)
 # HarfBuzz, the shaping tests' oracle (docs/research/SHAPING.md): its one-file source, linked by the tests only.
 execute_process(
     COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_SOURCE_DIR}/tools/fetch_harfbuzz.py ${CMAKE_SOURCE_DIR}/build/third_party

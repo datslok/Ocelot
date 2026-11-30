@@ -1,7 +1,7 @@
 """Downloading others' pinned releases, checking them and unpacking them once for every build folder.
 
 Used by tools/fetch_sdl.py, fetch_ucd.py, fetch_fonttools.py, fetch_fonts.py, fetch_break_machines.py,
-fetch_harfbuzz.py, fetch_encoding.py and fetch_html5lib_tests.py, which CMake runs at configure time
+fetch_harfbuzz.py, fetch_encoding.py, fetch_html5lib_tests.py and fetch_wpt_tree_tests.py, which CMake runs at configure time
 (third_party/CMakeLists.txt).
 Each release lands in its folder with a stamp naming its version; a later run with the same version does nothing.
 Downloads are untrusted until their SHA-256 matches the pinned one (docs/architecture/build.md).
@@ -121,6 +121,27 @@ def fetch(name, version, url, sha256, target, unpack):
         return 1
     finally:
         archive.unlink(missing_ok=True)
+    return 0
+
+
+def fetch_files(name, version, base_url, files, target, download=download):
+    """Downloads each of files ({file name: SHA-256}) from base_url/<file name> into the one folder target (WPT's 62
+    tree tests, a folder too big to download whole), checking each; the stamp last, as unpack_tar. download is
+    replaced by the tests. The exit code for main, as fetch."""
+    if is_current(target, version):
+        return 0
+    if target.exists():
+        shutil.rmtree(target)
+    target.mkdir(parents=True)
+    print(f"Downloading {name} {version}")
+    try:
+        for file_name, sha256 in files.items():
+            download(f"{base_url}/{file_name}", target / file_name)
+            check_sha256(target / file_name, sha256)
+    except (OSError, FetchError) as error:
+        print(f"{name}: {error}", file=sys.stderr)
+        return 1
+    write_stamp(target, version)
     return 0
 
 

@@ -71,6 +71,10 @@ Milestone: every html5lib tree-construction test (now kept in WPT) passing; a DO
   - [x] 1. DOM nodes in a per-document arena, the known names table, the tree printed in the tests' format
   - [x] A test program per layer, `dom_tests.exe` first: links in seconds, so a plant loop stays fast
   - [ ] 2. WPT's tree tests fetched and run; initial to in body, text, after body; quirks from the DOCTYPE
+    - [x] a. WPT's 62 `.dat` files fetched at a pinned commit, each checked
+    - [ ] b. The `.dat` reader and runner; the names of passing tests kept in a list that may only grow
+    - [ ] c. Initial to in body, text, after body
+    - [ ] d. Quirks from the DOCTYPE
   - [ ] 3. Formatting elements: the active list, Noah's Ark, the adoption agency
   - [ ] 4. Tables: their seven modes and foster parenting
   - [ ] 5. Templates, framesets, the select rules in body
