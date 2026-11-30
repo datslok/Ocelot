@@ -18,6 +18,11 @@ DocumentFragment* Document::templateContents(const Element& element) const {
     return found != templateContentsByHost.end() ? found->second.get() : nullptr;
 }
 
+const OptionState* Document::findOptionState(const Element& option) const {
+    const auto found = optionStates.find(&option);
+    return found != optionStates.end() ? &found->second : nullptr;
+}
+
 Document& Document::appropriateTemplateContentsOwnerDocument() {
     // Step 1: the inert document was "created by this algorithm", so it is its own owner. Its browsing context and
     // realm come with navigation and JS, and with no XML documents yet every document is an HTML one.

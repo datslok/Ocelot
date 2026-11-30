@@ -6,4 +6,5 @@ add_library(base STATIC
     crc32.cpp
     byte_view.cpp
     srgb.cpp
+    integer_parsing.cpp
 )

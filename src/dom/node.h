@@ -105,6 +105,11 @@ void remove(Node& node);
 // children, or nothing when null) is inserted in their place.
 void replaceAll(Node* node, Node& parent);
 
+// The node after node in tree order (https://dom.spec.whatwg.org/#concept-tree-order) among root's inclusive
+// descendants, past node's own descendants when skipDescendants is true; null after the last. Node must be root or
+// one of its descendants.
+Node* nextInTreeOrder(const Node& node, const Node& root, bool skipDescendants = false);
+
 // https://dom.spec.whatwg.org/#connected: the node's root is a document. Shadow roots, whose hosts lead on up, come
 // with the shadow DOM; a template's contents have the contents as their root. Cost: a walk up to the root.
 bool isConnected(const Node& node);

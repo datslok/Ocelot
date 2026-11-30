@@ -22,6 +22,9 @@ add_library(dom STATIC
     document.cpp
     clone.cpp
     element.cpp
+    element_steps.cpp
+    option_element.cpp
+    select_element.cpp
     tree_printer.cpp
 )
 target_include_directories(dom PUBLIC ${GENERATED})

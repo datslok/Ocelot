@@ -88,8 +88,8 @@ Milestone: every html5lib tree-construction test (now kept in WPT) passing; a DO
     - [x] b. Framesets: in frameset, after frameset, after after frameset, in body's frameset start tag
     - [ ] c. `selectedcontent` copying the selected option: [research](docs/research/SELECTEDCONTENT.md)
       - [x] 1. The DOM's connected, inserting a fragment, cloning a subtree (a template's contents too), replace all
-      - [ ] 2. Element steps from insert, remove and the parser's pop; option and select: nearest select, selectedness
-      - [ ] 3. `selectedcontent`: disabledness, the copy without scripts and frames; the 8 WPT runs
+      - [x] 2. Element steps from insert, remove and attribute appends; option and select: nearest select, selectedness
+      - [ ] 3. `selectedcontent`: post-connection, children parsed, disabledness, the copy without scripts; 8 WPT runs
   - [ ] 6. Foreign content: SVG and MathML, the adjustment tables, the tokenizer's CDATA flag
   - [ ] 7. Fragment parsing, the depth limit of 512: all 1967 tests without JS passing
 - [ ] A late `<meta charset>`: switch decoders when the bytes read so far mean the same, else keep it and warn

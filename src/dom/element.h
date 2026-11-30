@@ -45,8 +45,8 @@ public:
     // https://dom.spec.whatwg.org/#concept-element-attributes-get-by-namespace: null when there is none.
     const Attribute* findAttribute(Namespace namespaceUri, LocalName localName) const;
 
-    // https://dom.spec.whatwg.org/#concept-element-attributes-append; handling the change (step 1) comes with
-    // attributes that react to it. The parser appends each attribute name once, the tokenizer having dropped repeats.
+    // https://dom.spec.whatwg.org/#concept-element-attributes-append, running the element's attribute change steps
+    // (dom/element_steps.h). The parser appends each attribute name once, the tokenizer having dropped repeats.
     void appendAttribute(Attribute attribute);
 
 private:

@@ -2,7 +2,7 @@
 
 Covers: `src/base/`
 
-The lowest layer (`docs/LAYOUT.md`): small pieces every other folder may use, with no dependencies of its own. So far: the UTF-8 encoder, ASCII and UTF-16 helpers, rects, damage, the pixel buffer, CRC-32, byte views, the direct-mapped cache, hashing and the sRGB curve.
+The lowest layer (`docs/LAYOUT.md`): small pieces every other folder may use, with no dependencies of its own. So far: the UTF-8 encoder, ASCII and UTF-16 helpers, HTML integer parsing, rects, damage, the pixel buffer, CRC-32, byte views, the direct-mapped cache, hashing and the sRGB curve.
 
 ## UTF-8 (`base/utf8.h`)
 
@@ -25,6 +25,14 @@ Reading the code points of UTF-16 text in place, as the line breaker and the sha
 - **`isHighSurrogate`, `isLowSurrogate`, `isSurrogate`:** the ranges D800 to DBFF, DC00 to DFFF, and both.
 - **`appendUtf16(codePoint, out)`** writes one unit below U+10000, else a surrogate pair.
 - **Tests** (`tests/utf16_test.cpp`): BMP characters, the first and last pairs, each kind of lone surrogate, the ranges' edges, writing units and pairs.
+
+## Integers (`base/integer_parsing.h`)
+
+HTML's rules for parsing integers and non-negative integers (common microsyntaxes), on UTF-16 attribute values: `parseInteger` and `parseNonNegativeInteger`, null for the spec's error.
+
+- **The spec's steps:** leading ASCII whitespace, one `-` or `+`, then the digits up to the first other character (`5px` is 5); nothing to read is an error.
+- **Clamped:** past int64's range the value stays at its limit, as Chromium clamps to int; callers compare it against small numbers (a select's display size), so no answer changes.
+- **Tests** (`tests/integer_parsing_test.cpp`): whitespace, signs, trailing text, each error, the clamp both ways, negatives refused.
 
 ## Rects (`base/rect.h`)
 

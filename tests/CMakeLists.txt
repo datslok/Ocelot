@@ -87,6 +87,7 @@ add_library(dom_test_files OBJECT
     dom_tree_test.cpp
     dom_clone_test.cpp
     template_contents_test.cpp
+    select_option_test.cpp
     tree_printer_test.cpp
     node_pool_test.cpp
 )
@@ -137,6 +138,7 @@ add_executable(tests
     utf16_decoder_test.cpp
     make_decoder_test.cpp
     utf16_test.cpp
+    integer_parsing_test.cpp
     rect_test.cpp
     damage_test.cpp
     pixel_buffer_test.cpp

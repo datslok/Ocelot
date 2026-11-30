@@ -8,6 +8,7 @@
 #include "dom/namespace.h"
 #include "dom/node.h"
 #include "dom/node_pool.h"
+#include "dom/select_state.h"
 
 #include <cstdint>
 #include <memory>
@@ -67,6 +68,16 @@ public:
     // document; null for any other element.
     DocumentFragment* templateContents(const Element& element) const;
 
+    // The state an option or select of this document keeps (dom/select_state.h), made the first time it is asked
+    // for; the find forms give null for an element that never had any.
+    OptionState& optionState(const Element& option) {
+        return optionStates[&option];
+    }
+    const OptionState* findOptionState(const Element& option) const;
+    SelectState& selectState(const Element& select) {
+        return selectStates[&select];
+    }
+
 private:
     // The inert document that holds this document's template contents: it reads its names from the document's table.
     Document(CreationKey, LocalNameTable& sharedNames) : Node(classType, *this), names(&sharedNames), inert(true) {}
@@ -87,6 +98,9 @@ private:
     // of each element's 88 for what few elements are). Only looked up, never iterated, so its address order never
     // shows; phase 7's moving collector rehashes it.
     std::unordered_map<const Element*, TreePointer<DocumentFragment>> templateContentsByHost;
+    // By the element, as the template contents and for the same reasons.
+    std::unordered_map<const Element*, OptionState> optionStates;
+    std::unordered_map<const Element*, SelectState> selectStates;
     NodePool<Element> elements;
     NodePool<Text> texts;
     NodePool<Comment> comments;

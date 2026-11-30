@@ -18,9 +18,26 @@ The DOM spec's nodes (https://dom.spec.whatwg.org/), the parts the HTML tree bui
 
 - **Moving a node** (the adoption agency's) is an insert: adopt's step 2 removes it from its old parent first.
 - **A fragment** inserted puts its children in its place, in order, all taken out of it first, and stays empty.
+- **Element steps:** insert runs the insertion steps of each inserted node and every node below it, in tree order, each node once it is linked; remove runs the removing steps of the removed node, then of each node below it. `nextInTreeOrder(node, root)` is the walk, without recursion.
 - **Connected** walks up to the root: a template's contents are their own root, so nothing in them is connected. Shadow roots' hosts come with the shadow DOM.
 - **Left for JS:** live ranges, slots, custom elements, mutation records, moving a node to another document, and pre-insert's validity checks. The tree builder only builds valid trees.
 - **Refused** with `std::logic_error` (a programmer's error): a document inserted, a node of another document, a child that is not the parent's or is the node itself, removing a node without a parent.
+
+## Element steps (`dom/element_steps.h`)
+
+The steps other specs give elements, called by the DOM: `runInsertionSteps`, `runRemovingSteps`, and `runAttributeChangeSteps`, which appending an attribute runs (the DOM's append step 4, after the attribute is in the list). Each is a switch on the element's namespace and local name; only HTML's option defines steps yet. Moving steps come with JS's `moveBefore`; post-connection and children parsed steps with `selectedcontent`, which they update.
+
+## Option and select (`dom/option_element.h`, `dom/select_element.h`)
+
+HTML's option and select algorithms the steps need, step numbers in the comments (`docs/research/SELECTEDCONTENT.md`).
+
+- **The nearest select:** an option's nearest ancestor select stops at a datalist, hr, option or a second optgroup; the insertion and removing steps update the option's cached one, and when it changes, run the selectedness setting algorithm on the select it left and the one it joined.
+- **Selectedness:** a `selected` attribute appended sets it (the option's attribute change steps), and resets the option's select when it has one. The algorithm keeps the last selected option of the select's list of options, or, with none selected and a display size of 1, selects the first that is not disabled (by itself or its optgroup). A `multiple` select is left as it is.
+- **Display size:** the `size` attribute parsed as a non-negative integer (`base/integer_parsing.h`), else 4 with `multiple`, else 1. A size of 0 counts as 0, as the spec says, so it selects nothing.
+- **The shortcut:** the spec's algorithm walks the whole list for every option inserted, n²/2 steps for a list of n. `runSelectednessSettingAlgorithmAfter` gives the same answer from the select's one selected option, kept in its state, without a walk wherever that option decides it: any option joining or leaving a select that keeps a selected one, and any option a display size other than 1 ignores. It still walks when a selected option joins a list that has one (tree order decides which stays) and when none is selected and the display size is 1 (the first enabled option decides).
+- **Exact because moves run the steps:** the list is settled after each insert and remove, since a move is a remove then an insert, so its one selected option is the state's. JS's `moveBefore`, whose moving steps run no algorithm, will have to keep that true.
+- **The state:** an option's cached select, selectedness and dirtiness, and a select's selected option, are kept in the document's maps by the element (`dom/select_state.h`), as template contents are: no other element grows.
+- **Left for JS:** the select's attribute change steps (`size` and `multiple` changing or removed; appends alone change nothing they would), dirtiness, which only scripts and the user set, and `option.selected`.
 
 ## Cloning (`dom/clone.h`)
 
@@ -73,6 +90,8 @@ The nodes still to print wait on a stack, not in recursion, so no depth overflow
 - **Per node** (measured, 64-bit): 56 bytes for the links, type and document; an element 88 plus 48 per attribute and the value's text, a text node 88 plus its text past 7 characters (libstdc++ keeps shorter strings inside). About 150 KB for a median page of 594 elements.
 - **Per name:** a binary search over 514 names, at most 10 comparisons; an unknown name, one hash lookup.
 - **Per template:** a fragment of 64 bytes and its map entry; the inert document once, 472 bytes empty (measured).
+- **Per insert and remove:** a walk of the subtree moved, for its element steps: one step for a node the parser inserts, which has no children yet.
+- **Per option and select:** a map entry, for options only once they join a select or have a `selected` attribute. Each option inserted costs one step against its select's selected option, a walk only in the cases the shortcut names; a select of options all disabled walks each time, quadratic, as the spec's algorithm always is.
 - **Idle and in the background:** nothing runs; the nodes stay until their document goes.
 
 ## Tests
@@ -84,5 +103,6 @@ In `dom_tests.exe` (`testing.md`) and `tests.exe` alike.
 - **`tests/local_name_table_test.cpp`:** known names and their enumerators, the table sorted, unknown names' ids, a name's text kept as 1000 more arrive, case kept, an id never given refused.
 - **`tests/tree_printer_test.cpp`:** each kind of node at its depth, foreign names and sorted attributes, UTF-8 and unknown names, DOCTYPE identifiers, climbing back up and printing below any node, a template's contents before its own children.
 - **`tests/dom_clone_test.cpp`:** a subtree or one node, attributes in a namespace, a doctype, appending to the parent given, another document's names, a template's contents, a document refused.
+- **`tests/select_option_test.cpp`:** the nearest select past each kind of ancestor and cached on insert, cleared on remove of the option or a node above it, options below an inserted node or in a fragment, the `selected` attribute appended early and late, the first enabled option, the last selected in tree order, `multiple`, display sizes, removing and moving the selected option, an enabled option joining a list of disabled ones. The parser's side is in `tests/tree_builder_test.cpp`.
 - **`tests/template_contents_test.cpp`:** contents hosted by an HTML template only, one inert document for them all and its own owner, the names table shared.
 - **`tools/test_generate_dom_names.py`:** the generator's reading, refusals, enumerators and output.

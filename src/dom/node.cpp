@@ -1,5 +1,7 @@
 #include "dom/node.h"
 
+#include "dom/element_steps.h"
+
 #include <stdexcept>
 #include <vector>
 
@@ -48,9 +50,21 @@ void linkChild(Node& node, Node& parent, Node* child) {
     child->previous = &node;
 }
 
-// Steps 5 and 6 (live ranges, the mutation record's previous sibling), 7.4 to 7.7 (slots, custom elements, insertion
-// steps) and 8 to 12 (mutation records, children changed and post-connection steps) come with JS and the elements
-// that define steps.
+namespace {
+
+// Insert's step 7 for one node: steps 7.1 to 7.3 link it, step 7.7.3 runs the insertion steps of it and each node
+// below it, in tree order. Steps 7.4 to 7.6 (slots) and 7.7.1 and 7.7.2 (custom elements) come with JS.
+void insertOne(Node& node, Node& parent, Node* child) {
+    linkChild(node, parent, child);
+    for (Node* each = &node; each != nullptr; each = nextInTreeOrder(*each, node)) {
+        runInsertionSteps(*each);
+    }
+}
+
+} // namespace
+
+// Steps 5 and 6 (live ranges, the mutation record's previous sibling) and 8 and 9 (mutation records, children changed
+// steps) come with JS; 10 to 12, the post-connection steps, with the elements that define them.
 void insert(Node& node, Node& parent, Node* child) {
     if (node.nodeType() == NodeType::document) {
         throw std::logic_error("insert: a document is never inserted");
@@ -69,11 +83,11 @@ void insert(Node& node, Node& parent, Node* child) {
         }
         // Step 7.
         for (Node* each : nodes) {
-            linkChild(*each, parent, child);
+            insertOne(*each, parent, child);
         }
         return;
     }
-    linkChild(node, parent, child);
+    insertOne(node, parent, child);
 }
 
 void append(Node& node, Node& parent) {
@@ -101,7 +115,15 @@ void remove(Node& node) {
     node.parentNode = nullptr;
     node.previous = nullptr;
     node.next = nullptr;
-    // Steps 8 to 17 (slots, custom elements, removing steps, mutation records) come with JS.
+    // Steps 8 to 12 (slots, custom elements) come with JS.
+    // Step 13.
+    runRemovingSteps(node);
+    // Step 14: the descendants in tree order; step 14.1's custom elements come with JS.
+    for (Node* descendant = nextInTreeOrder(node, node); descendant != nullptr;
+         descendant = nextInTreeOrder(*descendant, node)) {
+        runRemovingSteps(*descendant);
+    }
+    // Steps 15 to 17 (observers, mutation records, children changed steps) come with JS.
 }
 
 void replaceAll(Node* node, Node& parent) {
@@ -114,6 +136,18 @@ void replaceAll(Node* node, Node& parent) {
     if (node != nullptr) {
         insert(*node, parent, nullptr);
     }
+}
+
+Node* nextInTreeOrder(const Node& node, const Node& root, bool skipDescendants) {
+    if (!skipDescendants && node.firstChild() != nullptr) {
+        return node.firstChild();
+    }
+    for (const Node* each = &node; each != &root; each = each->parent()) {
+        if (each->nextSibling() != nullptr) {
+            return each->nextSibling();
+        }
+    }
+    return nullptr;
 }
 
 bool isConnected(const Node& node) {

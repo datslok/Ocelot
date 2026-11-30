@@ -1,6 +1,7 @@
 #include "test.h"
 
 #include "dom/document.h"
+#include "dom/option_element.h"
 #include "dom/tree_printer.h"
 #include "html/tree_builder.h"
 
@@ -1537,4 +1538,20 @@ TEST(treeBuilderLetsATemplateStopAFrameset) {
 |       content
 |   <frameset>
 )");
+}
+
+// The parser's inserts run the option steps: the last option with a selected attribute is the one selected, and in a
+// select without one, the first.
+TEST(treeBuilderLeavesOneOptionSelected) {
+    dom::Document document;
+    html::parseDocument(u"<select><option>a<option selected>b<option>c</select>" u"<select><option>d<option>e</select>",
+                        document, false);
+    std::string pattern;
+    for (dom::Node* node = &document; node != nullptr; node = dom::nextInTreeOrder(*node, document)) {
+        const dom::Element* element = node->as<dom::Element>();
+        if (element != nullptr && element->is(dom::Namespace::html, dom::LocalName::option)) {
+            pattern += dom::selectedness(*element) ? 'x' : '-';
+        }
+    }
+    CHECK_EQUAL(pattern, "-x-x-");
 }
