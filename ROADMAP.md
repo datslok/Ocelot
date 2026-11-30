@@ -67,7 +67,14 @@ Milestone: every html5lib tree-construction test (now kept in WPT) passing; a DO
     - [x] a. Runs fed in pieces of 1, 2 and 3; RCDATA, RAWTEXT, PLAINTEXT and the appropriate end tag
     - [x] b. Script data, escaped and double-escaped
     - [x] c. CDATA sections, opened only when the tree builder says foreign content
-- [ ] Tree builder (insertion modes, adoption agency), DOM nodes, html5lib tree tests
+- [ ] Tree builder (insertion modes, adoption agency), DOM nodes, WPT's tree tests: `html-tree-builder`, [plan](docs/research/TREE_BUILDER.md)
+  - [ ] 1. DOM nodes in a per-document arena, the known names table, the tree printed in the tests' format
+  - [ ] 2. WPT's tree tests fetched and run; initial to in body, text, after body; quirks from the DOCTYPE
+  - [ ] 3. Formatting elements: the active list, Noah's Ark, the adoption agency
+  - [ ] 4. Tables: their seven modes and foster parenting
+  - [ ] 5. Templates, framesets, the select rules in body
+  - [ ] 6. Foreign content: SVG and MathML, the adjustment tables, the tokenizer's CDATA flag
+  - [ ] 7. Fragment parsing, the depth limit of 512: all 1967 tests without JS passing
 - [ ] A late `<meta charset>`: switch decoders when the bytes read so far mean the same, else keep it and warn
 - [ ] `--headless <file> --dump dom`: a page's DOM without a window
 
