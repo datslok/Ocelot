@@ -12,6 +12,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace html {
 
@@ -54,6 +55,7 @@ private:
         inTableBody,
         inRow,
         inCell,
+        inTemplate,
         afterBody,
         afterAfterBody,
     };
@@ -96,6 +98,8 @@ private:
     void inHead(const Token& token);
     void inHeadStartTag(const Token& token);
     void inHeadScript(const Token& token);
+    void inHeadTemplateStartTag(const Token& token);
+    void inHeadTemplateEndTag();
     void inHeadCharacters(std::u16string_view characters);
     void inHeadAnythingElse();
     void inHeadNoscript(const Token& token);
@@ -133,6 +137,11 @@ private:
     void inTableBodyEndSection(const Token& token);
     void inRowEndRow(const Token& token);
     void inCell(const Token& token);
+    void inTemplate(const Token& token);
+    void inTemplateStartTag(const Token& token);
+    // In template's start tags that pick its content's mode: the current template insertion mode becomes mode, and the
+    // token is reprocessed in it.
+    void switchTemplateInsertionMode(InsertionMode mode, const Token& token);
     void afterBody(const Token& token);
     void afterBodyCharacters(std::u16string_view characters);
     void afterAfterBody(const Token& token);
@@ -140,6 +149,7 @@ private:
 
     // https://html.spec.whatwg.org/multipage/parsing.html#creating-and-inserting-nodes (tree_builder_insertion.cpp).
     InsertionLocation appropriatePlaceForInserting(dom::Node* overrideTarget = nullptr) const;
+    InsertionLocation fosterParentingTarget(dom::Node* overrideTarget) const;
     InsertionLocation locationOr(std::optional<InsertionLocation> location) const;
     dom::Element& createElementForToken(dom::LocalName localName, Attributes attributes, dom::Namespace namespaceUri,
                                         dom::Node& intendedParent);
@@ -179,6 +189,11 @@ private:
     void resetInsertionModeAppropriately();
     // https://html.spec.whatwg.org/multipage/parsing.html#parsing-template-contents
     bool parsingTemplateContents() const;
+    // https://html.spec.whatwg.org/multipage/parsing.html#current-template-insertion-mode, and popping it. A template
+    // on the stack of open elements always has its mode on this stack, so neither is called on an empty one; both
+    // throw std::logic_error if they are.
+    InsertionMode currentTemplateInsertionMode() const;
+    void popTemplateInsertionMode();
     // https://html.spec.whatwg.org/multipage/parsing.html#stop-parsing
     void stopParsing();
 
@@ -189,6 +204,8 @@ private:
     InsertionMode insertionMode = InsertionMode::initial;
     InsertionMode originalInsertionMode = InsertionMode::initial;
     OpenElements openElements;
+    // https://html.spec.whatwg.org/multipage/parsing.html#stack-of-template-insertion-modes: one per open template.
+    std::vector<InsertionMode> templateInsertionModes;
     ActiveFormattingElements activeFormattingElements;
     dom::Element* headElement = nullptr;
     dom::Element* formElement = nullptr;

@@ -173,14 +173,7 @@ void TreeBuilder::inHead(const Token& token) {
             return;
         }
         if (tagName == LocalName::template_) {
-            // Templates' contents, marker and modes come with ROADMAP.md's tree builder substep 5; until then the end
-            // tag closes the element and resets the mode: steps 1, 7 and 10 of the spec's 10.
-            if (openElements.containsHtml(LocalName::template_)) {
-                generateAllImpliedEndTagsThoroughly();
-                openElements.popUntil(LocalName::template_);
-                resetInsertionModeAppropriately();
-            }
-            return;
+            return inHeadTemplateEndTag();
         }
         if (tagName == LocalName::body || tagName == LocalName::html || tagName == LocalName::br) {
             break;
@@ -222,11 +215,7 @@ void TreeBuilder::inHeadStartTag(const Token& token) {
     case LocalName::script:
         return inHeadScript(token);
     case LocalName::template_:
-        // Its contents, the formatting marker and the template modes come with ROADMAP.md's tree builder substep 5;
-        // until then it is inserted as an element holding its children, and frameset-ok is cleared (step 3).
-        framesetOk = false;
-        insertHtmlElement(tagName, token.attributes);
-        return;
+        return inHeadTemplateStartTag(token);
     case LocalName::head:
         return;
     default:
@@ -247,6 +236,37 @@ void TreeBuilder::inHeadScript(const Token& token) {
     tokenizer.switchTo(State::scriptData);
     originalInsertionMode = insertionMode;
     insertionMode = InsertionMode::text;
+}
+
+// Steps 6, 7 and 11 to 14.2 (declarative shadow roots, fragment parser aborts, the sanitizer, content patching for a
+// template with a for attribute) wait for the shadow DOM (ROADMAP.md, phase 7) and fragment parsing: without them the
+// template is inserted as is, step 14.3.
+void TreeBuilder::inHeadTemplateStartTag(const Token& token) {
+    // Steps 1 to 5.
+    activeFormattingElements.pushMarker();
+    framesetOk = false;
+    insertionMode = InsertionMode::inTemplate;
+    templateInsertionModes.push_back(InsertionMode::inTemplate);
+    // Steps 8 to 10 and 14.3. Step 9 computes the place again after creating the element, since a custom element's
+    // constructor may change the tree; until custom elements, it is the place step 8 found.
+    const InsertionLocation location = appropriatePlaceForInserting();
+    dom::Element& element = createElementForToken(tagName, token.attributes, dom::Namespace::html, *location.parent);
+    openElements.push(element);
+    insertElementAt(element, location);
+}
+
+void TreeBuilder::inHeadTemplateEndTag() {
+    if (!openElements.containsHtml(LocalName::template_)) {
+        return;
+    }
+    // Step 1; step 2's parse error, when the current node is not a template, is not reported yet. Steps 3 and 4
+    // remove content patching's markers, which wait for it.
+    generateAllImpliedEndTagsThoroughly();
+    // Steps 5 to 8.
+    openElements.popUntil(LocalName::template_);
+    activeFormattingElements.clearToLastMarker();
+    popTemplateInsertionMode();
+    resetInsertionModeAppropriately();
 }
 
 void TreeBuilder::inHeadCharacters(std::u16string_view characters) {

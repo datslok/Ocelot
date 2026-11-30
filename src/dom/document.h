@@ -10,7 +10,9 @@
 #include "dom/node_pool.h"
 
 #include <cstdint>
+#include <memory>
 #include <string>
+#include <unordered_map>
 #include <utility>
 
 namespace dom {
@@ -24,7 +26,7 @@ class Document final : public Node {
 public:
     static constexpr NodeType classType = NodeType::document;
 
-    Document() : Node(classType, *this) {}
+    Document() : Node(classType, *this), names(&ownNames) {}
     Document(const Document&) = delete;
     Document& operator=(const Document&) = delete;
 
@@ -36,17 +38,15 @@ public:
     }
 
     LocalNameTable& localNames() {
-        return names;
+        return *names;
     }
     const LocalNameTable& localNames() const {
-        return names;
+        return *names;
     }
 
     // https://dom.spec.whatwg.org/#concept-create-element without custom elements, which come with JS; an element's
-    // interface (HTMLDivElement and the rest) comes with the bindings.
-    Element& createElement(Namespace namespaceUri, LocalName localName) {
-        return elements.make(CreationKey(), *this, namespaceUri, localName);
-    }
+    // interface (HTMLDivElement and the rest) comes with the bindings. An HTML template gets its contents.
+    Element& createElement(Namespace namespaceUri, LocalName localName);
     Text& createText(std::u16string data) {
         return texts.make(CreationKey(), *this, std::move(data));
     }
@@ -60,12 +60,33 @@ public:
         return documentTypes.make(CreationKey(), *this, std::move(name), std::move(publicId), std::move(systemId));
     }
     DocumentFragment& createDocumentFragment() {
-        return fragments.make(CreationKey(), *this);
+        return fragments.make(CreationKey(), *this, nullptr);
     }
 
+    // https://html.spec.whatwg.org/multipage/scripting.html#template-contents of an HTML template made by this
+    // document; null for any other element.
+    DocumentFragment* templateContents(const Element& element) const;
+
 private:
+    // The inert document that holds this document's template contents: it reads its names from the document's table.
+    Document(CreationKey, LocalNameTable& sharedNames) : Node(classType, *this), names(&sharedNames), inert(true) {}
+
+    // https://html.spec.whatwg.org/multipage/scripting.html#appropriate-template-contents-owner-document
+    Document& appropriateTemplateContentsOwnerDocument();
+
     DocumentMode documentMode = DocumentMode::noQuirks;
-    LocalNameTable names;
+    // The table this document's names are interned in: its own, or for an inert document the page's, since the tree
+    // builder interns a tag in the page's document and may create its element in the inert one.
+    LocalNameTable ownNames;
+    LocalNameTable* names;
+    // https://html.spec.whatwg.org/multipage/scripting.html#associated-inert-template-document, made with the first
+    // template, so a page without one pays nothing; true for the inert document itself, which is its own.
+    std::unique_ptr<Document> inertTemplateDocument;
+    bool inert = false;
+    // Each template's contents, by the template: a lookup per template rather than a link in every element (8 bytes
+    // of each element's 88 for what few elements are). Only looked up, never iterated, so its address order never
+    // shows; phase 7's moving collector rehashes it.
+    std::unordered_map<const Element*, TreePointer<DocumentFragment>> templateContentsByHost;
     NodePool<Element> elements;
     NodePool<Text> texts;
     NodePool<Comment> comments;

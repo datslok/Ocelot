@@ -3,6 +3,7 @@
 #include "base/ascii.h"
 #include "html/element_categories.h"
 
+#include <stdexcept>
 #include <utility>
 
 namespace html {
@@ -65,6 +66,8 @@ void TreeBuilder::processToken(const Token& token) {
         return inRow(token);
     case InsertionMode::inCell:
         return inCell(token);
+    case InsertionMode::inTemplate:
+        return inTemplate(token);
     case InsertionMode::afterBody:
         return afterBody(token);
     case InsertionMode::afterAfterBody:
@@ -101,8 +104,10 @@ void TreeBuilder::processCharacters(std::u16string_view characters) {
     case InsertionMode::inTableBody:
     case InsertionMode::inRow:
         return inTableCharacters(characters);
+    // In template's characters are in body's too.
     case InsertionMode::inCaption:
     case InsertionMode::inCell:
+    case InsertionMode::inTemplate:
         return inBodyCharacters(characters);
     case InsertionMode::inColumnGroup:
         return inColumnGroupCharacters(characters);
@@ -181,6 +186,20 @@ void TreeBuilder::reconstructActiveFormattingElements() {
 
 bool TreeBuilder::parsingTemplateContents() const {
     return openElements.containsHtml(dom::LocalName::template_);
+}
+
+TreeBuilder::InsertionMode TreeBuilder::currentTemplateInsertionMode() const {
+    if (templateInsertionModes.empty()) {
+        throw std::logic_error("TreeBuilder: no current template insertion mode");
+    }
+    return templateInsertionModes.back();
+}
+
+void TreeBuilder::popTemplateInsertionMode() {
+    if (templateInsertionModes.empty()) {
+        throw std::logic_error("TreeBuilder: popping an empty stack of template insertion modes");
+    }
+    templateInsertionModes.pop_back();
 }
 
 // https://html.spec.whatwg.org/multipage/parsing.html#stop-parsing: of the steps, only popping every open element

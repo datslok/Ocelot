@@ -21,8 +21,21 @@ bool TreeBuilder::isDocumentWithElementChild(const dom::Node& node) {
     return false;
 }
 
-// Template contents (steps 4 to 8) come with templates: ROADMAP.md's tree builder substep 5.
 TreeBuilder::InsertionLocation TreeBuilder::appropriatePlaceForInserting(dom::Node* overrideTarget) const {
+    // Steps 1 to 3.
+    const InsertionLocation location = fosterParentingTarget(overrideTarget);
+    // Steps 4 to 6: into a template is into its contents. Steps 7 and 8, a template's insertion target, belong to
+    // content patching (<template for>), which comes with the shadow DOM (ROADMAP.md, phase 7).
+    const dom::Element* element = location.parent->as<dom::Element>();
+    if (element == nullptr || !isHtml(*element, dom::LocalName::template_)) {
+        return location;
+    }
+    return {.parent = element->nodeDocument().templateContents(*element), .referenceChild = nullptr};
+}
+
+// Steps 1 to 3 of the appropriate place for inserting a node: the target, or with foster parenting into a table, the
+// place before the table.
+TreeBuilder::InsertionLocation TreeBuilder::fosterParentingTarget(dom::Node* overrideTarget) const {
     // Steps 1 and 2.
     dom::Node* targetParent = overrideTarget != nullptr ? overrideTarget : &openElements.currentNode();
     // Step 3: misnested content in a table goes before the table instead.

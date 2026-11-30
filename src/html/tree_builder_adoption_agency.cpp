@@ -17,13 +17,16 @@ namespace html {
 
 namespace {
 
-// https://dom.spec.whatwg.org/#concept-tree-host-including-inclusive-ancestor without hosts: a template's contents
-// come with ROADMAP.md's tree builder substep 5.
-bool isInclusiveAncestor(const dom::Node& ancestor, const dom::Node& node) {
-    for (const dom::Node* current = &node; current != nullptr; current = current->parent()) {
+// https://dom.spec.whatwg.org/#concept-tree-host-including-inclusive-ancestor: up through parents, and from a
+// template's contents on to the template.
+bool isHostIncludingInclusiveAncestor(const dom::Node& ancestor, const dom::Node& node) {
+    const dom::Node* current = &node;
+    while (current != nullptr) {
         if (current == &ancestor) {
             return true;
         }
+        const dom::DocumentFragment* fragment = current->as<dom::DocumentFragment>();
+        current = fragment != nullptr ? fragment->host() : current->parent();
     }
     return false;
 }
@@ -126,7 +129,7 @@ void TreeBuilder::adoptIntoFurthestBlock(dom::Element& formattingElement, dom::E
     if (lastNode != nullptr && lastNode->parent() != nullptr && referenceChildIsTargets) {
         dom::remove(*lastNode);
     }
-    if (lastNode != nullptr && lastNode->parent() == nullptr && !isInclusiveAncestor(*lastNode, *target) &&
+    if (lastNode != nullptr && lastNode->parent() == nullptr && !isHostIncludingInclusiveAncestor(*lastNode, *target) &&
         !isDocumentWithElementChild(*target) && referenceChildIsTargets) {
         dom::insert(*lastNode, *target, referenceChild);
     }
@@ -146,8 +149,9 @@ void TreeBuilder::adoptIntoFurthestBlock(dom::Element& formattingElement, dom::E
     // Step 4.26.
     openElements.remove(formattingElement);
     openElements.insert(openElements.indexOf(furthestBlock) + 1, newElement);
-    // Steps 4.29 and 4.30, "Keep": the adjusted location of (furthestBlock, null) is furthestBlock itself until
-    // template contents come (substep 5), and an element is not a Document.
+    // Steps 4.29 and 4.30, "Keep": the adjusted location of (furthestBlock, null) is furthestBlock itself without a
+    // redirection map (a template is never a furthest block: it ends the scope the formatting element is in), and an
+    // element is not a Document.
     while (dom::Node* child = furthestBlock.firstChild()) {
         dom::append(*child, newElement);
     }

@@ -20,6 +20,13 @@ The DOM spec's nodes (https://dom.spec.whatwg.org/), the parts the HTML tree bui
 - **Left for JS:** live ranges, slots, custom elements, mutation records, inserting a fragment's children, moving a node to another document, and pre-insert's validity checks. The tree builder only builds valid trees.
 - **Refused** with `std::logic_error` (a programmer's error): a fragment or a document inserted, a node of another document, a child that is not the parent's or is the node itself, removing a node without a parent.
 
+## Template contents (`dom/document.cpp`)
+
+- **Made with the element:** the document creating an HTML `template` gives it its contents (HTML's "template contents"), a fragment whose `host()` is the template; `document.templateContents(element)` finds it, null for any other element.
+- **In an inert document:** the contents belong to the page's "associated inert template document", made with the first template and owned by the page's document, so a page without templates pays nothing. A template inside contents gets its contents in that same inert document, its own owner.
+- **One names table:** the inert document reads and interns names in the page's table, since the tree builder interns a tag in the page's document and may create its element in the inert one.
+- **A lookup, not a link:** each template's contents are kept in a hash map by the template, so no element grows by 8 bytes for what few elements are; only looked up, never iterated, so address order never shows. Phase 7's moving collector rehashes it.
+
 ## Owning the nodes (`dom/document.h`, `dom/node_pool.h`)
 
 - **One factory:** a node's constructor takes a `CreationKey` only Document makes, so nodes come only from the document's `create` functions. Phase 7's heap replaces the pools behind them without changing a caller.
@@ -46,12 +53,15 @@ The DOM spec's nodes (https://dom.spec.whatwg.org/), the parts the HTML tree bui
 | DocumentType | `<!DOCTYPE name>`, or `<!DOCTYPE name "public" "system">` when either identifier is there |
 | ProcessingInstruction | `<?target data?>` |
 
-The tree is walked by its links, not by recursion, so no depth overflows the stack. Templates' `content` lines come with templates (substep 5).
+| A template's contents | `content` a level below the template, before the template's own children, then the contents' nodes a level deeper |
+
+The nodes still to print wait on a stack, not in recursion, so no depth overflows the call stack.
 
 ## Cost
 
 - **Per node** (measured, 64-bit): 56 bytes for the links, type and document; an element 88 plus 48 per attribute and the value's text, a text node 88 plus its text past 7 characters (libstdc++ keeps shorter strings inside). About 150 KB for a median page of 594 elements.
 - **Per name:** a binary search over 514 names, at most 10 comparisons; an unknown name, one hash lookup.
+- **Per template:** a fragment of 64 bytes and its map entry; the inert document once, 472 bytes empty (measured).
 - **Idle and in the background:** nothing runs; the nodes stay until their document goes.
 
 ## Tests

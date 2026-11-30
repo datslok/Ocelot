@@ -905,8 +905,7 @@ TEST(treeBuilderKeepsFormattingOutOfCells) {
 )");
 }
 
-// Closing a table in a cell is back in the cell; closing a template (an element until substep 5 brings template
-// contents, which changes these trees) in a row or section is back in it.
+// Closing a table in a cell is back in the cell; closing a template in a row or section is back in it.
 TEST(treeBuilderResetsToTheCellRowOrSection) {
     CHECK_EQUAL(tree(u"<table><td><table></table>1"), R"(| <html>
 |   <head>
@@ -925,6 +924,7 @@ TEST(treeBuilderResetsToTheCellRowOrSection) {
 |       <tbody>
 |         <tr>
 |           <template>
+|             content
 |           <td>
 )");
     CHECK_EQUAL(tree(u"<table><tbody><template></template><tr>"), R"(| <html>
@@ -933,6 +933,7 @@ TEST(treeBuilderResetsToTheCellRowOrSection) {
 |     <table>
 |       <tbody>
 |         <template>
+|           content
 |         <tr>
 )");
 }
@@ -1035,8 +1036,7 @@ TEST(treeBuilderClearsTheStackBackToTheTable) {
 )");
 }
 
-// A template's end tag resets the mode: here from the cell inside it to the table section, so the table ends. The
-// template is an element until substep 5 brings template contents, which changes this tree.
+// A template's end tag resets the mode: here from the cell inside it to the table section, so the table ends.
 TEST(treeBuilderResetsAtATemplatesEnd) {
     CHECK_EQUAL(tree(u"<table><thead><template><td></template></table>x"), R"(| <html>
 |   <head>
@@ -1044,7 +1044,7 @@ TEST(treeBuilderResetsAtATemplatesEnd) {
 |     <table>
 |       <thead>
 |         <template>
-|           <tr>
+|           content
 |             <td>
 |     "x"
 )");
@@ -1171,8 +1171,7 @@ TEST(treeBuilderParsesAColumnGroup) {
 )");
 }
 
-// Closing a table in a caption is back in the caption; closing a template (an element until substep 5, which changes
-// this tree) in a column group is back in it.
+// Closing a table in a caption is back in the caption; closing a template in a column group is back in it.
 TEST(treeBuilderResetsToTheCaptionOrColumnGroup) {
     CHECK_EQUAL(tree(u"<table><caption><table></table>1"), R"(| <html>
 |   <head>
@@ -1188,6 +1187,7 @@ TEST(treeBuilderResetsToTheCaptionOrColumnGroup) {
 |     <table>
 |       <colgroup>
 |         <template>
+|           content
 |         <col>
 )");
 }
@@ -1227,5 +1227,207 @@ TEST(treeBuilderStaysInACaptionAfterANestedTable) {
 |       <caption>
 |         <table>
 |         "1"
+)");
+}
+
+// A template's children go into its contents, in head or in body; its end tag returns to the mode around it.
+TEST(treeBuilderPutsATemplatesChildrenInItsContents) {
+    CHECK_EQUAL(tree(u"<template>1</template>"), R"(| <html>
+|   <head>
+|     <template>
+|       content
+|         "1"
+|   <body>
+)");
+    CHECK_EQUAL(tree(u"<body><template><div>2</div></template>3"), R"(| <html>
+|   <head>
+|   <body>
+|     <template>
+|       content
+|         <div>
+|           "2"
+|     "3"
+)");
+    CHECK_EQUAL(tree(u"<template><template>1</template>2</template>"), R"(| <html>
+|   <head>
+|     <template>
+|       content
+|         <template>
+|           content
+|             "1"
+|         "2"
+|   <body>
+)");
+}
+
+// A template pushes a marker: formatting outside is not reopened inside, and formatting inside ends with it.
+TEST(treeBuilderKeepsFormattingOutOfATemplate) {
+    CHECK_EQUAL(tree(u"<p><b>1</p><template>2</template>3"), R"(| <html>
+|   <head>
+|   <body>
+|     <p>
+|       <b>
+|         "1"
+|     <template>
+|       content
+|         "2"
+|     <b>
+|       "3"
+)");
+    CHECK_EQUAL(tree(u"<template><b>1</template>2"), R"(| <html>
+|   <head>
+|     <template>
+|       content
+|         <b>
+|           "1"
+|   <body>
+|     "2"
+)");
+}
+
+// The first start tag picks the mode: a table's parts, a column, a row, a cell, or a body for anything else.
+TEST(treeBuilderParsesATemplatesContentsAsItsFirstTagSays) {
+    CHECK_EQUAL(tree(u"<template><caption>1"), R"(| <html>
+|   <head>
+|     <template>
+|       content
+|         <caption>
+|           "1"
+|   <body>
+)");
+    CHECK_EQUAL(tree(u"<template><colgroup><col>"), R"(| <html>
+|   <head>
+|     <template>
+|       content
+|         <colgroup>
+|           <col>
+|   <body>
+)");
+    CHECK_EQUAL(tree(u"<template><tbody><tr>"), R"(| <html>
+|   <head>
+|     <template>
+|       content
+|         <tbody>
+|           <tr>
+|   <body>
+)");
+    CHECK_EQUAL(tree(u"<template><col>"), R"(| <html>
+|   <head>
+|     <template>
+|       content
+|         <col>
+|   <body>
+)");
+    CHECK_EQUAL(tree(u"<template><tr><td>1"), R"(| <html>
+|   <head>
+|     <template>
+|       content
+|         <tr>
+|           <td>
+|             "1"
+|   <body>
+)");
+    CHECK_EQUAL(tree(u"<template><td>1"), R"(| <html>
+|   <head>
+|     <template>
+|       content
+|         <td>
+|           "1"
+|   <body>
+)");
+    CHECK_EQUAL(tree(u"<template><div><tr>2"), R"(| <html>
+|   <head>
+|     <template>
+|       content
+|         <div>
+|           "2"
+|   <body>
+)");
+}
+
+// Other end tags are ignored in a template, and a template's end tag without one open.
+TEST(treeBuilderIgnoresStrayEndTagsInATemplate) {
+    CHECK_EQUAL(tree(u"<template></p>1</template>"), R"(| <html>
+|   <head>
+|     <template>
+|       content
+|         "1"
+|   <body>
+)");
+    CHECK_EQUAL(tree(u"</template>1"), R"(| <html>
+|   <head>
+|   <body>
+|     "1"
+)");
+}
+
+// The end of the file closes an open template and goes on in the mode around it: here in head, so a body follows.
+TEST(treeBuilderClosesATemplateAtTheEnd) {
+    CHECK_EQUAL(tree(u"<template><div>1"), R"(| <html>
+|   <head>
+|     <template>
+|       content
+|         <div>
+|           "1"
+|   <body>
+)");
+}
+
+// Closing a table in a template is back in the template's mode, here in body.
+TEST(treeBuilderResetsToTheTemplatesMode) {
+    CHECK_EQUAL(tree(u"<template><table></table>1</template>"), R"(| <html>
+|   <head>
+|     <template>
+|       content
+|         <table>
+|         "1"
+|   <body>
+)");
+}
+
+// Text misnested in a table goes before the table in the contents, or after the row when the template is nearer.
+TEST(treeBuilderFosterParentsIntoTheContents) {
+    CHECK_EQUAL(tree(u"<template><table>1"), R"(| <html>
+|   <head>
+|     <template>
+|       content
+|         "1"
+|         <table>
+|   <body>
+)");
+    CHECK_EQUAL(tree(u"<template><tr>2"), R"(| <html>
+|   <head>
+|     <template>
+|       content
+|         <tr>
+|         "2"
+|   <body>
+)");
+}
+
+// The adoption agency moves the furthest block into the template's contents, not the template.
+TEST(treeBuilderAdoptsIntoTheContents) {
+    CHECK_EQUAL(tree(u"<template><a><p>1</a>2</template>"), R"(| <html>
+|   <head>
+|     <template>
+|       content
+|         <a>
+|         <p>
+|           <a>
+|             "1"
+|           "2"
+|   <body>
+)");
+}
+
+// Head's tags in a template are in head's rules and leave the choice of mode to the next tag: here a row's.
+TEST(treeBuilderLetsHeadTagsInATemplatePickNoMode) {
+    CHECK_EQUAL(tree(u"<template><meta><tr>"), R"(| <html>
+|   <head>
+|     <template>
+|       content
+|         <meta>
+|         <tr>
+|   <body>
 )");
 }

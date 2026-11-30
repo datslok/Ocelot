@@ -79,3 +79,26 @@ TEST(treePrinterClimbsBackManyLevels) {
     CHECK_EQUAL(dom::printTree(document), "| <div>\n|   <span>\n|     <b>\n| <p>\n");
     CHECK_EQUAL(dom::printTree(span), "| <b>\n");
 }
+
+// A template's contents print as "content" a level below it, then their children, before any child of its own.
+TEST(treePrinterWritesATemplatesContents) {
+    dom::Document document;
+    dom::Element& body = appendElement(document, dom::LocalName::body);
+    dom::Element& element = appendElement(body, dom::LocalName::template_);
+    element.appendAttribute({.localName = dom::LocalName::id, .value = u"t"});
+    dom::DocumentFragment& contents = *document.templateContents(element);
+    appendElement(appendElement(contents, dom::LocalName::div), dom::LocalName::b);
+    appendElement(element, dom::LocalName::span);
+    appendElement(body, dom::LocalName::p);
+    const std::string expected = R"(| <body>
+|   <template>
+|     id="t"
+|     content
+|       <div>
+|         <b>
+|     <span>
+|   <p>
+)";
+    CHECK_EQUAL(dom::printTree(document), expected);
+    CHECK_EQUAL(dom::printTree(contents), "| <div>\n|   <b>\n");
+}

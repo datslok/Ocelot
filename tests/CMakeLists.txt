@@ -85,6 +85,7 @@ target_compile_definitions(test_framework PUBLIC
 add_library(dom_test_files OBJECT
     local_name_table_test.cpp
     dom_tree_test.cpp
+    template_contents_test.cpp
     tree_printer_test.cpp
     node_pool_test.cpp
 )

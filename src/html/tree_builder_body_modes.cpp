@@ -46,7 +46,10 @@ void TreeBuilder::inBody(const Token& token) {
     case TokenType::endTag:
         return inBodyEndTag(token);
     case TokenType::endOfFile:
-        // The template insertion modes come with ROADMAP.md's tree builder substep 5.
+        // The open elements that make it a parse error are not reported yet.
+        if (!templateInsertionModes.empty()) {
+            return inTemplate(token);
+        }
         return stopParsing();
     case TokenType::character:
         return inBodyCharacters(token.data);

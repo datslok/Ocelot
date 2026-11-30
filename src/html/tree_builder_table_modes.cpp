@@ -524,8 +524,8 @@ void TreeBuilder::clearStackBackToTableBodyContext() {
     clearStackBackTo({LocalName::tbody, LocalName::tfoot, LocalName::thead, LocalName::template_, LocalName::html});
 }
 
-// From the current node up, the first element that names a mode. Step 10, a template, and 13, a frameset, come with
-// substep 5; the fragment cases (steps 3, 14.1 and 15's context element) with substep 7.
+// From the current node up, the first element that names a mode. Step 13, a frameset, comes with substep 5b; the
+// fragment cases (steps 3, 14.1 and 15's context element) with substep 7.
 void TreeBuilder::resetInsertionModeAppropriately() {
     // Steps 1 to 3, 16 and 17.
     for (std::size_t index = openElements.size(); index-- > 0;) {
@@ -553,9 +553,13 @@ void TreeBuilder::resetInsertionModeAppropriately() {
             insertionMode = InsertionMode::inColumnGroup;
             return;
         }
-        // Steps 9, 11 and 12.
+        // Steps 9 to 12.
         if (isHtml(node, LocalName::table)) {
             insertionMode = InsertionMode::inTable;
+            return;
+        }
+        if (isHtml(node, LocalName::template_)) {
+            insertionMode = currentTemplateInsertionMode();
             return;
         }
         if (isHtml(node, LocalName::head) && !last) {

@@ -19,6 +19,7 @@ add_library(dom STATIC
     ${GENERATED}/dom/known_names.cpp
     local_name_table.cpp
     node.cpp
+    document.cpp
     element.cpp
     tree_printer.cpp
 )

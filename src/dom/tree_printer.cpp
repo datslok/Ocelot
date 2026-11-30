@@ -60,6 +60,12 @@ std::string doctypeLine(const DocumentType& doctype) {
     return line + ">";
 }
 
+// A template's contents: what the tests print as "content" below it.
+const DocumentFragment* templateContentsOf(const Node& node) {
+    const Element* element = node.as<Element>();
+    return element != nullptr ? element->nodeDocument().templateContents(*element) : nullptr;
+}
+
 void printNode(const Node& node, std::size_t depth, std::string& out) {
     const std::string indent = "| " + std::string(2 * depth, ' ');
     if (const Element* element = node.as<Element>()) {
@@ -74,30 +80,41 @@ void printNode(const Node& node, std::size_t depth, std::string& out) {
     } else if (const ProcessingInstruction* instruction = node.as<ProcessingInstruction>()) {
         out += indent + "<?" + base::encodeUtf8(instruction->target()) + " " + base::encodeUtf8(instruction->data()) +
                "?>\n";
+    } else if (const DocumentFragment* fragment = node.as<DocumentFragment>(); fragment && fragment->host()) {
+        out += indent + "content\n";
     } else {
         throw std::logic_error("printTree: a document or fragment inside a tree");
     }
 }
 
+struct PendingNode {
+    const Node* node;
+    std::size_t depth;
+};
+
+// Pushed last to first, so the first comes off the stack first.
+void pushChildren(const Node& parent, std::size_t depth, std::vector<PendingNode>& pending) {
+    for (const Node* child = parent.lastChild(); child != nullptr; child = child->previousSibling()) {
+        pending.push_back({.node = child, .depth = depth});
+    }
+}
+
 } // namespace
 
+// The nodes still to print wait on a stack rather than in recursion, so no depth overflows the call stack. A template
+// is followed by its contents, then its own children, as the tests' harness prints it.
 std::string printTree(const Node& parent) {
     std::string out;
-    std::size_t depth = 0;
-    const Node* node = parent.firstChild();
-    while (node != nullptr) {
+    std::vector<PendingNode> pending;
+    pushChildren(parent, 0, pending);
+    while (!pending.empty()) {
+        const auto [node, depth] = pending.back();
+        pending.pop_back();
         printNode(*node, depth, out);
-        if (node->firstChild() != nullptr) {
-            node = node->firstChild();
-            ++depth;
-            continue;
+        pushChildren(*node, depth + 1, pending);
+        if (const DocumentFragment* contents = templateContentsOf(*node)) {
+            pending.push_back({.node = contents, .depth = depth + 1});
         }
-        // Up to the nearest node with a next sibling, or back to parent when the walk is done.
-        while (node != &parent && node->nextSibling() == nullptr) {
-            node = node->parent();
-            --depth;
-        }
-        node = node == &parent ? nullptr : node->nextSibling();
     }
     return out;
 }
