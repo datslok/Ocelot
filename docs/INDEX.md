@@ -51,6 +51,7 @@ Every doc, one line each.
 | `docs/research/ENCODING.md` | Encodings: the Encoding and HTML specs' sniffing and prescan, usage, how five engines decode and sniff, tests; the options |
 | `docs/research/HTML_TOKENIZER.md` | The HTML tokenizer: the spec's 84 states, character references and their storage, html5lib's tests, how five engines tokenize and what made them fast; the options |
 | `docs/research/TREE_BUILDER.md` | The HTML tree builder and DOM nodes: the spec's 21 insertion modes, WPT's 1973 tree tests, how six parsers build theirs and five engines store nodes; the options |
+| `docs/research/SELECTEDCONTENT.md` | `selectedcontent`: the spec's copy of the selected option, how four engines do it, its cost while parsing, what our DOM lacks |
 | `docs/research/UNICODE.md` | Unicode data: the UCD (18.0), what each feature needs, where engines get theirs, tries and their sizes; what Ocelot takes |
 | `docs/research/FONTS.md` | Reading TrueType and OpenType: how engines do it, the tables, the fonts on Windows measured, parser bugs and limits, finding system fonts, test fonts; what Ocelot takes |
 | `docs/research/KERNING.md` | Kerning: GPOS pair lookups and the kern table, how HarfBuzz picks, Windows' kerning measured; what Ocelot takes |
