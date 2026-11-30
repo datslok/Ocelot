@@ -349,3 +349,112 @@ TEST(treeBuilderTakesInputInPieces) {
 |       "ab"
 )");
 }
+
+// Formatting elements closed early are reopened before text, as copies with their token's attributes, once.
+TEST(treeBuilderReopensFormattingElements) {
+    CHECK_EQUAL(tree(u"<p><b id=x><i>1</p>2<br>3"), R"(| <html>
+|   <head>
+|   <body>
+|     <p>
+|       <b>
+|         id="x"
+|         <i>
+|           "1"
+|     <b>
+|       id="x"
+|       <i>
+|         "2"
+|         <br>
+|         "3"
+)");
+}
+
+// A formatting element its end tag closed is not reopened.
+TEST(treeBuilderLeavesClosedFormattingElementsClosed) {
+    CHECK_EQUAL(tree(u"<p><b>1</b></p>2"), R"(| <html>
+|   <head>
+|   <body>
+|     <p>
+|       <b>
+|         "1"
+|     "2"
+)");
+}
+
+// An end tag for a formatting element no longer open drops it from the list, so it is not reopened.
+TEST(treeBuilderForgetsFormattingElementsClosedByOthers) {
+    CHECK_EQUAL(tree(u"<div><b>1</div></b>2"), R"(| <html>
+|   <head>
+|   <body>
+|     <div>
+|       <b>
+|         "1"
+|     "2"
+)");
+}
+
+// Only the last three of a tag with the same attributes are reopened: Noah's Ark.
+TEST(treeBuilderReopensAtMostThreeOfAFamily) {
+    CHECK_EQUAL(tree(u"<p><b><b><b><b>1</p>2"), R"(| <html>
+|   <head>
+|   <body>
+|     <p>
+|       <b>
+|         <b>
+|           <b>
+|             <b>
+|               "1"
+|     <b>
+|       <b>
+|         <b>
+|           "2"
+)");
+}
+
+// The marker an object leaves hides the formatting before it: an a inside does not close the a outside.
+TEST(treeBuilderHidesFormattingBehindAMarker) {
+    CHECK_EQUAL(tree(u"<a>1<object><a>2</object>3"), R"(| <html>
+|   <head>
+|   <body>
+|     <a>
+|       "1"
+|       <object>
+|         <a>
+|           "2"
+|       "3"
+)");
+}
+
+// The object's end tag clears the formatting inside it, so none of it is reopened after.
+TEST(treeBuilderClearsFormattingAtTheObjectsEnd) {
+    CHECK_EQUAL(tree(u"<object><b>1</object>2"), R"(| <html>
+|   <head>
+|   <body>
+|     <object>
+|       <b>
+|         "1"
+|     "2"
+)");
+}
+
+// A link inside a link closes the first; so does a nobr inside a nobr.
+TEST(treeBuilderClosesAnAOrNobrBeforeAnother) {
+    CHECK_EQUAL(tree(u"<a href=x>1<a href=y>2"), R"(| <html>
+|   <head>
+|   <body>
+|     <a>
+|       href="x"
+|       "1"
+|     <a>
+|       href="y"
+|       "2"
+)");
+    CHECK_EQUAL(tree(u"<nobr>1<nobr>2"), R"(| <html>
+|   <head>
+|   <body>
+|     <nobr>
+|       "1"
+|     <nobr>
+|       "2"
+)");
+}

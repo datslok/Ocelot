@@ -127,3 +127,18 @@ TEST(activeFormattingElementsRemoveAndReplace) {
     list.remove(bold);
     CHECK((elements(list) == std::vector<const dom::Element*>{&copy}));
 }
+
+// The newest element of a name, looking back only to the last marker.
+TEST(activeFormattingElementsFindAfterTheLastMarker) {
+    dom::Document document;
+    ActiveFormattingElements list;
+    dom::Element& older = element(document, LocalName::a);
+    dom::Element& newer = element(document, LocalName::a);
+    list.push(older, {});
+    list.push(newer, {});
+    list.push(element(document, LocalName::b), {});
+    CHECK(list.findAfterLastMarker(LocalName::a) == &newer);
+    CHECK(list.findAfterLastMarker(LocalName::i) == nullptr);
+    list.pushMarker();
+    CHECK(list.findAfterLastMarker(LocalName::a) == nullptr);
+}

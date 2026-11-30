@@ -1,6 +1,7 @@
 #pragma once
 
 #include "dom/document.h"
+#include "html/active_formatting_elements.h"
 #include "html/open_elements.h"
 #include "html/token.h"
 #include "html/tokenizer.h"
@@ -101,7 +102,13 @@ private:
     void inBodyEndTag(const Token& token);
     void inBodyListItem(const Token& token);
     void inBodyVoidElement(Attributes attributes);
+    void inBodyAnchor(const Token& token);
+    void inBodyNobr(const Token& token);
+    void inBodyFormattingElement(const Token& token);
     void inBodyAnyOtherEndTag();
+    // https://html.spec.whatwg.org/multipage/parsing.html#adoption-agency-algorithm, for the token whose name is
+    // tagName.
+    void runAdoptionAgency();
     void text(const Token& token);
     void afterBody(const Token& token);
     void afterBodyCharacters(std::u16string_view characters);
@@ -146,6 +153,7 @@ private:
     InsertionMode insertionMode = InsertionMode::initial;
     InsertionMode originalInsertionMode = InsertionMode::initial;
     OpenElements openElements;
+    ActiveFormattingElements activeFormattingElements;
     dom::Element* headElement = nullptr;
     dom::Element* formElement = nullptr;
     bool framesetOk = true;

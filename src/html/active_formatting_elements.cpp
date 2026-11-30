@@ -61,6 +61,15 @@ bool ActiveFormattingElements::contains(const dom::Element& element) const {
     return std::ranges::any_of(entries, [&](const Entry& entry) { return entry.element == &element; });
 }
 
+dom::Element* ActiveFormattingElements::findAfterLastMarker(dom::LocalName localName) const {
+    for (auto entry = entries.rbegin(); entry != entries.rend() && !entry->isMarker(); ++entry) {
+        if (entry->element->is(dom::Namespace::html, localName)) {
+            return entry->element;
+        }
+    }
+    return nullptr;
+}
+
 void ActiveFormattingElements::remove(const dom::Element& element) {
     const auto found = std::ranges::find_if(entries, [&](const Entry& entry) { return entry.element == &element; });
     if (found != entries.end()) {

@@ -46,6 +46,8 @@ public:
     void clearToLastMarker();
 
     bool contains(const dom::Element& element) const;
+    // The HTML element of this name after the last marker, or after the start with no marker: null if none.
+    dom::Element* findAfterLastMarker(dom::LocalName localName) const;
     void remove(const dom::Element& element);
     // The entry at this index now stands for a new element made from the same token: reconstructing's step 9.
     void replace(std::size_t index, dom::Element& newElement) {

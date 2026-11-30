@@ -11,8 +11,8 @@
 // The "in body", "text", "after body" and "after after body" insertion modes
 // (https://html.spec.whatwg.org/multipage/parsing.html#parsing-main-inbody and the rest), each entry in the spec's
 // order. Parse errors are not reported yet, as in tree_builder_head_modes.cpp. The entries that need what later
-// substeps of ROADMAP.md's tree builder bring are handled as "any other" tag until then: formatting elements and the
-// adoption agency (substep 3), table (4), frameset (5), math and svg (6).
+// substeps of ROADMAP.md's tree builder bring are handled as "any other" tag until then: the adoption agency (substep
+// 3c), table (4), frameset (5), math and svg (6).
 
 namespace html {
 
@@ -177,12 +177,29 @@ void TreeBuilder::inBodyStartTag(const Token& token) {
         insertHtmlElement(tagName, token.attributes);
         framesetOk = false;
         return;
+    case LocalName::a:
+        return inBodyAnchor(token);
+    case LocalName::b:
+    case LocalName::big:
+    case LocalName::code:
+    case LocalName::em:
+    case LocalName::font:
+    case LocalName::i:
+    case LocalName::s:
+    case LocalName::small:
+    case LocalName::strike:
+    case LocalName::strong:
+    case LocalName::tt:
+    case LocalName::u:
+        return inBodyFormattingElement(token);
+    case LocalName::nobr:
+        return inBodyNobr(token);
     case LocalName::applet:
     case LocalName::marquee:
     case LocalName::object:
-        // The marker in the list of active formatting elements comes with ROADMAP.md's tree builder substep 3.
         reconstructActiveFormattingElements();
         insertHtmlElement(tagName, token.attributes);
+        activeFormattingElements.pushMarker();
         framesetOk = false;
         return;
     case LocalName::area:
@@ -335,6 +352,32 @@ void TreeBuilder::inBodyListItem(const Token& token) {
     insertHtmlElement(tagName, token.attributes);
 }
 
+void TreeBuilder::inBodyAnchor(const Token& token) {
+    // An a after the last marker is closed first, even out of scope: "<a href=a>a<table><a href=b>b</table>x" puts
+    // the x in the second link.
+    if (dom::Element* existingA = activeFormattingElements.findAfterLastMarker(LocalName::a)) {
+        runAdoptionAgency();
+        activeFormattingElements.remove(*existingA);
+        openElements.remove(*existingA);
+    }
+    inBodyFormattingElement(token);
+}
+
+void TreeBuilder::inBodyNobr(const Token& token) {
+    reconstructActiveFormattingElements();
+    if (openElements.hasInScope(LocalName::nobr, Scope::normal)) {
+        runAdoptionAgency();
+        reconstructActiveFormattingElements();
+    }
+    activeFormattingElements.push(insertHtmlElement(tagName, token.attributes), token.attributes);
+}
+
+// The b, big, code, em, font, i, s, small, strike, strong, tt and u entry, which ends the a entry too.
+void TreeBuilder::inBodyFormattingElement(const Token& token) {
+    reconstructActiveFormattingElements();
+    activeFormattingElements.push(insertHtmlElement(tagName, token.attributes), token.attributes);
+}
+
 // The area, br, embed, img, keygen and wbr entry, which the br end tag also takes without attributes.
 void TreeBuilder::inBodyVoidElement(Attributes attributes) {
     reconstructActiveFormattingElements();
@@ -386,14 +429,33 @@ void TreeBuilder::inBodyEndTag(const Token& token) {
     case LocalName::select:
     case LocalName::summary:
     case LocalName::ul:
-    // The applet, marquee and object entry also clears the list of active formatting elements up to the last
-    // marker, which comes with ROADMAP.md's tree builder substep 3.
+        if (openElements.hasInScope(tagName, Scope::normal)) {
+            generateImpliedEndTags();
+            openElements.popUntil(tagName);
+        }
+        return;
+    case LocalName::a:
+    case LocalName::b:
+    case LocalName::big:
+    case LocalName::code:
+    case LocalName::em:
+    case LocalName::font:
+    case LocalName::i:
+    case LocalName::nobr:
+    case LocalName::s:
+    case LocalName::small:
+    case LocalName::strike:
+    case LocalName::strong:
+    case LocalName::tt:
+    case LocalName::u:
+        return runAdoptionAgency();
     case LocalName::applet:
     case LocalName::marquee:
     case LocalName::object:
         if (openElements.hasInScope(tagName, Scope::normal)) {
             generateImpliedEndTags();
             openElements.popUntil(tagName);
+            activeFormattingElements.clearToLastMarker();
         }
         return;
     case LocalName::form:
@@ -462,6 +524,39 @@ void TreeBuilder::inBodyAnyOtherEndTag() {
         if (isSpecial(node)) {
             return;
         }
+    }
+}
+
+// Steps 1 to 4.8. ROADMAP.md's substep 3c brings the rest, from 4.9 on, where a special element (the furthest block)
+// sits below the formatting element; until then that case closes the formatting element as if it were the current
+// node, which keeps the stack and the list consistent but builds a different tree than the spec's.
+void TreeBuilder::runAdoptionAgency() {
+    // Steps 1 and 2.
+    const LocalName subject = tagName;
+    if (isHtml(openElements.currentNode(), subject) && !activeFormattingElements.contains(openElements.currentNode())) {
+        openElements.pop();
+        return;
+    }
+    // Steps 3 and 4: at most 8 rounds.
+    constexpr int outerLoopLimit = 8;
+    for (int outerLoopCounter = 0; outerLoopCounter < outerLoopLimit; ++outerLoopCounter) {
+        // Step 4.3.
+        dom::Element* formattingElement = activeFormattingElements.findAfterLastMarker(subject);
+        if (formattingElement == nullptr) {
+            return inBodyAnyOtherEndTag();
+        }
+        // Steps 4.4 and 4.5; 4.6 is only a parse error.
+        if (!openElements.contains(*formattingElement)) {
+            activeFormattingElements.remove(*formattingElement);
+            return;
+        }
+        if (!openElements.hasInScope(*formattingElement, Scope::normal)) {
+            return;
+        }
+        // Steps 4.7 and 4.8: with no furthest block, the formatting element is closed.
+        openElements.popUntil(*formattingElement);
+        activeFormattingElements.remove(*formattingElement);
+        return;
     }
 }
 

@@ -128,9 +128,29 @@ void TreeBuilder::closePElementInButtonScope() {
     }
 }
 
-// The list of active formatting elements comes with ROADMAP.md's tree builder substep 3; until then it is always
-// empty, and reconstructing an empty list does nothing (the spec's step 1).
-void TreeBuilder::reconstructActiveFormattingElements() {}
+// Reopens the formatting elements closed early: in "<b>1<p>2", the b inside the p. Cost: none when the newest entry is
+// open, as it nearly always is; else a walk of the stack per entry reopened, as in every engine.
+void TreeBuilder::reconstructActiveFormattingElements() {
+    const auto isMarkerOrOpen = [&](std::size_t index) {
+        const ActiveFormattingElements::Entry& entry = activeFormattingElements.at(index);
+        return entry.isMarker() || openElements.contains(*entry.element);
+    };
+    // Steps 1 and 2.
+    if (activeFormattingElements.empty() || isMarkerOrOpen(activeFormattingElements.size() - 1)) {
+        return;
+    }
+    // Steps 3 to 6, rewind: back to the oldest entry after the last one that is a marker or open.
+    std::size_t index = activeFormattingElements.size() - 1;
+    while (index > 0 && !isMarkerOrOpen(index - 1)) {
+        --index;
+    }
+    // Steps 7 to 10, advance and create: each entry from there on is replaced by a new element for its token.
+    for (; index < activeFormattingElements.size(); ++index) {
+        const ActiveFormattingElements::Entry& entry = activeFormattingElements.at(index);
+        dom::Element& element = insertHtmlElement(entry.element->localName(), entry.attributes);
+        activeFormattingElements.replace(index, element);
+    }
+}
 
 bool TreeBuilder::parsingTemplateContents() const {
     return openElements.containsHtml(dom::LocalName::template_);
