@@ -154,12 +154,30 @@ void Tokenizer::step(char32_t character) {
     switch (state) {
     case State::data:
         return dataState(character);
+    case State::rcdata:
+        return rcdataState(character);
+    case State::rawtext:
+        return rawTextState(character, State::rawtextLessThanSign);
+    case State::plaintext:
+        return plaintextState(character);
     case State::tagOpen:
         return tagOpenState(character);
     case State::endTagOpen:
         return endTagOpenState(character);
     case State::tagName:
         return tagNameState(character);
+    case State::rcdataLessThanSign:
+        return textLessThanSignState(character, State::rcdataEndTagOpen, State::rcdata);
+    case State::rcdataEndTagOpen:
+        return textEndTagOpenState(character, State::rcdataEndTagName, State::rcdata);
+    case State::rcdataEndTagName:
+        return textEndTagNameState(character, State::rcdata);
+    case State::rawtextLessThanSign:
+        return textLessThanSignState(character, State::rawtextEndTagOpen, State::rawtext);
+    case State::rawtextEndTagOpen:
+        return textEndTagOpenState(character, State::rawtextEndTagName, State::rawtext);
+    case State::rawtextEndTagName:
+        return textEndTagNameState(character, State::rawtext);
     case State::beforeAttributeName:
         return beforeAttributeNameState(character);
     case State::attributeName:
@@ -284,9 +302,11 @@ void Tokenizer::emitCharacter(char32_t character) {
 }
 
 // https://html.spec.whatwg.org/multipage/parsing.html#tokenization: an end tag with attributes or a trailing solidus
-// is an error when it is emitted.
+// is an error when it is emitted; a start tag's name is kept for the appropriate end tag.
 void Tokenizer::emitCurrentToken() {
-    if (current.type == TokenType::endTag) {
+    if (current.type == TokenType::startTag) {
+        lastStartTagName = current.name;
+    } else if (current.type == TokenType::endTag) {
         if (!current.attributes.empty()) {
             error(ParseError::endTagWithAttributes);
         }
@@ -389,6 +409,70 @@ void Tokenizer::dataState(char32_t character) {
     }
 }
 
+// The end tag name states call it once the name has a letter, so the empty last name before any start tag matches
+// none, as the spec's "no start tag has been emitted" says.
+bool Tokenizer::isAppropriateEndTag() const {
+    return current.name == lastStartTagName;
+}
+
+// 13.2.5.2 https://html.spec.whatwg.org/multipage/parsing.html#rcdata-state
+void Tokenizer::rcdataState(char32_t character) {
+    switch (character) {
+    case '&':
+        startCharacterReference(State::rcdata);
+        return;
+    case '<':
+        state = State::rcdataLessThanSign;
+        return;
+    case 0:
+        error(ParseError::unexpectedNullCharacter);
+        emitCharacter(replacementCharacter);
+        return;
+    case endOfFileCharacter:
+        emitEndOfFile();
+        return;
+    default:
+        emitCharacter(character);
+        return;
+    }
+}
+
+// 13.2.5.3 https://html.spec.whatwg.org/multipage/parsing.html#rawtext-state and 13.2.5.4
+// https://html.spec.whatwg.org/multipage/parsing.html#script-data-state
+void Tokenizer::rawTextState(char32_t character, State lessThanSign) {
+    switch (character) {
+    case '<':
+        state = lessThanSign;
+        return;
+    case 0:
+        error(ParseError::unexpectedNullCharacter);
+        emitCharacter(replacementCharacter);
+        return;
+    case endOfFileCharacter:
+        emitEndOfFile();
+        return;
+    default:
+        emitCharacter(character);
+        return;
+    }
+}
+
+// 13.2.5.5 https://html.spec.whatwg.org/multipage/parsing.html#plaintext-state
+void Tokenizer::plaintextState(char32_t character) {
+    switch (character) {
+    case 0:
+        error(ParseError::unexpectedNullCharacter);
+        emitCharacter(replacementCharacter);
+        return;
+    case endOfFileCharacter:
+        emitEndOfFile();
+        return;
+    default:
+        emitCharacter(character);
+        return;
+    }
+}
+
 // 13.2.5.6 https://html.spec.whatwg.org/multipage/parsing.html#tag-open-state
 void Tokenizer::tagOpenState(char32_t character) {
     if (character == '!') {
@@ -451,6 +535,58 @@ void Tokenizer::tagNameState(char32_t character) {
         emitEndOfFile();
     } else {
         appendTo(current.name, character);
+    }
+}
+
+// 13.2.5.9 https://html.spec.whatwg.org/multipage/parsing.html#rcdata-less-than-sign-state and 13.2.5.12
+// https://html.spec.whatwg.org/multipage/parsing.html#rawtext-less-than-sign-state
+void Tokenizer::textLessThanSignState(char32_t character, State endTagOpen, State text) {
+    if (character == '/') {
+        temporaryBuffer.clear();
+        state = endTagOpen;
+    } else {
+        emitCharacter('<');
+        reconsumeIn(text);
+    }
+}
+
+// 13.2.5.10 https://html.spec.whatwg.org/multipage/parsing.html#rcdata-end-tag-open-state, 13.2.5.13
+// https://html.spec.whatwg.org/multipage/parsing.html#rawtext-end-tag-open-state and 13.2.5.16
+// https://html.spec.whatwg.org/multipage/parsing.html#script-data-end-tag-open-state
+void Tokenizer::textEndTagOpenState(char32_t character, State endTagName, State text) {
+    if (base::isAsciiAlpha(character)) {
+        startTag(TokenType::endTag);
+        reconsumeIn(endTagName);
+    } else {
+        emitCharacter('<');
+        emitCharacter('/');
+        reconsumeIn(text);
+    }
+}
+
+// 13.2.5.11 https://html.spec.whatwg.org/multipage/parsing.html#rcdata-end-tag-name-state, 13.2.5.14
+// https://html.spec.whatwg.org/multipage/parsing.html#rawtext-end-tag-name-state, 13.2.5.17
+// https://html.spec.whatwg.org/multipage/parsing.html#script-data-end-tag-name-state and 13.2.5.25
+// https://html.spec.whatwg.org/multipage/parsing.html#script-data-escaped-end-tag-name-state
+void Tokenizer::textEndTagNameState(char32_t character, State text) {
+    if (isWhitespace(character) && isAppropriateEndTag()) {
+        state = State::beforeAttributeName;
+    } else if (character == '/' && isAppropriateEndTag()) {
+        state = State::selfClosingStartTag;
+    } else if (character == '>' && isAppropriateEndTag()) {
+        state = State::data;
+        emitCurrentToken();
+    } else if (base::isAsciiAlpha(character)) {
+        appendTo(current.name, base::asciiLower(character));
+        appendTo(temporaryBuffer, character);
+    } else {
+        // Anything else, and the cases above when the end tag is not appropriate.
+        emitCharacter('<');
+        emitCharacter('/');
+        for (const char16_t unit : temporaryBuffer) {
+            emitCharacter(unit);
+        }
+        reconsumeIn(text);
     }
 }
 

@@ -1,7 +1,5 @@
 #include "token_lines.h"
 
-#include "html/tokenizer.h"
-
 #include <algorithm>
 #include <charconv>
 #include <format>
@@ -82,9 +80,11 @@ std::string errorLine(html::ParseError error, html::SourcePosition position) {
     return std::format("error {} {} {}", html::parseErrorCode(error), position.line, position.column);
 }
 
-TokenizerRun tokenizeText(std::u16string_view text, std::size_t pieceLength) {
+TokenizerRun tokenizeText(std::u16string_view text, std::size_t pieceLength, const TokenizerStart& start) {
     TokenizerRun run;
     html::Tokenizer tokenizer;
+    tokenizer.switchTo(start.state);
+    tokenizer.setLastStartTagName(start.lastStartTagName);
     tokenizer.setErrorReporter([&](html::ParseError error, html::SourcePosition position) {
         run.errors.push_back(errorLine(error, position));
     });

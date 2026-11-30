@@ -2,6 +2,7 @@
 
 #include "html/parse_error.h"
 #include "html/token.h"
+#include "html/tokenizer.h"
 
 #include <cstddef>
 #include <optional>
@@ -31,7 +32,13 @@ struct TokenizerRun {
     std::vector<std::string> errors;
 };
 
-// Tokenizes text in the data state, fed in pieces of pieceLength code units (all at once when 0).
-TokenizerRun tokenizeText(std::u16string_view text, std::size_t pieceLength = 0);
+// Where a tokenization starts: html5lib's initial state and last start tag.
+struct TokenizerStart {
+    html::State state = html::State::data;
+    std::u16string lastStartTagName;
+};
+
+// Tokenizes text from start, fed in pieces of pieceLength code units (all at once when 0).
+TokenizerRun tokenizeText(std::u16string_view text, std::size_t pieceLength = 0, const TokenizerStart& start = {});
 
 } // namespace test

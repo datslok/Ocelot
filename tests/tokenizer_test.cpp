@@ -7,7 +7,8 @@
 #include <vector>
 
 // The tokenizer beyond html5lib's tests: the same tokens whatever the chunks, waiting for input, the order tokens
-// leave in, duplicate attributes, the end of file, token reuse and error positions far into the input.
+// leave in, duplicate attributes, the end of file, token reuse, error positions far into the input and the last start
+// tag.
 
 namespace {
 
@@ -149,4 +150,23 @@ TEST(tokenizerRunsWithoutAnErrorReporter) {
         ++tokens;
     }
     CHECK_EQUAL(tokens, 2U);
+}
+
+// The tree builder's switch after <title>: the start tag this tokenizer emitted is the one RCDATA ends at, and other
+// end tags inside are text (html5lib's tests start in RCDATA and never emit a start tag first).
+TEST(tokenizerEndsRcdataAtTheLastStartTagItEmitted) {
+    html::Tokenizer tokenizer;
+    tokenizer.appendInput(u"<title>a</b></TITLE>");
+    tokenizer.closeInput();
+    const html::Token* start = tokenizer.nextToken();
+    REQUIRE(start != nullptr);
+    CHECK(start->type == html::TokenType::startTag);
+    tokenizer.switchTo(html::State::rcdata);
+    const html::Token* text = tokenizer.nextToken();
+    REQUIRE(text != nullptr);
+    CHECK(text->data == u"a</b>");
+    const html::Token* end = tokenizer.nextToken();
+    REQUIRE(end != nullptr);
+    CHECK(end->type == html::TokenType::endTag);
+    CHECK(end->name == u"title");
 }

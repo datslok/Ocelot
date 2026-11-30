@@ -14,12 +14,21 @@
 namespace html {
 
 // The tokenizer's states (https://html.spec.whatwg.org/multipage/parsing.html#tokenization), by the spec's names, in
-// its order. The ones the tree builder switches to arrive with substep 3 (ROADMAP.md).
+// its order. Script data's and CDATA's arrive with the rest of substep 3 (ROADMAP.md).
 enum class State {
     data,
+    rcdata,
+    rawtext,
+    plaintext,
     tagOpen,
     endTagOpen,
     tagName,
+    rcdataLessThanSign,
+    rcdataEndTagOpen,
+    rcdataEndTagName,
+    rawtextLessThanSign,
+    rawtextEndTagOpen,
+    rawtextEndTagName,
     beforeAttributeName,
     attributeName,
     afterAttributeName,
@@ -99,6 +108,12 @@ public:
         state = newState;
     }
 
+    // The last start tag's name, as if this tokenizer had emitted it: for fragment parsing (and the tests), whose
+    // context element ends RCDATA, RAWTEXT or script data.
+    void setLastStartTagName(std::u16string_view name) {
+        lastStartTagName = name;
+    }
+
     // Parse errors are reported only when someone listens: positions are counted only then.
     void setErrorReporter(ErrorReporter reporter) {
         errorReporter = std::move(reporter);
@@ -139,10 +154,22 @@ private:
     void startCharacterReference(State returnTo);
     void finishNamedCharacterReference();
 
+    // https://html.spec.whatwg.org/multipage/parsing.html#appropriate-end-tag-token
+    bool isAppropriateEndTag() const;
+
     void dataState(char32_t character);
+    void rcdataState(char32_t character);
+    // RAWTEXT and script data: text up to a less-than sign, with no character references.
+    void rawTextState(char32_t character, State lessThanSign);
+    void plaintextState(char32_t character);
     void tagOpenState(char32_t character);
     void endTagOpenState(char32_t character);
     void tagNameState(char32_t character);
+    // The less-than sign, end tag open and end tag name states of RCDATA, RAWTEXT and script data: the spec writes
+    // them out for each, differing only in the states they go to; text is the state they fall back to.
+    void textLessThanSignState(char32_t character, State endTagOpen, State text);
+    void textEndTagOpenState(char32_t character, State endTagName, State text);
+    void textEndTagNameState(char32_t character, State text);
     void beforeAttributeNameState(char32_t character);
     void attributeNameState(char32_t character);
     void afterAttributeNameState(char32_t character);
@@ -218,6 +245,7 @@ private:
     Attribute duplicateAttribute;
 
     std::u16string temporaryBuffer;
+    std::u16string lastStartTagName;
     // Where the processing instruction token was created, where its end-of-file error is placed.
     std::size_t processingInstructionStart = 0;
 
