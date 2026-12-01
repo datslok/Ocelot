@@ -1,0 +1,31 @@
+Viewport
+  Block <html>
+    Block <body>
+      Block (anonymous)
+        Text "\n"
+        Inline <noscript>
+          Block <p>
+            Text "No script"
+        Text "\n"
+      Block <p>
+        Text "Café "
+        Inline <b>
+          Text "bold "
+          Inline <i>
+            Text "both"
+        Inline <i>
+          Text " italic"
+        Text "\n"
+      Block (anonymous)
+        Text "stray"
+      Block <table>
+        Block <tbody>
+          Block <tr>
+            Block <td>
+              Text "cell"
+      Block (anonymous)
+        Text "\n"
+        Inline <svg svg>
+          Inline <svg circle>
+        Text "\n"
+        Text "\n\n\n"

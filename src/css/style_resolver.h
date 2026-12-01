@@ -32,6 +32,10 @@ public:
     // The element's computed style, its parent's given, which must be this resolver's.
     const ComputedStyle& resolve(const dom::Element& element, const ComputedStyle& parent);
 
+    // https://www.w3.org/TR/CSS2/visuren.html#anonymous-block-level: an anonymous block box's style, its inherited
+    // properties the enclosing box's, the rest initial but display, block. One for each parent style.
+    const ComputedStyle& anonymousBlock(const ComputedStyle& parent);
+
     // Styles made so far, the initial one included.
     std::size_t styleCount() const {
         return styles.size();
@@ -39,7 +43,8 @@ public:
 
 private:
     struct CacheKey {
-        // The element's tag when HTML's rules name it, else noRules: one key for every element they leave alone.
+        // The element's tag when HTML's rules name it, else noRules: one key for every element they leave alone;
+        // anonymousRules for an anonymous block.
         std::uint32_t rules;
         std::uint32_t parent;
 
@@ -49,6 +54,10 @@ private:
         std::size_t operator()(const CacheKey& key) const;
     };
 
+    // The style the key has, made by make the first time.
+    template <typename Make>
+    const ComputedStyle& cached(CacheKey key, Make make);
+    const ComputedStyle& addStyle(const InheritedStyle* inherited, const BoxStyle* box);
     const ComputedStyle& compute(const dom::Element& element, const ComputedStyle& parent);
     float mediumSize(GenericFamily family) const;
 
@@ -57,6 +66,7 @@ private:
     std::deque<ComputedStyle> styles;
     std::deque<InheritedStyle> inheritedGroups;
     std::deque<BoxStyle> boxGroups;
+    const BoxStyle* anonymousBlockBox = nullptr;
     // Looked up only, never walked, so its order never shows (CLAUDE.md rule 10).
     std::unordered_map<CacheKey, const ComputedStyle*, CacheKeyHash> cache;
 };

@@ -3,6 +3,7 @@
 #include "app/appearance.h"
 #include "app/paragraph_view.h"
 #include "core/settings_visitor.h"
+#include "css/style_settings.h"
 #include "html/html_settings.h"
 #include "platform/command_pipe.h"
 #include "platform/window.h"
@@ -18,6 +19,7 @@ struct BrowserSettings {
     ParagraphSettings paragraph;
     text::TextSettings text;
     html::HtmlSettings html;
+    css::StyleSettings style;
 };
 
 // The walk over the settings, which must outlive it.

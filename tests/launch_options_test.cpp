@@ -67,7 +67,7 @@ TEST(badOptionsAreRefusedWithWhatWasWrong) {
     CHECK_EQUAL(
         refusal({"--sned", "quit"}),
         std::string("Unknown option \"--sned\". Options: --pipe <name>, --set <key=value>, --fake-clock, --hidden, ") +
-            "--headless <file>, --dump dom <out>, --send <command...>");
+            "--headless <file>, --dump dom|layout <out>, --send <command...>");
     CHECK_EQUAL(refusal({"--pipe"}), "--pipe needs a name");
     CHECK_EQUAL(refusal({"--pipe", "a b"}), "A pipe's name is 1 to 64 letters, digits and dashes, not \"a b\"");
     CHECK_EQUAL(refusal({"--pipe", "a", "--pipe", "b"}), "--pipe was given twice");
@@ -86,15 +86,18 @@ TEST(headlessTakesAPageAndWhatToDump) {
     CHECK_EQUAL(options.headless->out, "out.txt");
     CHECK_EQUAL(options.settings.size(), std::size_t{1});
     CHECK(!app::parseLaunchOptions({}).headless.has_value());
+    const app::LaunchOptions layout = app::parseLaunchOptions({"--headless", "page.html", "--dump", "layout", "o.txt"});
+    REQUIRE(layout.headless.has_value());
+    CHECK(layout.headless->dump == app::DumpKind::layout);
 }
 
 TEST(headlessOptionsAreRefusedWithWhatWasWrong) {
     CHECK_EQUAL(refusal({"--headless"}), "--headless needs a file");
-    CHECK_EQUAL(refusal({"--headless", "a.html"}), "--headless needs --dump dom <out>");
+    CHECK_EQUAL(refusal({"--headless", "a.html"}), "--headless needs --dump dom|layout <out>");
     CHECK_EQUAL(refusal({"--dump", "dom", "out.txt"}), "--dump needs --headless <file>");
     CHECK_EQUAL(refusal({"--headless", "a.html", "--dump", "dom"}), "--dump needs what to dump and a file");
     CHECK_EQUAL(refusal({"--headless", "a.html", "--dump", "png", "out.png"}),
-                "--dump takes dom; layout and png come with layout and painting");
+                "--dump takes dom or layout; png comes with painting");
     CHECK_EQUAL(refusal({"--headless", "a.html", "--headless", "b.html", "--dump", "dom", "out.txt"}),
                 "--headless was given twice");
     CHECK_EQUAL(refusal({"--headless", "a.html", "--dump", "dom", "a.txt", "--dump", "dom", "b.txt"}),

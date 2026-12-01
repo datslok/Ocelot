@@ -49,7 +49,7 @@ int sendAndPrint(const std::string& pipe, const std::vector<std::string>& words)
 }
 
 // --headless: the page dumped with no window; what went wrong to standard error.
-int dumpAndReport(const app::HeadlessRun& run, const html::HtmlSettings& settings) {
+int dumpAndReport(const app::HeadlessRun& run, const app::BrowserSettings& settings) {
     if (const std::optional<std::string> error = app::dumpPage(run, settings)) {
         printTo(stderr, *error);
         return 1;
@@ -136,7 +136,7 @@ int main(int argc, char** argv) {
             return sendAndPrint(settings.commands.name, *options.send);
         }
         if (options.headless) {
-            return dumpAndReport(*options.headless, settings.html);
+            return dumpAndReport(*options.headless, settings);
         }
         return runBrowser(settings, saved, options);
     } catch (const std::exception& error) {

@@ -11,7 +11,7 @@ namespace {
 
 // clang-format off: it re-splits this literal on every run.
 constexpr const char* optionList =
-    "Options: --pipe <name>, --set <key=value>, --fake-clock, --hidden, --headless <file>, --dump dom <out>, "
+    "Options: --pipe <name>, --set <key=value>, --fake-clock, --hidden, --headless <file>, --dump dom|layout <out>, "
     "--send <command...>";
 // clang-format on
 
@@ -33,11 +33,12 @@ DumpRequest dumpAfter(const std::vector<std::string>& arguments, std::size_t& in
     if (index + 2 >= arguments.size()) {
         throw std::invalid_argument("--dump needs what to dump and a file");
     }
-    if (arguments[index + 1] != "dom") {
-        throw std::invalid_argument("--dump takes dom; layout and png come with layout and painting");
+    const std::string& kind = arguments[index + 1];
+    if (kind != "dom" && kind != "layout") {
+        throw std::invalid_argument("--dump takes dom or layout; png comes with painting");
     }
     index += 2;
-    return {.kind = DumpKind::dom, .out = arguments[index]};
+    return {.kind = kind == "dom" ? DumpKind::dom : DumpKind::layout, .out = arguments[index]};
 }
 
 // --headless and --dump each need the other, and a run without a window takes none of the window's options.
@@ -47,7 +48,7 @@ std::optional<HeadlessRun> headlessRun(const LaunchOptions& options, const std::
         return std::nullopt;
     }
     if (!dump) {
-        throw std::invalid_argument("--headless needs --dump dom <out>");
+        throw std::invalid_argument("--headless needs --dump dom|layout <out>");
     }
     if (!page) {
         throw std::invalid_argument("--dump needs --headless <file>");

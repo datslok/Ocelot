@@ -68,8 +68,8 @@ struct InheritedStyle {
 // The non-inherited properties' computed values: an element the rules leave alone points to the initial ones.
 struct BoxStyle {
     Display display = Display::inline_;
-    BoxSides margin;
-    BoxSides padding;
+    BoxSides margin = {};
+    BoxSides padding = {};
 
     bool operator==(const BoxStyle&) const = default;
 };

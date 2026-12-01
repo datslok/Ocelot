@@ -13,7 +13,9 @@ target_link_libraries(app PUBLIC
     platform
     text
     html
+    css
 PRIVATE
+    layout
     image
 )
 

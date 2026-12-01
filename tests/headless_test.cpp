@@ -2,7 +2,7 @@
 #include "test.h"
 
 #include "app/headless.h"
-#include "html/html_settings.h"
+#include "app/browser_settings.h"
 
 #include <filesystem>
 #include <fstream>
@@ -11,8 +11,8 @@
 #include <string>
 #include <string_view>
 
-// --headless <file> --dump dom <out> (docs/research/HEADLESS_DOM.md): a saved page's DOM written in html5lib's tree
-// format, and each way it can fail, named.
+// --headless <file> --dump dom|layout <out> (docs/research/HEADLESS_DOM.md, FIRST_LAYOUT.md): a saved page's DOM written
+// in html5lib's tree format or its boxes as layout::printBoxTree, and each way it can fail, named.
 
 namespace {
 
@@ -46,6 +46,17 @@ TEST(headlessDumpsASavedPagesTree) {
     CHECK_EQUAL(readFile(out), test::readSourceFile("tests/data/headless_page.dom.txt"));
 }
 
+// The same page's boxes, written by hand from HTML's default rules and CSS 2.1's box generation: hidden elements left
+// out, inline runs beside blocks in anonymous blocks, white space between blocks dropped.
+TEST(headlessDumpsASavedPagesBoxes) {
+    const test::TempFolder folder("ocelot-headless-test");
+    const std::filesystem::path out = folder.path / "page.layout.txt";
+    const std::filesystem::path page = std::filesystem::path(OCELOT_SOURCE_DIR) / "tests/data/headless_page.html";
+    const app::HeadlessRun run{.page = pathText(page), .dump = app::DumpKind::layout, .out = pathText(out)};
+    CHECK(!app::dumpPage(run, {}).has_value());
+    CHECK_EQUAL(readFile(out), test::readSourceFile("tests/data/headless_page.layout.txt"));
+}
+
 // An empty file is a document still: the tree builder implies html, head and body.
 TEST(headlessDumpsAnEmptyFile) {
     const test::TempFolder folder("ocelot-headless-test");
@@ -58,7 +69,8 @@ TEST(headlessDumpsAnEmptyFile) {
 TEST(headlessUsesTheFallbackSetting) {
     const test::TempFolder folder("ocelot-headless-test");
     writeBytes(folder.path / "page.html", "\xE9");
-    const html::HtmlSettings settings{.fallbackEncoding = encoding::Encoding::windows1251};
+    app::BrowserSettings settings;
+    settings.html.fallbackEncoding = encoding::Encoding::windows1251;
     CHECK(!app::dumpPage(domDump(folder.path / "page.html", folder.path / "out.txt"), settings).has_value());
     CHECK_EQUAL(readFile(folder.path / "out.txt"), "| <html>\n|   <head>\n|   <body>\n|     \"\xD0\xB9\"\n");
 }

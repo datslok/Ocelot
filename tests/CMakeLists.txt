@@ -146,6 +146,19 @@ target_link_libraries(css_tests PRIVATE
     css_test_files
 )
 
+add_library(layout_test_files OBJECT
+    box_tree_test.cpp
+)
+target_link_libraries(layout_test_files PUBLIC
+    test_framework
+    layout
+    html
+)
+add_executable(layout_tests)
+target_link_libraries(layout_tests PRIVATE
+    layout_test_files
+)
+
 add_executable(tests
     framework_test.cpp
     progress_test.cpp
@@ -251,11 +264,13 @@ target_link_libraries(tests PRIVATE
     dom_test_files
     html_test_files
     css_test_files
+    layout_test_files
     base
     encoding
     dom
     html
     css
+    layout
     unicode
     text
     compression

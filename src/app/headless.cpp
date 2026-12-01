@@ -2,9 +2,12 @@
 
 #include "app/write_file.h"
 #include "base/ascii.h"
+#include "css/style_resolver.h"
 #include "dom/document.h"
 #include "dom/tree_printer.h"
 #include "html/tree_builder.h"
+#include "layout/box_tree.h"
+#include "layout/box_tree_printer.h"
 #include "platform/mapped_file.h"
 
 #include <array>
@@ -38,9 +41,18 @@ std::string_view describe(platform::FileError error) {
     return "unreadable";
 }
 
+// What the run asked for, of the parsed document.
+std::string dumpOf(const dom::Document& document, DumpKind kind, const css::StyleSettings& settings) {
+    if (kind == DumpKind::dom) {
+        return dom::printTree(document);
+    }
+    css::StyleResolver resolver(settings);
+    return layout::printBoxTree(layout::BoxTree(document, resolver));
+}
+
 } // namespace
 
-std::optional<std::string> dumpPage(const HeadlessRun& run, const html::HtmlSettings& settings) {
+std::optional<std::string> dumpPage(const HeadlessRun& run, const BrowserSettings& settings) {
     const std::filesystem::path page(run.page);
     if (isXml(page)) {
         return run.page + " is XML, and Ocelot has no XML parser yet";
@@ -59,10 +71,10 @@ std::optional<std::string> dumpPage(const HeadlessRun& run, const html::HtmlSett
     // --dump-dom runs scripts and parses it as text.
     html::parseDocumentBytes(bytes, document,
                              {.transportEncoding = std::nullopt,
-                              .fallback = settings.fallbackEncoding,
+                              .fallback = settings.html.fallbackEncoding,
                               .scripting = false,
                               .wholeLocalFile = true});
-    if (!writeFile(run.out, dom::printTree(document))) {
+    if (!writeFile(run.out, dumpOf(document, run.dump, settings.style))) {
         return "Could not write " + run.out;
     }
     return std::nullopt;

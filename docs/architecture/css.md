@@ -21,7 +21,8 @@ Computed style for phase 3's first page on screen: HTML's default rules matched 
 - **Sharing:** a cache keyed by (tag with rules, parent style index) gives siblings of one tag one style; a group equal to the parent's (inherited) or the initial one (box) is that pointer. Keys are indices, not addresses (rule 10). Cost: a lookup an element; RAM grows with distinct styles.
 - **Ownership:** the resolver owns every style and group in deques, so pointers never move; they live as long as it.
 - **`initialStyle()`** is the root's parent: initial values, `medium` the settings' size.
-- **Settings** (`css/style_settings.h`): `defaultFontSize` 16 and `monospaceFontSize` 13, read as styles are made.
+- **`anonymousBlock(parentStyle)`** (CSS 2.1 §9.2.1.1): the parent's inherited group, the rest initial but display block; cached by parent like the rest.
+- **Settings** (`css/style_settings.h`, the `style` group): `style.defaultFontSize` 16 and `style.monospaceFontSize` 13, read as styles are made.
 
 ## Tests
 

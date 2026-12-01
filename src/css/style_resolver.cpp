@@ -13,6 +13,7 @@ namespace css {
 namespace {
 
 constexpr std::uint32_t noRules = dom::knownLocalNameCount;
+constexpr std::uint32_t anonymousRules = noRules + 1;
 
 // https://drafts.csswg.org/css-fonts-4/#relative-size-value: Chrome's and Firefox's ratio for larger and smaller,
 // which CSS Fonts leaves to the browser.
@@ -95,19 +96,35 @@ StyleResolver::StyleResolver(const StyleSettings& styleSettings) : settings(styl
     InheritedStyle& inherited = inheritedGroups.emplace_back();
     inherited.fontSize = mediumSize(GenericFamily::serif);
     const BoxStyle& box = boxGroups.emplace_back();
-    styles.push_back({.inherited = &inherited, .box = &box, .index = 0});
+    addStyle(&inherited, &box);
+    anonymousBlockBox = &boxGroups.emplace_back(BoxStyle{.display = Display::block});
+}
+
+const ComputedStyle& StyleResolver::anonymousBlock(const ComputedStyle& parent) {
+    return cached({.rules = anonymousRules, .parent = parent.index},
+                  [&] { return &addStyle(parent.inherited, anonymousBlockBox); });
 }
 
 const ComputedStyle& StyleResolver::resolve(const dom::Element& element, const ComputedStyle& parent) {
     const bool hasRules = !defaultDeclarations(element).empty();
-    const CacheKey key{.rules = hasRules ? static_cast<std::uint32_t>(element.localName()) : noRules,
-                       .parent = parent.index};
+    return cached({.rules = hasRules ? static_cast<std::uint32_t>(element.localName()) : noRules,
+                   .parent = parent.index},
+                  [&] { return &compute(element, parent); });
+}
+
+template <typename Make>
+const ComputedStyle& StyleResolver::cached(CacheKey key, Make make) {
     if (const auto found = cache.find(key); found != cache.end()) {
         return *found->second;
     }
-    const ComputedStyle& style = compute(element, parent);
-    cache.emplace(key, &style);
-    return style;
+    const ComputedStyle* style = make();
+    cache.emplace(key, style);
+    return *style;
+}
+
+const ComputedStyle& StyleResolver::addStyle(const InheritedStyle* inherited, const BoxStyle* box) {
+    return styles.emplace_back(
+        ComputedStyle{.inherited = inherited, .box = box, .index = static_cast<std::uint32_t>(styles.size())});
 }
 
 // `medium` in the family: the monospace size for monospace, as Chrome and Firefox (docs/research/FIRST_LAYOUT.md).
@@ -156,8 +173,7 @@ const ComputedStyle& StyleResolver::compute(const dom::Element& element, const C
     };
     const InheritedStyle* inheritedGroup = inherited == from ? &from : &inheritedGroups.emplace_back(inherited);
     const BoxStyle* boxGroup = box == initialBox ? &initialBox : &boxGroups.emplace_back(box);
-    return styles.emplace_back(ComputedStyle{
-        .inherited = inheritedGroup, .box = boxGroup, .index = static_cast<std::uint32_t>(styles.size())});
+    return addStyle(inheritedGroup, boxGroup);
 }
 
 } // namespace css

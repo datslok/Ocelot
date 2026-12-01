@@ -25,6 +25,7 @@ TEST(theBrowserSettingsKeysAreKept) {
                                  "window.width=1024 window.height=768 window.printInput=false " +
                                  "appearance.colorScheme=dark paragraph.size=16 " +
                                  "text.glyphCacheKilobytes=2048 text.gamma=0 text.contrast=1 " +
-                                 "html.fallbackEncoding=windows-1252 ";
+                                 "html.fallbackEncoding=windows-1252 " +
+                                 "style.defaultFontSize=16 style.monospaceFontSize=13 ";
     CHECK_EQUAL(keys, expected);
 }
