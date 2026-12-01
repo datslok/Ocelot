@@ -98,8 +98,12 @@ Milestone: a saved page, styled and scrollable; Acid1.
     - [x] 7b. The blit: the buffer's pixels moved in place, the strips painted, whole past half the window
     - [x] 7c. Keys and the wheel: arrows, pages, Space, Home and End; the OS's wheel lines; one scroll a frame
 - [x] Shift+wheel scrolls sideways, as Chrome and Firefox on Windows: `shift-wheel`, [plan](docs/research/SCROLLING.md)
-- [ ] CSS tokenizer and parser (Syntax 3); the default sheet parsed from its text, the table gone
-- [ ] Selectors 4 matching (right to left, ancestor Bloom filter, rule buckets), the cascade, computed values
+- [ ] CSS tokenizer and parser (Syntax 3); HTML's sheet parsed from its text: `css-syntax`, [plan](docs/research/CSS_SYNTAX.md)
+  - [ ] a. Tokenizer: preprocessing, 16-byte tokens over UTF-16, one cached token, marks; css-parsing-tests' tokens
+  - [ ] b. Parser: the token stream, the entry points we use, block contents with nesting, declarations as ranges
+  - [ ] c. Property values: our 17 longhands and the margin and padding shorthands HTML's sheet writes
+  - [ ] d. HTML's sheet as text: a generated `.cpp` from a checked-in `html.css`, parsed once a process, tested
+- [ ] Selectors 4 matching (right to left, ancestor Bloom filter, rule buckets), the cascade, computed values; the table gone
 - [ ] View source coloured by the parser's tokenizer, line numbers, a wrap setting: [plan](docs/research/VIEW_SOURCE.md)
 - [ ] A word cache per font, as Firefox's: words up to 32 characters, a budget in the settings: `word-cache`
 - [ ] Dirty style and layout, a layout cache by constraint space: a change costs what changed

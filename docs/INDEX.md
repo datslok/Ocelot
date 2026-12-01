@@ -64,6 +64,7 @@ Every doc, one line each.
 | `docs/research/TREE_BUILDER.md` | The HTML tree builder and DOM nodes: the spec's 21 insertion modes, WPT's 1973 tree tests, how six parsers build theirs and five engines store nodes; the options |
 | `docs/research/SCROLLING.md` | Scrolling the viewport: CSSOM View's scrolling area and clamping, each key's and the wheel's step in four engines, CPU blitting before compositors, HCI studies on wheels, paging and animation; the plan |
 | `docs/research/REFTESTS.md` | `--dump png` and reference pages: WPT's reftests and fuzzy meta to the letter, Ladybird's, Chromium's, Firefox's and Servo's, command-line screenshots; the plan |
+| `docs/research/CSS_SYNTAX.md` | CSS syntax: Syntax 3's tokens and parser with nesting, css-parsing-tests and WPT, HTML's style sheet counted, how four engines tokenize and parse and what made them fast; the plan |
 | `docs/research/SELECTEDCONTENT.md` | `selectedcontent`: the spec's copy of the selected option, how four engines do it, its cost while parsing, what our DOM lacks |
 | `docs/research/FOREIGN_CONTENT.md` | Foreign content: SVG and MathML in HTML, the dispatcher and the foreign rules, Blink's name tables, the WPT runs waiting, the plan |
 | `docs/research/FRAGMENTS.md` | Fragment parsing (`innerHTML`'s parser): the spec's redirection map, five engines' roots, contexts and fast paths; the depth limit of 512 in five engines and the open spec issue; the plan |
