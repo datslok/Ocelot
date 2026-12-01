@@ -134,6 +134,18 @@ target_link_libraries(html_tests PRIVATE
     html_test_files
 )
 
+add_library(css_test_files OBJECT
+    style_resolver_test.cpp
+)
+target_link_libraries(css_test_files PUBLIC
+    test_framework
+    css
+)
+add_executable(css_tests)
+target_link_libraries(css_tests PRIVATE
+    css_test_files
+)
+
 add_executable(tests
     framework_test.cpp
     progress_test.cpp
@@ -238,10 +250,12 @@ target_link_libraries(tests PRIVATE
     test_framework
     dom_test_files
     html_test_files
+    css_test_files
     base
     encoding
     dom
     html
+    css
     unicode
     text
     compression

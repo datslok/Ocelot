@@ -67,7 +67,7 @@ Milestone: every html5lib tree-construction test (now kept in WPT) passing; a DO
 Milestone: a saved page, styled and scrollable; Acid1.
 
 - [ ] A saved page on screen, styled by the spec's defaults only: `page-on-screen`, [plan](docs/research/FIRST_LAYOUT.md)
-  - [ ] 1. Computed style: shared groups, inheritance, HTML §15.3's defaults as a table by tag name, `em` and keywords
+  - [x] 1. Computed style: shared groups, inheritance, HTML §15.3's defaults as a table by tag name, `em` and keywords
   - [ ] 2. The box tree (anonymous blocks, a block inside an inline as one item) and `--dump layout`, 800 by 600
   - [ ] 3. Block layout: widths, auto heights, margin collapsing, 1/64 px units
   - [ ] 4. Lines across fonts, painted into a display list on the CPU; `ocelot.exe <file>` shows the page
