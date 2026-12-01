@@ -5,15 +5,30 @@
 #include "text/line_metrics.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <optional>
 #include <span>
+#include <vector>
 
 namespace layout {
 
 namespace {
 
 constexpr char16_t lineFeed = u'\n';
+// Every tab left in the content is preserved: collapsing ones became spaces (layout/inline_content.h).
+constexpr char16_t tab = u'\t';
+
+// A character's advance in a face at a size, in px: shaped alone.
+double advanceOf(text::LoadedFace& face, float pixelSize, char16_t character) {
+    std::vector<text::ShapedGlyph> glyphs;
+    face.shaper().shape(std::span(&character, 1), glyphs);
+    double units = 0;
+    for (const text::ShapedGlyph& glyph : glyphs) {
+        units += glyph.xAdvance;
+    }
+    return units * pixelSize / face.unitsPerEm();
+}
 
 // How far a line reaches above and below its baseline, whole px as Blink's font metrics.
 struct Extent {
@@ -60,6 +75,9 @@ private:
     double widthOf(std::size_t start, std::size_t end) const {
         return prefixWidths[end] - prefixWidths[start];
     }
+    void measureTabs(FontCache& fonts);
+    double tabStopAfter(double pen, std::size_t tabPosition) const;
+    double lineWidth(std::size_t lineStart, std::size_t end) const;
     void fill(std::size_t start, std::size_t end);
     void addLine(std::size_t start, std::size_t end);
     void addRun(const InlineItem& item, const ShapedItem& shaped, std::size_t start, std::size_t end,
@@ -72,6 +90,10 @@ private:
     // Each character's item, and the width of the text before each position, in px.
     std::vector<std::uint32_t> itemOf;
     std::vector<double> prefixWidths;
+    // The tabs' positions in order, and the block's space and 0.5ch in px, measured only when there are tabs.
+    std::vector<std::uint32_t> tabs;
+    double tabSpace = 0;
+    double minimumTabShift = 0;
     Extent strut;
     LayoutUnit availableWidth;
     LayoutUnit left;
@@ -90,6 +112,54 @@ LineLayout::LineLayout(const Box& containingBlock, LayoutUnit width, LayoutUnit 
     const css::InheritedStyle& style = *block.style->inherited;
     strut = extentOf(fonts.face(faceKeyFor(style)), style.fontSize);
     shape(fonts);
+    measureTabs(fonts);
+}
+
+// https://drafts.csswg.org/css-text-3/#tab-size-property: a tab size counts the space of the tab's nearest block
+// container, this block; whose ch the 0.5ch is the spec leaves open, and the block's is taken, as Ladybird
+// (docs/research/TAB_STOPS.md).
+void LineLayout::measureTabs(FontCache& fonts) {
+    for (std::size_t position = 0; position < content.text.size(); ++position) {
+        if (content.text[position] == tab) {
+            tabs.push_back(static_cast<std::uint32_t>(position));
+        }
+    }
+    const css::InheritedStyle& style = *block.style->inherited;
+    text::LoadedFace* face = fonts.face(faceKeyFor(style));
+    if (tabs.empty() || face == nullptr) {
+        return;
+    }
+    tabSpace = advanceOf(*face, style.fontSize, u' ');
+    minimumTabShift = advanceOf(*face, style.fontSize, u'0') / 2;
+}
+
+// https://drafts.csswg.org/css-text-3/#white-space-phase-2: the tab at tabPosition, its pen at pen from the block's
+// content edge, shifts the next glyph to the next tab stop, a multiple of the tab size; nearer than 0.5ch, the stop
+// after. A tab size of 0 renders no tab. The content edge is the line's start until text-indent and floats exist.
+double LineLayout::tabStopAfter(double pen, std::size_t tabPosition) const {
+    const InlineItem& item = content.items[itemOf[tabPosition]];
+    const double tabSize = item.box->style->inherited->tabSize * tabSpace;
+    if (tabSize <= 0) {
+        return pen;
+    }
+    double stop = (std::floor(pen / tabSize) + 1) * tabSize;
+    if (stop - pen < minimumTabShift) {
+        stop += tabSize;
+    }
+    return stop;
+}
+
+// The width of a line's content from its start to end, tabs shifted to their stops: the prefix sums between the
+// line's tabs, a tab's own glyph's width skipped, so a line costs O(its tabs), and text without tabs no more than the
+// sums.
+double LineLayout::lineWidth(std::size_t lineStart, std::size_t end) const {
+    double pen = 0;
+    std::size_t position = lineStart;
+    for (auto next = std::ranges::lower_bound(tabs, lineStart); next != tabs.end() && *next < end; ++next) {
+        pen = tabStopAfter(pen + widthOf(position, *next), *next);
+        position = *next + 1;
+    }
+    return pen + widthOf(position, end);
 }
 
 // Each text item shaped alone in its face, its glyphs' advances summed into each character's width. A cluster's width
@@ -184,7 +254,7 @@ void LineLayout::fill(std::size_t segmentStart, std::size_t end) {
         if (opportunity.position <= start) {
             continue;
         }
-        if (fit && widthOf(start, contentEnd(start, opportunity.position)) > available) {
+        if (fit && lineWidth(start, contentEnd(start, opportunity.position)) > available) {
             addLine(start, *fit);
             start = skipSpaces(*fit, end);
             fit.reset();
@@ -233,23 +303,31 @@ void LineLayout::addRun(const InlineItem& item, const ShapedItem& shapedItem, st
                 .pixelSize = shapedItem.pixelSize,
                 .baseline = LayoutUnit::fromInt(extent.above),
                 .characters = content.text.substr(runStart, runEnd - runStart)};
+    // The pen counts from the line's start, as tab stops do; each glyph is placed from the run's left.
+    const double runLeft = lineWidth(lineStart, runStart);
     if (shapedItem.face != nullptr) {
         const double scale = static_cast<double>(shapedItem.pixelSize) / shapedItem.face->unitsPerEm();
-        double pen = 0;
+        double pen = runLeft;
         for (const text::ShapedGlyph& glyph : shapedItem.glyphs) {
             if (glyph.cluster < runStart || glyph.cluster >= runEnd) {
                 continue;
             }
+            // A tab draws nothing (as Firefox's and Ladybird's): it only moves the pen. The shaper gives each
+            // character one glyph, so the tab's moves it once.
+            if (content.text[glyph.cluster] == tab) {
+                pen = tabStopAfter(pen, glyph.cluster);
+                continue;
+            }
             run.glyphs.push_back({.glyph = glyph.glyph,
-                                  .x = static_cast<float>(pen + glyph.xOffset * scale),
+                                  .x = static_cast<float>(pen - runLeft + glyph.xOffset * scale),
                                   .y = static_cast<float>(-glyph.yOffset * scale)});
             pen += glyph.xAdvance * scale;
         }
     }
     out.push_back({.box = item.box,
-                   .x = left + LayoutUnit::fromPixels(static_cast<float>(widthOf(lineStart, runStart))),
+                   .x = left + LayoutUnit::fromPixels(static_cast<float>(runLeft)),
                    .y = top + lineTop,
-                   .width = LayoutUnit::fromPixels(static_cast<float>(widthOf(runStart, runEnd))),
+                   .width = LayoutUnit::fromPixels(static_cast<float>(lineWidth(lineStart, runEnd) - runLeft)),
                    .height = LayoutUnit::fromInt(extent.above + extent.below),
                    .text = std::move(run)});
 }

@@ -84,9 +84,9 @@ Milestone: a saved page, styled and scrollable; Acid1.
     - [x] 5b. A document's schemes: pages light, the source the user's scheme, replacing the fixed `pageColorScheme`
       - [x] 5b1. `color-scheme` values, §2.3's used scheme, HTML's meta rule for a page's supported schemes
       - [x] 5b2. Styles, canvas and window in the used scheme; the source's meta `light dark`; a switch restyles
-    - [ ] 5c. Tab stops in preserved white space: 8 spaces' width, 4 in the source, [plan](docs/research/TAB_STOPS.md)
+    - [x] 5c. Tab stops in preserved white space: 8 spaces' width, 4 in the source, [plan](docs/research/TAB_STOPS.md)
       - [x] 5c1. `tab-size`, inherited, 8; a view-source document's flag and sheet: `tab-size: 4`, as Chromium's
-      - [ ] 5c2. Tab stops while lines fill: from the content edge, 0.5ch, no glyph; only a line's tabs walked
+      - [x] 5c2. Tab stops while lines fill: from the content edge, 0.5ch, no glyph; only a line's tabs walked
     - [ ] 5d. Ctrl+U: a key mapped to the `view-source` command, toggling between the page and its source
   - [ ] 6. `--dump png` and reference pages, shared across machines and checked by the suite, fuzzy as WPT's
   - [ ] 7. Scrolling: the kept pixels moved, only the exposed strip painted

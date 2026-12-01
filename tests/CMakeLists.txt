@@ -168,6 +168,7 @@ add_library(layout_test_files OBJECT
     inline_content_test.cpp
     inline_layout_test.cpp
     text_run_test.cpp
+    tab_stop_test.cpp
 )
 target_link_libraries(layout_test_files PUBLIC
     layout_test_support
