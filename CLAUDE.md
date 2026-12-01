@@ -60,4 +60,5 @@ From PowerShell, prefix build commands with `$env:PATH = "C:\msys64\ucrt64\bin;C
 - `ROADMAP.md` is the truth for unbuilt work: a step split into substeps lists them under it, indented. Each step's commit ticks or rewrites its line.
 - **Never lose meaning:** over budget, move facts to their home or split the file; never trim meaning away (`compact-docs` skill).
 - End of a phase: `docs-review` skill.
+- "New session" or a session's end: `new-session` skill.
 - **A rule, not a memory:** before saving a memory, ask whether it could be a rule instead (CLAUDE.md, a rule in `.claude/rules/`, a skill, or a hook if a script can check it). If so, write it there. Memory keeps only dated reminders and private facts that can't go in the public repo.
