@@ -9,9 +9,11 @@
 #include "css/system_colors.h"
 #include "dom/document.h"
 #include "html/tree_builder.h"
+#include "paint/raster.h"
 #include "text/text_settings.h"
 
 #include <memory>
+#include <string>
 #include <string_view>
 #include <utility>
 
@@ -149,4 +151,89 @@ TEST(pageViewIgnoresASchemeThatChangesNothing) {
     CHECK_EQUAL(viewed.page.layoutCount(), std::size_t{1});
     ViewedPage none(nullptr);
     CHECK(!none.page.followColorScheme(css::ColorScheme::light));
+}
+
+namespace {
+
+// A scroll position, which the CHECK macro cannot take in braces.
+paint::PageOrigin at(int x, int y) {
+    return {.x = x, .y = y};
+}
+
+// Ten paragraphs of one X: the root ends at 32 × 10 + 16 = 336, so a 100 by 80 buffer scrolls down to 256.
+std::unique_ptr<dom::Document> tenParagraphs() {
+    std::u16string markup;
+    for (int index = 0; index < 10; ++index) {
+        markup += u"<p>X</p>";
+    }
+    return parsed(markup);
+}
+
+} // namespace
+
+// The buffer shows the page from the scroll position: scrolled down 17, the first X's square (wholly black on rows 17
+// to 31, its edge rows grey) is wholly black on rows 0 to 14, the second's (49 to 63) on 32 to 46, white between.
+TEST(pageViewPaintsFromTheScrollPosition) {
+    ViewedPage viewed(tenParagraphs());
+    viewed.paintAll();
+    CHECK(viewed.page.scrollTo(at(0, 17)));
+    CHECK(viewed.page.scrollPosition() == at(0, 17));
+    viewed.paintAll();
+    CHECK_EQUAL(viewed.buffer.pixel(8, 0), black);
+    CHECK_EQUAL(viewed.buffer.pixel(8, 14), black);
+    CHECK_EQUAL(viewed.buffer.pixel(8, 16), white);
+    CHECK_EQUAL(viewed.buffer.pixel(8, 30), white);
+    CHECK_EQUAL(viewed.buffer.pixel(8, 32), black);
+    CHECK_EQUAL(viewed.buffer.pixel(8, 46), black);
+    CHECK_EQUAL(viewed.page.layoutCount(), std::size_t{1});
+}
+
+// Clamped between 0 and the scrolling area less the viewport, in each axis: down to 256 here, and across to 168 for a
+// pre of 20 Ahem characters at 13 px from body's 8 (268 wide). Scrolling to where it is moves nothing.
+TEST(pageViewClampsTheScrollPosition) {
+    ViewedPage tall(tenParagraphs());
+    tall.paintAll();
+    CHECK(tall.page.maxScrollPosition() == at(0, 256));
+    CHECK(tall.page.scrollTo(at(-5, 1000)));
+    CHECK(tall.page.scrollPosition() == at(0, 256));
+    CHECK(!tall.page.scrollTo(at(0, 256)));
+    CHECK(tall.page.scrollTo(at(0, -1)));
+    CHECK(tall.page.scrollPosition() == at(0, 0));
+    ViewedPage wide(parsed(u"<pre>XXXXXXXXXXXXXXXXXXXX</pre>"));
+    wide.paintAll();
+    CHECK(wide.page.maxScrollPosition() == at(168, 0));
+    CHECK(wide.page.scrollTo(at(500, 7)));
+    CHECK(wide.page.scrollPosition() == at(168, 0));
+}
+
+// Before the first layout nothing is known of the page's size, so a position is kept and clamped by the layout; a
+// layout at a new size clamps again, as Chromium and Firefox: 200 rows tall, it scrolls down to 136 only.
+TEST(pageViewClampsTheScrollPositionAtEachLayout) {
+    ViewedPage viewed(tenParagraphs());
+    CHECK(viewed.page.scrollTo(at(-3, 1000)));
+    CHECK(viewed.page.scrollPosition() == at(0, 1000));
+    viewed.paintAll();
+    CHECK(viewed.page.scrollPosition() == at(0, 256));
+    viewed.buffer.resize(100, 200);
+    viewed.paintAll();
+    CHECK(viewed.page.maxScrollPosition() == at(0, 136));
+    CHECK(viewed.page.scrollPosition() == at(0, 136));
+}
+
+// Another document starts at its top, as a page newly loaded.
+TEST(pageViewShowsANewPageFromItsTop) {
+    ViewedPage viewed(tenParagraphs());
+    viewed.paintAll();
+    CHECK(viewed.page.scrollTo(at(0, 40)));
+    viewed.page.show(tenParagraphs(), css::ColorScheme::dark);
+    CHECK(viewed.page.scrollPosition() == at(0, 0));
+    CHECK(viewed.page.maxScrollPosition() == at(0, 0));
+}
+
+// Without a page there is nothing to scroll.
+TEST(pageViewWithoutAPageDoesNotScroll) {
+    ViewedPage viewed(nullptr);
+    viewed.paintAll();
+    CHECK(!viewed.page.scrollTo(at(0, 10)));
+    CHECK(viewed.page.scrollPosition() == at(0, 0));
 }

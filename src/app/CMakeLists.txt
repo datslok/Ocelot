@@ -11,6 +11,8 @@ add_library(app STATIC
     appearance.cpp
     screenshot_command.cpp
     shortcuts.cpp
+    scroll_settings.cpp
+    scroll_commands.cpp
     view_source_command.cpp
 )
 target_link_libraries(app PUBLIC

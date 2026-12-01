@@ -2,6 +2,7 @@
 
 #include "app/appearance.h"
 #include "app/headless_settings.h"
+#include "app/scroll_settings.h"
 #include "core/settings_visitor.h"
 #include "css/style_settings.h"
 #include "html/html_settings.h"
@@ -16,6 +17,7 @@ struct BrowserSettings {
     platform::CommandPipeSettings commands;
     platform::WindowSettings window;
     AppearanceSettings appearance;
+    ScrollSettings scroll;
     text::TextSettings text;
     html::HtmlSettings html;
     css::StyleSettings style;

@@ -94,7 +94,7 @@ Milestone: a saved page, styled and scrollable; Acid1.
     - [x] 6b. WPT's fuzzy meta parsed and checked as wptrunner's `check_pass`, exact without one
     - [x] 6c. `tests/pages/`: tests and their `rel=match` and `mismatch` references rendered and compared by the suite
   - [ ] 7. Scrolling: the kept pixels moved, only the exposed strip painted, [plan](docs/research/SCROLLING.md)
-    - [ ] 7a. The position: the scrolling area from layout, clamped; `scroll-to`, `scroll-by`, `scroll` commands
+    - [x] 7a. The position: the scrolling area from layout, clamped; `scroll-to`, `scroll-by`, `scroll` commands
     - [ ] 7b. The blit: the buffer's pixels moved in place, the strips painted, whole past half the window
     - [ ] 7c. Keys and the wheel: arrows, pages, Space, Home and End; the OS's wheel lines; one scroll a frame
 - [ ] CSS tokenizer and parser (Syntax 3); the default sheet parsed from its text, the table gone

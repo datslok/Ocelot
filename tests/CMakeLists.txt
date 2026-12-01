@@ -170,6 +170,7 @@ add_library(layout_test_files OBJECT
     inline_layout_test.cpp
     text_run_test.cpp
     tab_stop_test.cpp
+    scrolling_area_test.cpp
 )
 target_link_libraries(layout_test_files PUBLIC
     layout_test_support
@@ -225,6 +226,7 @@ add_executable(tests
     appearance_test.cpp
     screenshot_command_test.cpp
     shortcuts_test.cpp
+    scroll_commands_test.cpp
     view_source_command_test.cpp
     launch_options_test.cpp
     headless_test.cpp

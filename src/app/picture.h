@@ -4,6 +4,7 @@
 #include "app/page_view.h"
 #include "base/pixel_buffer.h"
 #include "dom/document.h"
+#include "paint/raster.h"
 #include "platform/window.h"
 
 #include <memory>
@@ -28,6 +29,18 @@ public:
     // and shows only that. Whether
     // anything was shown.
     bool showChanges();
+
+    // Scrolls the page to position, clamped (PageView::scrollTo): painted whole now, presented by the next
+    // showChanges. Whether it moved.
+    bool scrollTo(paint::PageOrigin position);
+
+    bool hasPage() const {
+        return page.hasPage();
+    }
+
+    paint::PageOrigin scrollPosition() const {
+        return page.scrollPosition();
+    }
 
     const base::PixelBuffer& pixels() const {
         return buffer;

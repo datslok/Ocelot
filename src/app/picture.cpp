@@ -37,6 +37,14 @@ bool Picture::showChanges() {
     return true;
 }
 
+bool Picture::scrollTo(paint::PageOrigin position) {
+    if (!page.scrollTo(position)) {
+        return false;
+    }
+    paintWhole();
+    return true;
+}
+
 void Picture::paintWhole() {
     if (page.hasPage()) {
         page.paint(buffer, buffer.bounds());

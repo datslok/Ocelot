@@ -4,6 +4,7 @@ add_library(layout STATIC
     layout_unit.cpp
     block_layout.cpp
     block_stack.cpp
+    scrolling_area.cpp
     font_cache.cpp
     inline_content.cpp
     inline_layout.cpp

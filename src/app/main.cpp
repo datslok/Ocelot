@@ -5,6 +5,7 @@
 #include "app/page_view.h"
 #include "app/picture.h"
 #include "app/screenshot_command.h"
+#include "app/scroll_commands.h"
 #include "app/shortcuts.h"
 #include "app/system_font_files.h"
 #include "app/view_source_command.h"
@@ -119,6 +120,7 @@ int runBrowser(const app::BrowserSettings& settings, core::SavedSettings& saved,
     picture.showWhole();
     app::addScreenshotCommand(registry, picture);
     app::addViewSourceCommand(registry, picture, options.page, settings.html);
+    app::addScrollCommands(registry, picture, settings.scroll);
     std::optional<platform::CommandPipeServer> server;
     if (settings.commands.enabled) {
         server.emplace(settings.commands.name, [&window] { window.wake(); });
@@ -140,7 +142,7 @@ int runBrowser(const app::BrowserSettings& settings, core::SavedSettings& saved,
                 server->reply(request.id, core::encodeReply(registry.execute(request.line)));
             }
         }
-        // A command may have changed what is shown (appearance.colorScheme, view-source).
+        // A command may have changed what is shown (appearance.colorScheme, view-source, scrolling).
         picture.showChanges();
     }
     return 0;

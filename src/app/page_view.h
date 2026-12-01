@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 
 #include "base/pixel_buffer.h"
 #include "css/color_scheme.h"
@@ -9,6 +9,7 @@
 #include "layout/font_cache.h"
 #include "layout/fragment.h"
 #include "paint/display_list.h"
+#include "paint/raster.h"
 #include "text/glyph_cache.h"
 #include "text/mask_gamma.h"
 #include "text/text_settings.h"
@@ -55,6 +56,22 @@ public:
     // laid out at the next paint, and true says it must be painted whole. A page that cannot use it costs nothing.
     bool followColorScheme(css::ColorScheme preferredScheme);
 
+    // Where it is scrolled to: the page point at the buffer's top-left, whole pixels (docs/research/SCROLLING.md).
+    paint::PageOrigin scrollPosition() const {
+        return scrolled;
+    }
+
+    // The farthest it can scroll at the last layout's size: the scrolling area (layout/scrolling_area.h), rounded to
+    // whole pixels as Chromium snaps its scroll size, less the viewport; 0 before the first layout and without a page.
+    paint::PageOrigin maxScrollPosition() const {
+        return maxScroll;
+    }
+
+    // Scrolls to position, clamped as Window.scroll()'s steps 7 and 8
+    // (https://drafts.csswg.org/cssom-view/#dom-window-scroll); before the first layout only to 0, and again by each
+    // layout, as Chromium and Firefox clamp after one. Whether it moved; never without a page.
+    bool scrollTo(paint::PageOrigin position);
+
     // How many times it was laid out: tests check a repaint at one size does not lay out again.
     std::size_t layoutCount() const {
         return layouts;
@@ -79,6 +96,8 @@ private:
     // The size laid out for; none before the first layout.
     int laidOutWidth = -1;
     int laidOutHeight = -1;
+    paint::PageOrigin scrolled;
+    paint::PageOrigin maxScroll;
     std::size_t layouts = 0;
 };
 

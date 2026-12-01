@@ -21,6 +21,8 @@ struct GlyphDrawing {
 struct PageOrigin {
     int x = 0;
     int y = 0;
+
+    bool operator==(const PageOrigin&) const = default;
 };
 
 /*
