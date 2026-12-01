@@ -66,14 +66,19 @@ Milestone: every html5lib tree-construction test (now kept in WPT) passing; a DO
 
 Milestone: a saved page, styled and scrollable; Acid1.
 
-- [ ] CSS tokenizer and parser (Syntax 3)
+- [ ] A saved page on screen, styled by the spec's defaults only: `page-on-screen`, [plan](docs/research/FIRST_LAYOUT.md)
+  - [ ] 1. Computed style: shared groups, inheritance, HTML §15.3's defaults as a table by tag name, `em` and keywords
+  - [ ] 2. The box tree (anonymous blocks, a block inside an inline as one item) and `--dump layout`, 800 by 600
+  - [ ] 3. Block layout: widths, auto heights, margin collapsing, 1/64 px units
+  - [ ] 4. Lines across fonts, painted into a display list on the CPU; `ocelot.exe <file>` shows the page
+  - [ ] 5. `--dump png` and reference pages, shared across machines and checked by the suite, fuzzy as WPT's
+  - [ ] 6. Scrolling: the kept pixels moved, only the exposed strip painted
+- [ ] CSS tokenizer and parser (Syntax 3); the default sheet parsed from its text, the table gone
 - [ ] Selectors 4 matching (right to left, ancestor Bloom filter, rule buckets), the cascade, computed values
-- [ ] Layout tree; block and inline formatting contexts, line boxes
 - [ ] A word cache per font, as Firefox's: words up to 32 characters, a budget in the settings: `word-cache`
-- [ ] Paint into a display list, CPU rasterizer, reference pages (shared across machines, checked by the suite)
-- [ ] `--dump layout` and `--dump png`, 800 by 600 by default, as Chrome and Ladybird
+- [ ] Dirty style and layout, a layout cache by constraint space: a change costs what changed
 - [ ] F4 overlay: each frame's style, layout, paint and raster times
-- [ ] A first browser UI (address bar, scrolling), drawn directly, designed from [the UI research](docs/research/BROWSER_UI.md)
+- [ ] A first browser UI (address bar), drawn directly, designed from [the UI research](docs/research/BROWSER_UI.md)
 - [ ] A benchmark: RAM and idle CPU over saved pages, tracked in the build log
 
 ## Phase 4: Network and navigation

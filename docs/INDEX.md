@@ -39,6 +39,7 @@ Every doc, one line each.
 | `docs/architecture/hooks.md` | `tools/hooks/`: the checks Claude Code runs around Claude's tool calls, how each answers, their tests |
 | `docs/research/BROWSER_UI.md` | Browser UI by evidence: pointing laws, tab and navigation studies, shortcuts, the address bar, readability, WCAG 2.2, open questions |
 | `docs/research/PARAGRAPH.md` | A first paragraph: line height and baseline from the font as browsers on Windows get them (measured), filling lines, glyphs at fractional sizes; what Ocelot takes |
+| `docs/research/FIRST_LAYOUT.md` | The page on screen before CSS: the default style sheet in five engines, computed style storage, Windows default fonts, boxes, blocks and margin collapsing, lines, dirty layout, painting order, display lists, scrolling, dumps; the plan |
 | `docs/research/SHAPING.md` | Latin shaping: what CSS and HarfBuzz require, what Windows' fonts ask (measured), how browsers cache shaped text, options |
 | `docs/research/CONTEXTUAL_SUBSTITUTION.md` | GSUB types 5 and 6: the spec, how HarfBuzz runs nested lookups and its work budget, Windows' fonts measured, options |
 | `docs/research/LINE_BREAKING.md` | UAX #14 for Unicode 18, its test, how breakers run its rules (Unicode's state machine), what CSS adds, options |
