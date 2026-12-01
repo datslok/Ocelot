@@ -73,6 +73,8 @@ Milestone: a saved page, styled and scrollable; Acid1.
   - [ ] 4. Lines across fonts, painted into a display list on the CPU; `ocelot.exe <file>` shows the page
     - [x] 4a. Fonts for styles: generic family, bold and italic to Windows' font files, each loaded once and shared
     - [ ] 4b. Lines: an inline context's text collapsed as one string, shaped by font runs, wrapped; br and pre
+      - [x] 4b1. Gathering: the text as one string with items, white space collapsed across elements, breaks found
+      - [ ] 4b2. Lines: font runs shaped once, filled greedily, line heights and baselines; text runs in the dump
     - [ ] 4c. Paint: a display list of rects and glyph runs, drawn on the CPU; `ocelot.exe <file>` shows the page
   - [ ] 5. `--dump png` and reference pages, shared across machines and checked by the suite, fuzzy as WPT's
   - [ ] 6. Scrolling: the kept pixels moved, only the exposed strip painted

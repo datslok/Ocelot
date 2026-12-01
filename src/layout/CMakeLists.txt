@@ -4,10 +4,12 @@ add_library(layout STATIC
     layout_unit.cpp
     block_layout.cpp
     font_cache.cpp
+    inline_content.cpp
 )
 target_link_libraries(layout PUBLIC
     base
     dom
     css
     text
+    unicode
 )
