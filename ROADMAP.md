@@ -97,6 +97,7 @@ Milestone: a saved page, styled and scrollable; Acid1.
     - [x] 7a. The position: the scrolling area from layout, clamped; `scroll-to`, `scroll-by`, `scroll` commands
     - [x] 7b. The blit: the buffer's pixels moved in place, the strips painted, whole past half the window
     - [x] 7c. Keys and the wheel: arrows, pages, Space, Home and End; the OS's wheel lines; one scroll a frame
+- [x] Shift+wheel scrolls sideways, as Chrome and Firefox on Windows: `shift-wheel`, [plan](docs/research/SCROLLING.md)
 - [ ] CSS tokenizer and parser (Syntax 3); the default sheet parsed from its text, the table gone
 - [ ] Selectors 4 matching (right to left, ancestor Bloom filter, rule buckets), the cascade, computed values
 - [ ] View source coloured by the parser's tokenizer, line numbers, a wrap setting: [plan](docs/research/VIEW_SOURCE.md)

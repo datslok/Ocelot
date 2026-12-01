@@ -24,6 +24,19 @@ const char* nameOf(PointerButton button) {
     return "unknown";
 }
 
+// The modifiers held, each as " shift" and so on, in a fixed order.
+void appendModifiers(Modifiers modifiers, std::string& text) {
+    const std::pair<bool, const char*> flags[] = {{modifiers.shift, " shift"},
+                                                  {modifiers.control, " control"},
+                                                  {modifiers.alt, " alt"},
+                                                  {modifiers.meta, " meta"}};
+    for (const auto& [on, name] : flags) {
+        if (on) {
+            text += name;
+        }
+    }
+}
+
 std::string describeKey(const KeyEvent& key) {
     std::string text = std::format("key {} 0x{:02X}", key.down ? "down" : "up", key.physicalKey);
     if (key.character != 0) {
@@ -31,15 +44,9 @@ std::string describeKey(const KeyEvent& key) {
         base::appendUtf8(key.character, text);
         text += "'";
     }
-    const std::pair<bool, const char*> flags[] = {{key.modifiers.shift, " shift"},
-                                                  {key.modifiers.control, " control"},
-                                                  {key.modifiers.alt, " alt"},
-                                                  {key.modifiers.meta, " meta"},
-                                                  {key.repeat, " repeat"}};
-    for (const auto& [on, name] : flags) {
-        if (on) {
-            text += name;
-        }
+    appendModifiers(key.modifiers, text);
+    if (key.repeat) {
+        text += " repeat";
     }
     return text;
 }
@@ -61,7 +68,9 @@ std::string describe(const InputEvent& event) {
                            button->x, button->y, button->clicks);
     }
     const auto& wheel = std::get<WheelEvent>(event);
-    return std::format("wheel {} {} at {} {}", wheel.x, wheel.y, wheel.pointerX, wheel.pointerY);
+    std::string text = std::format("wheel {} {} at {} {}", wheel.x, wheel.y, wheel.pointerX, wheel.pointerY);
+    appendModifiers(wheel.modifiers, text);
+    return text;
 }
 
 } // namespace platform

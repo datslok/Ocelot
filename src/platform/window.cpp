@@ -103,12 +103,15 @@ std::optional<InputEvent> inputOf(const SDL_Event& event) {
                                   .clicks = event.button.clicks};
     }
     case SDL_EVENT_MOUSE_WHEEL: {
-        // Natural scrolling flips the sign; ours is always positive away from the user.
+        // Natural scrolling flips the sign; ours is always positive away from the user. SDL's wheel event has no
+        // modifiers, so the keyboard's are read as the event is taken, which is when the wheel turned unless a key
+        // changed in between.
         const float sign = event.wheel.direction == SDL_MOUSEWHEEL_FLIPPED ? -1.0f : 1.0f;
         return WheelEvent{.x = event.wheel.x * sign,
                           .y = event.wheel.y * sign,
                           .pointerX = event.wheel.mouse_x,
-                          .pointerY = event.wheel.mouse_y};
+                          .pointerY = event.wheel.mouse_y,
+                          .modifiers = modifiersOf(SDL_GetModState())};
     }
     default:
         return std::nullopt;
@@ -352,6 +355,8 @@ void Window::simulate(const InputEvent& simulated) {
         event.wheel.direction = SDL_MOUSEWHEEL_NORMAL;
         event.wheel.mouse_x = wheel.pointerX;
         event.wheel.mouse_y = wheel.pointerY;
+        // The keyboard's modifiers, which the wheel's translation reads, as a real wheel's are held.
+        SDL_SetModState(sdlModifiers(wheel.modifiers));
     }
     SDL_PushEvent(&event);
 }
