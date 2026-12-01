@@ -1,5 +1,7 @@
 #include "css/default_style.h"
 
+#include "dom/document.h"
+
 #include <array>
 #include <initializer_list>
 #include <vector>
@@ -176,6 +178,15 @@ std::span<const Declaration> defaultDeclarations(const dom::Element& element) {
         return {};
     }
     return table[tag];
+}
+
+std::span<const Declaration> viewSourceDeclarations(const dom::Element& element) {
+    // One rule, pre { tab-size: 4 }, so matched here rather than kept in a table a tag.
+    static const std::array<Declaration, 1> pre = {Declaration{Property::tabSize, Number{.value = 4}}};
+    if (!element.nodeDocument().isViewSource() || !element.is(dom::Namespace::html, LocalName::pre)) {
+        return {};
+    }
+    return pre;
 }
 
 } // namespace css

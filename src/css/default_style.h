@@ -14,4 +14,8 @@ namespace css {
 // (docs/research/FIRST_LAYOUT.md, option C).
 std::span<const Declaration> defaultDeclarations(const dom::Element& element);
 
+// A view-source document's own sheet, applied after HTML's as Chromium's view-source.css (docs/research/TAB_STOPS.md):
+// the source's pre takes tab-size 4, as Chromium and Firefox show source. Empty in any other document.
+std::span<const Declaration> viewSourceDeclarations(const dom::Element& element);
+
 } // namespace css

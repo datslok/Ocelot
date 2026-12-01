@@ -9,6 +9,7 @@ The DOM spec's nodes (https://dom.spec.whatwg.org/), the parts the HTML tree bui
 - **The types:** Document, DocumentType, DocumentFragment, Element, and Text, Comment and ProcessingInstruction, which share CharacterData's data. `nodeType()` gives the spec's numbers; `as<T>()` gives the node as a T or null, the one way down from Node, so no cast goes unchecked.
 - **Five links:** parent, first child, last child, previous and next sibling. The last child is kept, not found from the first (WebKit, Ladybird). Every link is a `TreePointer` (`dom/tree_pointer.h`), a plain pointer that owns nothing, so phase 7's garbage-collected heap changes its width and rewriting in that one type.
 - **Each node knows its document** (`nodeDocument()`), a field, as Ladybird and Servo.
+- **A view-source document** (`isViewSource()`, set by `html::buildSourceDocument`) is styled by its own sheet after HTML's, as Chromium's `Document::IsViewSource`.
 - **Strings are UTF-16** (`std::u16string`), as the tokenizer's tokens, so nothing is converted between them.
 - **Attributes** are a list per element (namespace, prefix, local name, value), found by namespace and local name. The spec's Attr objects come with JS. An element's prefix is always null from the parser, so it has none yet.
 

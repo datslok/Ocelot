@@ -64,6 +64,9 @@ struct InheritedStyle {
     WhiteSpaceCollapse whiteSpaceCollapse = WhiteSpaceCollapse::collapse;
     TextWrapMode textWrapMode = TextWrapMode::wrap;
     ListStyleType listStyleType = ListStyleType::disc;
+    // https://drafts.csswg.org/css-text-3/#tab-size-property: a number of the block's space advances; lengths come
+    // with the CSS parser.
+    float tabSize = 8;
     // https://drafts.csswg.org/css-color-4/#the-color-property: initial CanvasText, in the page's used scheme, which
     // the resolver sets. Opaque until the parser brings alpha.
     base::Pixel color = canvasTextColor(defaultColorScheme);

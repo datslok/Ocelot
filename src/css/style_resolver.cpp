@@ -5,6 +5,7 @@
 #include "css/default_style.h"
 
 #include <array>
+#include <initializer_list>
 #include <span>
 #include <variant>
 
@@ -44,10 +45,13 @@ float pixels(const Value& value, float emSize) {
 // declarations of one origin and specificity; null where none is declared.
 using Cascaded = std::array<const Value*, propertyCount>;
 
-Cascaded cascade(std::span<const Declaration> declarations) {
+// The sheets in order of appearance, one origin, so a later sheet's declaration wins.
+Cascaded cascade(std::initializer_list<std::span<const Declaration>> sheets) {
     Cascaded cascaded{};
-    for (const Declaration& declaration : declarations) {
-        cascaded[static_cast<std::size_t>(declaration.property)] = &declaration.value;
+    for (const std::span<const Declaration> declarations : sheets) {
+        for (const Declaration& declaration : declarations) {
+            cascaded[static_cast<std::size_t>(declaration.property)] = &declaration.value;
+        }
     }
     return cascaded;
 }
@@ -107,7 +111,7 @@ const ComputedStyle& StyleResolver::anonymousBlock(const ComputedStyle& parent) 
 }
 
 const ComputedStyle& StyleResolver::resolve(const dom::Element& element, const ComputedStyle& parent) {
-    const bool hasRules = !defaultDeclarations(element).empty();
+    const bool hasRules = !defaultDeclarations(element).empty() || !viewSourceDeclarations(element).empty();
     return cached(
         {.rules = hasRules ? static_cast<std::uint32_t>(element.localName()) : noRules, .parent = parent.index},
         [&] { return &compute(element, parent); });
@@ -137,7 +141,7 @@ float StyleResolver::mediumSize(GenericFamily family) const {
 // https://drafts.csswg.org/css-cascade-5/#value-stages: cascaded, then computed, inherited properties taking the
 // parent's computed value where nothing is declared.
 const ComputedStyle& StyleResolver::compute(const dom::Element& element, const ComputedStyle& parent) {
-    const Cascaded cascaded = cascade(defaultDeclarations(element));
+    const Cascaded cascaded = cascade({defaultDeclarations(element), viewSourceDeclarations(element)});
     const InheritedStyle& from = *parent.inherited;
     InheritedStyle inherited{
         .fontFamily = declaredOr(cascaded, Property::fontFamily, from.fontFamily),
@@ -148,6 +152,7 @@ const ComputedStyle& StyleResolver::compute(const dom::Element& element, const C
         .whiteSpaceCollapse = declaredOr(cascaded, Property::whiteSpaceCollapse, from.whiteSpaceCollapse),
         .textWrapMode = declaredOr(cascaded, Property::textWrapMode, from.textWrapMode),
         .listStyleType = declaredOr(cascaded, Property::listStyleType, from.listStyleType),
+        .tabSize = declaredOr(cascaded, Property::tabSize, Number{.value = from.tabSize}).value,
         .color = from.color,
     };
     // Font size before the lengths, whose em it is.

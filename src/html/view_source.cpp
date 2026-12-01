@@ -19,6 +19,7 @@ dom::Element& appendElement(dom::LocalName name, dom::Node& parent) {
 
 void buildSourceDocument(std::u16string source, dom::Document& document) {
     using dom::LocalName;
+    document.setViewSource();
     dom::Element& root = appendElement(LocalName::html, document);
     // <meta name="color-scheme" content="light dark">: the page is the browser's own, so it follows the user's scheme
     // where a page declaring none stays light, as Chromium's and Ladybird's source views declare.

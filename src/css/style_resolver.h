@@ -18,7 +18,8 @@ namespace css {
  * one tag under one parent style get one style, and a group no rule changes is the parent's (inherited) or the
  * initial one (not inherited). Cost: a lookup an element; RAM grows with distinct styles, not elements
  * (docs/research/FIRST_LAYOUT.md). The settings are read as each style is made and must outlive it. The page's used
- * colour scheme (css/color_scheme.h) gives `color`'s initial CanvasText; a new scheme takes a new resolver.
+ * colour scheme (css/color_scheme.h) gives `color`'s initial CanvasText; a new scheme takes a new resolver. One
+ * resolver styles one document: its cache keys by tag, and a view-source document's tags have rules of their own.
  */
 class StyleResolver {
 public:

@@ -284,3 +284,32 @@ TEST(styleResolverColoursTextInThePagesScheme) {
     const dom::Element& paragraph = document.createElement(dom::Namespace::html, LocalName::p);
     CHECK_EQUAL(resolver.resolve(paragraph, resolver.initialStyle()).inherited->color, base::rgb(0xFF, 0xFF, 0xFF));
 }
+
+// https://drafts.csswg.org/css-text-3/#tab-size-property: initial 8, inherited; a pre in a page keeps 8.
+TEST(styleResolverGivesTabSizeEight) {
+    const StyleChain chain({LocalName::html, LocalName::body, LocalName::pre, LocalName::span});
+    CHECK_EQUAL(chain.at(0).inherited->tabSize, 8.0f);
+    CHECK_EQUAL(chain.last().inherited->tabSize, 8.0f);
+}
+
+// A view-source document's own sheet, after HTML's (Chromium's view-source.css, docs/research/TAB_STOPS.md): its pre
+// takes tab-size 4, inherited inside; the rest of it, and a page's pre, keep 8.
+TEST(styleResolverGivesViewSourcesPreTabSizeFour) {
+    dom::Document document;
+    document.setViewSource();
+    css::StyleResolver resolver({});
+    dom::Element& body = document.createElement(dom::Namespace::html, LocalName::body);
+    dom::Element& pre = document.createElement(dom::Namespace::html, LocalName::pre);
+    dom::Element& span = document.createElement(dom::Namespace::html, LocalName::span);
+    dom::append(body, document);
+    dom::append(pre, body);
+    dom::append(span, pre);
+    const css::ComputedStyle& bodyStyle = resolver.resolve(body, resolver.initialStyle());
+    const css::ComputedStyle& preStyle = resolver.resolve(pre, bodyStyle);
+    CHECK_EQUAL(bodyStyle.inherited->tabSize, 8.0f);
+    CHECK_EQUAL(preStyle.inherited->tabSize, 4.0f);
+    CHECK(preStyle.inherited->whiteSpaceCollapse == css::WhiteSpaceCollapse::preserve);
+    CHECK_EQUAL(resolver.resolve(span, preStyle).inherited->tabSize, 4.0f);
+    const StyleChain page({LocalName::body, LocalName::pre});
+    CHECK_EQUAL(page.last().inherited->tabSize, 8.0f);
+}

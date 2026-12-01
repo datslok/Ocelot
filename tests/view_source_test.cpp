@@ -45,3 +45,11 @@ TEST(viewSourceOfAnEmptyFileIsAnEmptyPre) {
 |     <pre>
 )");
 }
+
+// The document is a view-source one, so its own sheet styles it; a document starts as none.
+TEST(viewSourceMarksItsDocument) {
+    dom::Document document;
+    CHECK(!document.isViewSource());
+    html::buildSourceDocument(u"a", document);
+    CHECK(document.isViewSource());
+}
