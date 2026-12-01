@@ -16,6 +16,13 @@ public:
     void finish(std::u16string& out) override;
 
 private:
+    friend bool isUtf8(std::span<const std::uint8_t> bytes);
+
+    // The handler over a chunk, shared by decoding and isUtf8: onCodePoint(char32_t) for each scalar value decoded,
+    // onError() for each error.
+    template <typename OnCodePoint, typename OnError>
+    void handle(std::span<const std::uint8_t> bytes, OnCodePoint onCodePoint, OnError onError);
+
     // The spec's UTF-8 code point, bytes seen, bytes needed, lower boundary and upper boundary.
     char32_t codePoint = 0;
     int bytesSeen = 0;
@@ -29,5 +36,9 @@ std::u16string utf8Decode(std::span<const std::uint8_t> bytes);
 
 // https://encoding.spec.whatwg.org/#utf-8-decode-without-bom: a whole buffer, a byte order mark kept as U+FEFF.
 std::u16string utf8DecodeWithoutBom(std::span<const std::uint8_t> bytes);
+
+// Whether a whole buffer decodes as UTF-8 without one error, a sequence cut short by its end included. Nothing is
+// written, so checking a page costs no copy of it.
+bool isUtf8(std::span<const std::uint8_t> bytes);
 
 } // namespace encoding

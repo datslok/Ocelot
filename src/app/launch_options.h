@@ -8,6 +8,16 @@
 
 namespace app {
 
+// What --dump writes: dom now; layout and png arrive with layout and painting (phase 3).
+enum class DumpKind { dom };
+
+// --headless <page> with --dump <kind> <out>: a page read and dumped with no window (app/headless.h).
+struct HeadlessRun {
+    std::string page;
+    DumpKind dump;
+    std::string out;
+};
+
 /*
  * What ocelot.exe was started with:
  *   --pipe <name>        the command pipe to listen on, or to send to (commands.pipe)
@@ -16,6 +26,8 @@ namespace app {
  *                        an option, never a setting, so a saved file can never fake someone's clock
  *   --hidden             the window is never shown (Claude's copies, docs/architecture/window.md); an option, never
  *                        a setting, so a saved file can never hide someone's browser
+ *   --headless <file>    with --dump dom <out>: the page's DOM written to out in html5lib's tree format, no window
+ *   --dump dom <out>     (docs/research/HEADLESS_DOM.md); neither without the other, nor with --pipe, --hidden, --send
  *   --send <command...>  every later word is one command for a running browser; prints its reply and exits
  * Any order before --send, each once except --set.
  */
@@ -24,6 +36,7 @@ struct LaunchOptions {
     std::vector<core::SettingEntry> settings;
     bool fakeClock = false;
     bool hidden = false;
+    std::optional<HeadlessRun> headless;
     std::optional<std::vector<std::string>> send;
 };
 

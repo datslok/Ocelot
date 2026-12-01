@@ -67,11 +67,44 @@ TEST(badOptionsAreRefusedWithWhatWasWrong) {
     CHECK_EQUAL(
         refusal({"--sned", "quit"}),
         std::string("Unknown option \"--sned\". Options: --pipe <name>, --set <key=value>, --fake-clock, --hidden, ") +
-            "--send <command...>");
+            "--headless <file>, --dump dom <out>, --send <command...>");
     CHECK_EQUAL(refusal({"--pipe"}), "--pipe needs a name");
     CHECK_EQUAL(refusal({"--pipe", "a b"}), "A pipe's name is 1 to 64 letters, digits and dashes, not \"a b\"");
     CHECK_EQUAL(refusal({"--pipe", "a", "--pipe", "b"}), "--pipe was given twice");
     CHECK_EQUAL(refusal({"--set"}), "--set needs key=value");
     CHECK_EQUAL(refusal({"--set", "zoom"}), "--set wants key=value, got \"zoom\"");
     CHECK_EQUAL(refusal({"--send"}), "--send needs a command");
+}
+
+// --headless and --dump come together, in either order (docs/research/HEADLESS_DOM.md); --set still applies.
+TEST(headlessTakesAPageAndWhatToDump) {
+    const app::LaunchOptions options = app::parseLaunchOptions(
+        {"--dump", "dom", "out.txt", "--set", "html.fallbackEncoding=UTF-8", "--headless", "page.html"});
+    REQUIRE(options.headless.has_value());
+    CHECK_EQUAL(options.headless->page, "page.html");
+    CHECK(options.headless->dump == app::DumpKind::dom);
+    CHECK_EQUAL(options.headless->out, "out.txt");
+    CHECK_EQUAL(options.settings.size(), std::size_t{1});
+    CHECK(!app::parseLaunchOptions({}).headless.has_value());
+}
+
+TEST(headlessOptionsAreRefusedWithWhatWasWrong) {
+    CHECK_EQUAL(refusal({"--headless"}), "--headless needs a file");
+    CHECK_EQUAL(refusal({"--headless", "a.html"}), "--headless needs --dump dom <out>");
+    CHECK_EQUAL(refusal({"--dump", "dom", "out.txt"}), "--dump needs --headless <file>");
+    CHECK_EQUAL(refusal({"--headless", "a.html", "--dump", "dom"}), "--dump needs what to dump and a file");
+    CHECK_EQUAL(refusal({"--headless", "a.html", "--dump", "png", "out.png"}),
+                "--dump takes dom; layout and png come with layout and painting");
+    CHECK_EQUAL(refusal({"--headless", "a.html", "--headless", "b.html", "--dump", "dom", "out.txt"}),
+                "--headless was given twice");
+    CHECK_EQUAL(refusal({"--headless", "a.html", "--dump", "dom", "a.txt", "--dump", "dom", "b.txt"}),
+                "--dump was given twice");
+}
+
+// A headless run has no window and no pipe, so the options for them would be ignored: refused instead.
+TEST(headlessRefusesTheWindowsOptions) {
+    const std::string refused = "--headless runs without a window or pipe: not with --pipe, --hidden or --send";
+    CHECK_EQUAL(refusal({"--headless", "a.html", "--dump", "dom", "out.txt", "--pipe", "claude"}), refused);
+    CHECK_EQUAL(refusal({"--hidden", "--headless", "a.html", "--dump", "dom", "out.txt"}), refused);
+    CHECK_EQUAL(refusal({"--headless", "a.html", "--dump", "dom", "out.txt", "--send", "quit"}), refused);
 }

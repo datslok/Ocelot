@@ -19,7 +19,7 @@ From PowerShell, prefix build commands with `$env:PATH = "C:\msys64\ucrt64\bin;C
 | `ocelot.exe --headless <file or url> --dump dom\|layout\|png <out>` | A page without a window: its DOM, layout tree or picture |
 | `ninja -C build/release test262` (also `wpt`, `reftest-save`) | Slow suites and saving references: only when the user asks (the hook asks first) |
 
-(Built so far: the presets, the builds, `run`, `visible_tests.ps1` and `tools/docs_check.py`; `--headless` arrives with phases 2 and 3, the slow suites with what they test.)
+(Built so far: the presets, the builds, `run`, `visible_tests.ps1` and `tools/docs_check.py`; `--headless --dump dom` (`layout` and `png` with phase 3), the slow suites with what they test.)
 
 ## Hard rules
 

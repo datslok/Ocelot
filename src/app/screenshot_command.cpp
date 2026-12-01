@@ -1,23 +1,13 @@
 #include "app/screenshot_command.h"
 
+#include "app/write_file.h"
 #include "image/png_writer.h"
 
 #include <cstdint>
-#include <fstream>
 #include <string>
 #include <vector>
 
 namespace app {
-
-namespace {
-
-bool writeFile(const std::string& path, const std::vector<std::uint8_t>& bytes) {
-    std::ofstream file(path, std::ios::binary | std::ios::trunc);
-    file.write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
-    return file.good();
-}
-
-} // namespace
 
 void addScreenshotCommand(core::CommandRegistry& registry, Picture& picture) {
     registry.add("screenshot", "screenshot <file>", "Saves the window's picture as a PNG file.",

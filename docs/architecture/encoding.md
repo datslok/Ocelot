@@ -32,7 +32,7 @@ The WHATWG Encoding spec (https://encoding.spec.whatwg.org/): bytes to text and 
 
 ## UTF-8 (`encoding/utf8_decoder.h`)
 
-- **`Utf8Decoder`** is the spec's UTF-8 decoder (https://encoding.spec.whatwg.org/#utf-8-decoder); `utf8Decode(bytes)` drops one leading byte order mark, `utf8DecodeWithoutBom(bytes)` keeps it as U+FEFF, as the spec's two hooks.
+- **`Utf8Decoder`** is the spec's UTF-8 decoder (https://encoding.spec.whatwg.org/#utf-8-decoder); `utf8Decode(bytes)` drops one leading byte order mark, `utf8DecodeWithoutBom(bytes)` keeps it as U+FEFF, as the spec's two hooks. `isUtf8(bytes)` says whether a whole buffer decodes without one error, writing nothing: the decoder's handler is one template, called with what to do for a code point and for an error.
 - **Broken bytes:** each becomes U+FFFD, one per maximal subpart (the longest start that could still have been valid), the count Chromium, Firefox and the Unicode Standard give. The byte that broke a sequence is read again, as it may start the next character. Overlong forms (`C0 AF` for `/`), surrogates (U+D800 to U+DFFF) and values past U+10FFFF are refused by one range check on the second byte, which the lead byte narrows (`E0`: `A0`-`BF`, `ED`: `80`-`9F`, `F0`: `90`-`BF`, `F4`: `80`-`8F`).
 - **State:** the spec's five values (code point so far, bytes seen, bytes needed, lower and upper boundary). A finished code point is a scalar value, written as one unit or a surrogate pair (`base::appendUtf16`).
 - **Differs from the spec once:** at the end of the stream the spec clears only bytes needed, since its decoder lives for one stream. `finish` clears all five, so a reused decoder never waits for a byte that will not come.

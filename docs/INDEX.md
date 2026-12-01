@@ -51,6 +51,7 @@ Every doc, one line each.
 | `docs/research/COLOR_SCHEME.md` | Dark and light: the specs' colour schemes, the canvas colours Chromium, Firefox and WebKit use; what Ocelot takes |
 | `docs/research/ENCODING.md` | Encodings: the Encoding and HTML specs' sniffing and prescan, usage, how five engines decode and sniff, tests; the options |
 | `docs/research/LATE_META.md` | A `<meta charset>` past the first 1024 bytes: the spec's change the encoding, whatwg/html#6962, how far four engines look, WPT's and html5lib's tests; the options |
+| `docs/research/HEADLESS_DOM.md` | `--headless --dump dom`: what five engines print as a DOM, loading a document from bytes, a local file's encoding when undeclared, writing the output; the options |
 | `docs/research/HTML_TOKENIZER.md` | The HTML tokenizer: the spec's 84 states, character references and their storage, html5lib's tests, how five engines tokenize and what made them fast; the options |
 | `docs/research/TREE_BUILDER.md` | The HTML tree builder and DOM nodes: the spec's 21 insertion modes, WPT's 1973 tree tests, how six parsers build theirs and five engines store nodes; the options |
 | `docs/research/SELECTEDCONTENT.md` | `selectedcontent`: the spec's copy of the selected option, how four engines do it, its cost while parsing, what our DOM lacks |
