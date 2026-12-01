@@ -87,6 +87,8 @@ The HTML spec's microtask queue for one page, shared by its document, the inert 
 
 `printTree(parent)` writes the tree below a node as html5lib's tree construction tests do (WPT's `html/syntax/parsing/*.dat`), in UTF-8 (`base::encodeUtf8`, a lone surrogate as U+FFFD): a line per node, `| ` and two spaces per level.
 
+`printedName(element)` is an element's name as these lines print it (`svg circle`), shared with the box tree's printer (`docs/architecture/layout.md`).
+
 | Node | Line |
 |---|---|
 | Element | `<name>`, `<svg name>` or `<math name>`, then its attributes a level deeper, sorted by their printed name: `name="value"`, or `xlink href`, `xml lang`, `xmlns xlink` in those namespaces |
