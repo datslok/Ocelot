@@ -97,7 +97,7 @@ A key or group: a group's name must end at a dot (`window` names `window.zoom`, 
 
 ### The running browser
 
-`app/` for now (`main.cpp`, `launch_options`, `browser_settings`, `headless`, `write_file`, which writes bytes in binary for `screenshot` and `--dump`), until `browser/` exists; the window, the picture and `screenshot` there: `docs/architecture/window.md`.
+`app/` for now (`main.cpp`, `launch_options`, `browser_settings`, `headless` with `headless_settings`, `write_file`, which writes bytes in binary for `screenshot` and `--dump`, and `system_font_files`, the system's fonts for the font cache: `docs/architecture/layout.md`), until `browser/` exists; the window, the picture and `screenshot` there: `docs/architecture/window.md`.
 
 - **`BrowserSettings`:** every system's settings, one group each (`commands`, `window`, `appearance`, `paragraph`, `text`, `html`); `walkOf` is the tree `settings.cfg`, `--set` and the commands walk. A test checks its defaults with `findLimitProblems` and its keys stay as they are.
 - **Launch options** (`parseLaunchOptions`): `--pipe <name>`, `--set <key=value>` (any number), `--fake-clock` (`docs/architecture/clock.md`), `--hidden` (`docs/architecture/window.md`), `--headless <file>` with `--dump dom|layout <out>`, `--send <command...>` (every later word is the command), in any order before `--send`; a bad one is `std::invalid_argument` listing them. `launchSettings` gives `--set`'s, then `--pipe` as `commands.pipe`, so `--pipe` wins.
