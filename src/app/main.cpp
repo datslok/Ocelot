@@ -46,13 +46,13 @@ void printTo(std::FILE* stream, const std::string& text) {
 // The command line an input event runs: a shortcut's, or for the wheel a scroll-by its distance (app/wheel_scroll.h,
 // the system's wheel setting read now, as Chromium reads it); none for the rest.
 std::string commandFor(const platform::InputEvent& event, app::WheelScroll& wheel, const app::ScrollSettings& settings,
-                       int windowHeight) {
+                       int windowWidth, int windowHeight) {
     if (const auto* key = std::get_if<platform::KeyEvent>(&event)) {
         return std::string(app::shortcutCommand(*key));
     }
     if (const auto* turn = std::get_if<platform::WheelEvent>(&event)) {
         const paint::PageOrigin distance =
-            wheel.distance(*turn, platform::systemWheelSetting(), windowHeight, settings);
+            wheel.distance(*turn, platform::systemWheelSetting(), windowWidth, windowHeight, settings);
         if (distance != paint::PageOrigin{}) {
             return "scroll-by " + std::to_string(distance.x) + " " + std::to_string(distance.y);
         }
@@ -63,12 +63,12 @@ std::string commandFor(const platform::InputEvent& event, app::WheelScroll& whee
 // Shortcuts and the wheel run their commands, what went wrong to standard error; pages see no input until phase 7.
 // window.printInput shows what arrives.
 void handleInput(const std::vector<platform::InputEvent>& events, const app::BrowserSettings& settings,
-                 app::WheelScroll& wheel, int windowHeight, const core::CommandRegistry& registry) {
+                 app::WheelScroll& wheel, int windowWidth, int windowHeight, const core::CommandRegistry& registry) {
     for (const platform::InputEvent& event : events) {
         if (settings.window.printInput) {
             printTo(stdout, platform::describe(event));
         }
-        const std::string command = commandFor(event, wheel, settings.scroll, windowHeight);
+        const std::string command = commandFor(event, wheel, settings.scroll, windowWidth, windowHeight);
         if (command.empty()) {
             continue;
         }
@@ -154,7 +154,7 @@ int runBrowser(const app::BrowserSettings& settings, core::SavedSettings& saved,
             } else if (event == platform::WindowEvent::repaintNeeded) {
                 picture.showWhole();
             } else if (event == platform::WindowEvent::input) {
-                handleInput(window.takeInput(), settings, wheel, window.height(), registry);
+                handleInput(window.takeInput(), settings, wheel, window.width(), window.height(), registry);
             }
         }
         if (server) {

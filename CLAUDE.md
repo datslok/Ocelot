@@ -19,6 +19,8 @@ From PowerShell, prefix build commands with `$env:PATH = "C:\msys64\ucrt64\bin;C
 | `ocelot.exe --headless <file or url> --dump dom\|layout\|png <out>` | A page without a window: its DOM, layout tree or picture |
 | `ninja -C build/release test262` (also `wpt`, `reftest-save`) | Slow suites and saving references: only when the user asks (the hook asks first) |
 
+**When the user checks something by eye,** give each command whole, run from the repo root: `build\release\ocelot.exe view-source:docs/research/SCROLLING.md`, never a bare `ocelot.exe`.
+
 (Built so far: the presets, the builds, `run`, `visible_tests.ps1` and `tools/docs_check.py`; `--headless --dump dom|layout|png`, the slow suites with what they test.)
 
 ## Hard rules

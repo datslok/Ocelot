@@ -65,12 +65,14 @@ struct PointerButtonEvent {
 };
 
 // In notches of the wheel: 1 per click of a mouse wheel, fractions from a touchpad. y is positive away from the
-// user (scrolling up), x positive to the right, whatever the system's natural-scrolling setting.
+// user (scrolling up), x positive to the right, whatever the system's natural-scrolling setting. The modifiers held as
+// it turned: Shift turns the wheel sideways (app/wheel_scroll.h).
 struct WheelEvent {
     float x = 0;
     float y = 0;
     float pointerX = 0;
     float pointerY = 0;
+    Modifiers modifiers{};
 
     bool operator==(const WheelEvent&) const = default;
 };

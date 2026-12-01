@@ -50,6 +50,9 @@ TEST(inputDescriptions) {
                 "pointer down right 1 2 clicks 2");
     CHECK_EQUAL(platform::describe(platform::WheelEvent{.x = 0, .y = -1.25f, .pointerX = 5, .pointerY = 6}),
                 "wheel 0 -1.25 at 5 6");
+    CHECK_EQUAL(platform::describe(platform::WheelEvent{
+                    .x = 0, .y = -1, .pointerX = 5, .pointerY = 6, .modifiers = {.shift = true, .meta = true}}),
+                "wheel 0 -1 at 5 6 shift meta");
 }
 
 TEST(keysComeThroughWithTheirPhysicalKeyAndModifiers) {
@@ -78,6 +81,15 @@ TEST(pointerAndWheelComeThrough) {
                 "pointer up back 3 4 clicks 1\n");
     CHECK_EQUAL(describeAll(roundTrip(platform::WheelEvent{.x = 0.5f, .y = 2, .pointerX = 7, .pointerY = 8})),
                 "wheel 0.5 2 at 7 8\n");
+}
+
+// SDL's wheel event has no modifiers: the window reads the keyboard's as it takes the event.
+TEST(wheelComesThroughWithItsModifiers) {
+    CHECK_EQUAL(describeAll(roundTrip(platform::WheelEvent{
+                    .x = 0, .y = 1, .pointerX = 7, .pointerY = 8, .modifiers = {.shift = true, .control = true}})),
+                "wheel 0 1 at 7 8 shift control\n");
+    CHECK_EQUAL(describeAll(roundTrip(platform::WheelEvent{.x = 0, .y = 1, .pointerX = 7, .pointerY = 8})),
+                "wheel 0 1 at 7 8\n");
 }
 
 // Input waits for the loop in order; takeInput hands it over once.
