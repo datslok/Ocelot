@@ -79,10 +79,16 @@ Milestone: a saved page, styled and scrollable; Acid1.
       - [x] 4c1. The display list: Appendix E's order, plain commands in one buffer, glyphs aside, page coordinates
       - [x] 4c2. CPU raster: a damaged rect replayed from the list, commands found by top edge, glyphs by the cache
       - [x] 4c3. The window: `ocelot.exe <file>` laid out at its width and painted, again on resize; paragraph view goes
-  - [ ] 5. `--dump png` and reference pages, shared across machines and checked by the suite, fuzzy as WPT's
-  - [ ] 6. Scrolling: the kept pixels moved, only the exposed strip painted
+  - [ ] 5. View source: `view-source:<file>` and Ctrl+U show the page's text, [plan](docs/research/VIEW_SOURCE.md)
+    - [ ] 5a. The source as a document: the file's bytes decoded as parsing did, in a `pre`; headless dumps too
+    - [ ] 5b. A document's schemes: pages light, the source the user's scheme, replacing the fixed `pageColorScheme`
+    - [ ] 5c. Tab stops in preserved white space: 8 spaces' width, 4 in the source
+    - [ ] 5d. Ctrl+U: a key mapped to the `view-source` command, toggling between the page and its source
+  - [ ] 6. `--dump png` and reference pages, shared across machines and checked by the suite, fuzzy as WPT's
+  - [ ] 7. Scrolling: the kept pixels moved, only the exposed strip painted
 - [ ] CSS tokenizer and parser (Syntax 3); the default sheet parsed from its text, the table gone
 - [ ] Selectors 4 matching (right to left, ancestor Bloom filter, rule buckets), the cascade, computed values
+- [ ] View source coloured by the parser's tokenizer, line numbers, a wrap setting: [plan](docs/research/VIEW_SOURCE.md)
 - [ ] A word cache per font, as Firefox's: words up to 32 characters, a budget in the settings: `word-cache`
 - [ ] Dirty style and layout, a layout cache by constraint space: a change costs what changed
 - [ ] F4 overlay: each frame's style, layout, paint and raster times
@@ -171,6 +177,7 @@ Milestone: modern layouts render as in Chrome.
 - [ ] Flexbox, grid
 - [ ] Custom properties, media queries, transitions, animations, transforms
 - [ ] Web fonts (WOFF2), bidi, HarfBuzz for complex scripts
+- [ ] Forced darkening, a setting: pages declaring no scheme recoloured dark, research first (Chrome's, Dark Reader)
 
 ## Phase 12: JavaScript speed
 
