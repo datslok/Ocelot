@@ -1,9 +1,7 @@
 #include "html/head_scan.h"
 
 #include "base/ascii.h"
-#include "base/utf8.h"
 #include "dom/local_name_table.h"
-#include "encoding/get_encoding.h"
 #include "html/element_categories.h"
 #include "html/encoding_sniffing.h"
 #include "html/meta_charset.h"
@@ -46,40 +44,6 @@ private:
     std::size_t textPosition = 0;
     std::size_t bytePosition = 0;
 };
-
-const std::u16string* attributeValue(const Token& tag, std::u16string_view name) {
-    const auto found = std::ranges::find(tag.attributes, name, &Attribute::name);
-    return found == tag.attributes.end() ? nullptr : &found->value;
-}
-
-// https://html.spec.whatwg.org/multipage/parsing.html#parsing-main-inhead, a start tag "meta": its charset when that
-// names an encoding, otherwise http-equiv Content-Type's content. Labels are ASCII, so a value with a character past
-// it (a character reference's) names none.
-std::optional<Encoding> declaredEncoding(const Token& meta) {
-    if (const std::u16string* charset = attributeValue(meta, u"charset")) {
-        if (const std::optional<Encoding> found = encoding::getEncoding(base::encodeUtf8(*charset))) {
-            return found;
-        }
-    }
-    const std::u16string* httpEquiv = attributeValue(meta, u"http-equiv");
-    const std::u16string* content = attributeValue(meta, u"content");
-    if (httpEquiv == nullptr || content == nullptr || !base::equalsIgnoringAsciiCase(*httpEquiv, u"content-type")) {
-        return std::nullopt;
-    }
-    return extractEncodingFromMeta(base::encodeUtf8(*content));
-}
-
-// https://html.spec.whatwg.org/multipage/parsing.html#change-the-encoding, steps 2 and 3, as the prescan maps them
-// too: a page declaring UTF-16 in ASCII bytes is not in it.
-Encoding usableEncoding(Encoding declared) {
-    if (declared == Encoding::utf16be || declared == Encoding::utf16le) {
-        return Encoding::utf8;
-    }
-    if (declared == Encoding::xUserDefined) {
-        return Encoding::windows1252;
-    }
-    return declared;
-}
 
 // https://html.spec.whatwg.org/multipage/parsing.html#parsing-main-inhead: the start tags the tree builder handles
 // in the head, staying there. Template it handles there too, but a template ends the scan (#6962), as leaving does.
@@ -192,7 +156,7 @@ std::optional<Encoding> HeadScanner::run() {
             if (token->type == TokenType::endTag) {
                 endTag(*token);
             } else if (const std::optional<Encoding> found = startTag(*token)) {
-                return usableEncoding(*found);
+                return encodingForDeclaration(*found);
             }
             break;
         case TokenType::character:
@@ -216,7 +180,7 @@ std::optional<Encoding> HeadScanner::run() {
 std::optional<Encoding> HeadScanner::startTag(const Token& tag) {
     const LocalName name = names.find(tag.name).value_or(otherName);
     if (name == LocalName::meta && !inFrameset) {
-        if (const std::optional<Encoding> found = declaredEncoding(tag)) {
+        if (const std::optional<Encoding> found = encodingDeclaredBy(tag.attributes)) {
             return found;
         }
     }

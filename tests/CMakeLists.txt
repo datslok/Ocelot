@@ -106,6 +106,7 @@ add_library(html_test_files OBJECT
     meta_charset_test.cpp
     prescan_test.cpp
     head_scan_test.cpp
+    tree_builder_meta_test.cpp
     encoding_sniffing_test.cpp
     token_lines.cpp
     input_stream_test.cpp

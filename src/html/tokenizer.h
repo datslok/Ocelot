@@ -149,6 +149,12 @@ public:
         return tagStart;
     }
 
+    // Where the last tag token began, for a message about it: counted from the text kept, so asked only when one is
+    // given (the tree builder's warnings), while that tag is being handled.
+    SourcePosition tagStartPosition() const {
+        return input.positionOf(tagStart);
+    }
+
     // Parse errors are reported only when someone listens: positions are counted only then.
     void setErrorReporter(ErrorReporter reporter) {
         errorReporter = std::move(reporter);

@@ -1,7 +1,10 @@
 #include "html/meta_charset.h"
 
 #include "base/ascii.h"
+#include "base/utf8.h"
 #include "encoding/get_encoding.h"
+
+#include <algorithm>
 
 namespace html {
 
@@ -17,6 +20,11 @@ std::size_t findCharsetWord(std::string_view text, std::size_t position) {
         }
     }
     return std::string_view::npos;
+}
+
+const std::u16string* attributeValue(const std::vector<Attribute>& attributes, std::u16string_view name) {
+    const auto found = std::ranges::find(attributes, name, &Attribute::name);
+    return found == attributes.end() ? nullptr : &found->value;
 }
 
 std::size_t skipAsciiWhitespace(std::string_view text, std::size_t position) {
@@ -61,6 +69,32 @@ std::optional<encoding::Encoding> extractEncodingFromMeta(std::string_view conte
     // Otherwise up to ASCII whitespace, ';' or the end.
     const std::size_t end = content.find_first_of("\t\n\f\r ;", position);
     return encoding::getEncoding(content.substr(position, end == std::string_view::npos ? end : end - position));
+}
+
+std::optional<encoding::Encoding> encodingDeclaredBy(const std::vector<Attribute>& metaAttributes) {
+    // Step 1.
+    if (const std::u16string* charset = attributeValue(metaAttributes, u"charset")) {
+        if (const std::optional<encoding::Encoding> found = encoding::getEncoding(base::encodeUtf8(*charset))) {
+            return found;
+        }
+    }
+    // Step 2.
+    const std::u16string* httpEquiv = attributeValue(metaAttributes, u"http-equiv");
+    const std::u16string* content = attributeValue(metaAttributes, u"content");
+    if (httpEquiv == nullptr || content == nullptr || !base::equalsIgnoringAsciiCase(*httpEquiv, u"content-type")) {
+        return std::nullopt;
+    }
+    return extractEncodingFromMeta(base::encodeUtf8(*content));
+}
+
+encoding::Encoding encodingForDeclaration(encoding::Encoding declared) {
+    if (declared == encoding::Encoding::utf16be || declared == encoding::Encoding::utf16le) {
+        return encoding::Encoding::utf8;
+    }
+    if (declared == encoding::Encoding::xUserDefined) {
+        return encoding::Encoding::windows1252;
+    }
+    return declared;
 }
 
 } // namespace html

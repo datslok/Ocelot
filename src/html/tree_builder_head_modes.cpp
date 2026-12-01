@@ -1,6 +1,7 @@
 #include "html/tree_builder.h"
 
 #include "html/doctype_quirks.h"
+#include "html/meta_charset.h"
 
 // The insertion modes from "initial" to "after head"
 // (https://html.spec.whatwg.org/multipage/parsing.html#the-initial-insertion-mode to
@@ -187,6 +188,39 @@ void TreeBuilder::inHead(const Token& token) {
     processToken(token);
 }
 
+// The rest of in head's meta start tag, past inserting it: "If the active speculative HTML parser is null" (there
+// is none), steps 1 and 2.
+void TreeBuilder::processMetaEncoding(const Token& meta) {
+    if (confidence != Confidence::tentative) {
+        return;
+    }
+    if (const std::optional<encoding::Encoding> declared = encodingDeclaredBy(meta.attributes)) {
+        changeTheEncoding(*declared);
+    }
+}
+
+void TreeBuilder::changeTheEncoding(encoding::Encoding newEncoding) {
+    // Step 1.
+    if (inputEncoding == encoding::Encoding::utf16be || inputEncoding == encoding::Encoding::utf16le) {
+        confidence = Confidence::certain;
+        return;
+    }
+    // Steps 2 and 3.
+    newEncoding = encodingForDeclaration(newEncoding);
+    // Step 4.
+    if (newEncoding == inputEncoding) {
+        confidence = Confidence::certain;
+        return;
+    }
+    // Steps 5 and 6 differ: the head scan (head_scan.h) looked for this page's declaration before parsing, as
+    // whatwg/html#6962 proposes, so this one came too late. Ignored, as Blink, WebKit and Firefox do, and nothing
+    // may change the encoding after it (docs/research/LATE_META.md).
+    confidence = Confidence::certain;
+    if (warningReporter) {
+        warningReporter(ParseWarning::encodingDeclaredTooLate, tokenizer.tagStartPosition());
+    }
+}
+
 void TreeBuilder::inHeadStartTag(const Token& token) {
     switch (tagName) {
     case LocalName::html:
@@ -195,10 +229,10 @@ void TreeBuilder::inHeadStartTag(const Token& token) {
     case LocalName::basefont:
     case LocalName::bgsound:
     case LocalName::link:
-    // A meta's charset changes the encoding with ROADMAP.md's late <meta charset> step.
     case LocalName::meta:
         insertHtmlElement(tagName, token.attributes);
         openElements.pop();
+        processMetaEncoding(token);
         return;
     case LocalName::title:
         return parseTextElement(token, State::rcdata);

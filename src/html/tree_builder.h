@@ -2,11 +2,13 @@
 
 #include "dom/document.h"
 #include "html/active_formatting_elements.h"
+#include "html/encoding_sniffing.h"
 #include "html/open_elements.h"
 #include "html/token.h"
 #include "html/tokenizer.h"
 
 #include <cstddef>
+#include <functional>
 #include <initializer_list>
 #include <optional>
 #include <span>
@@ -31,6 +33,24 @@ public:
     }
     void closeInput() {
         tokenizer.closeInput();
+    }
+
+    using WarningReporter = std::function<void(ParseWarning, SourcePosition)>;
+
+    // The encoding the input was decoded with and the confidence in it
+    // (https://html.spec.whatwg.org/multipage/parsing.html#concept-encoding-confidence), for the meta step. Without
+    // it the confidence is irrelevant: text handed over as text, as the tests' and fragments' is.
+    void setEncoding(encoding::Encoding encoding, Confidence givenConfidence) {
+        inputEncoding = encoding;
+        confidence = givenConfidence;
+    }
+    Confidence encodingConfidence() const {
+        return confidence;
+    }
+
+    // Warnings are reported only when someone listens.
+    void setWarningReporter(WarningReporter reporter) {
+        warningReporter = std::move(reporter);
     }
 
     // Handles every token the input holds so far; true once the end-of-file token has stopped parsing.
@@ -240,6 +260,10 @@ private:
     void popTemplateInsertionMode();
     // https://html.spec.whatwg.org/multipage/parsing.html#stop-parsing
     void stopParsing();
+    // In head's meta start tag, after inserting it: the encoding it declares, if the confidence lets it.
+    void processMetaEncoding(const Token& meta);
+    // https://html.spec.whatwg.org/multipage/parsing.html#change-the-encoding
+    void changeTheEncoding(encoding::Encoding newEncoding);
 
     // The temporary document when parsing a fragment.
     dom::Document& document;
@@ -254,6 +278,9 @@ private:
     };
     std::optional<Redirection> insertionTargetRedirection;
     Tokenizer tokenizer;
+    encoding::Encoding inputEncoding = encoding::Encoding::utf8;
+    Confidence confidence = Confidence::irrelevant;
+    WarningReporter warningReporter;
 
     InsertionMode insertionMode = InsertionMode::initial;
     InsertionMode originalInsertionMode = InsertionMode::initial;
