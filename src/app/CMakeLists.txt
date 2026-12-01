@@ -3,6 +3,7 @@ add_library(app STATIC
     write_file.cpp
     headless.cpp
     headless_settings.cpp
+    system_font_files.cpp
     browser_settings.cpp
     picture.cpp
     paragraph_view.cpp

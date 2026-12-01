@@ -8,6 +8,7 @@
 #include <dwrite_3.h>
 
 #include <algorithm>
+#include <array>
 #include <cctype>
 #include <optional>
 #include <string>
@@ -138,6 +139,17 @@ std::optional<SystemFontFace> findSystemFont(std::string_view fileName) {
         }
     }
     return std::nullopt;
+}
+
+std::optional<SystemFontFace> findDefaultFont(DefaultFamily family, bool bold, bool italic) {
+    // Regular, italic, bold, bold italic: each family's four files, by Windows' names.
+    constexpr std::array<std::array<std::string_view, 4>, 3> files = {{
+        {"times.ttf", "timesi.ttf", "timesbd.ttf", "timesbi.ttf"},
+        {"arial.ttf", "ariali.ttf", "arialbd.ttf", "arialbi.ttf"},
+        {"consola.ttf", "consolai.ttf", "consolab.ttf", "consolaz.ttf"},
+    }};
+    const std::size_t face = (bold ? 2 : 0) + (italic ? 1 : 0);
+    return findSystemFont(files[static_cast<std::size_t>(family)][face]);
 }
 
 // The face made from its file as DirectWrite would draw it, no simulations: a variable font's default instance, as

@@ -1,14 +1,8 @@
 #include "app/paragraph_view.h"
 
-#include "base/byte_view.h"
-#include "platform/mapped_file.h"
+#include "app/system_font_files.h"
 #include "text/draw_text.h"
-#include "text/font.h"
-#include "text/glyph_data.h"
-#include "text/line_metrics.h"
-#include "text/lookup_plan.h"
-#include "text/shaper.h"
-#include "text/table_directory.h"
+#include "text/loaded_face.h"
 
 #include <algorithm>
 #include <string>
@@ -38,47 +32,23 @@ void visit(ParagraphSettings& settings, core::SettingsVisitor& visitor) {
     visitor.field("Size", settings.size, {.min = 1, .max = 10000, .sliderMin = 6, .sliderMax = 96, .unit = "px"});
 }
 
-// The face and everything read from it, kept in one place: the font, glyphs and shaper view the mapped file, and the
-// drawn face the glyphs.
+// The face and the paragraph shaped with it.
 struct ParagraphView::LoadedFont {
-    LoadedFont(platform::MappedFile mapped, const text::Font& opened, text::GlyphData glyphData,
-               text::Shaper latinShaper)
-        : file(std::move(mapped)), font(opened), glyphs(std::move(glyphData)), shaper(std::move(latinShaper)),
-          paragraph(std::u16string(readmeParagraph), shaper, font.head.unitsPerEm),
-          face{.id = 0,
-               .glyphs = glyphs,
-               .unitsPerEm = font.head.unitsPerEm,
-               .lineMetrics = text::fontLineMetrics(font)} {}
+    explicit LoadedFont(std::unique_ptr<text::LoadedFace> loaded)
+        : face(std::move(loaded)),
+          paragraph(std::u16string(readmeParagraph), face->shaper(), face->unitsPerEm()) {}
 
-    platform::MappedFile file;
-    text::Font font;
-    text::GlyphData glyphs;
-    text::Shaper shaper;
+    std::unique_ptr<text::LoadedFace> face;
     text::Paragraph paragraph;
-    text::DrawnFace face;
 };
 
-// The page has no language yet, so the script's default language system, as HarfBuzz with none given.
 std::unique_ptr<ParagraphView::LoadedFont>
 ParagraphView::loadFont(const std::optional<platform::SystemFontFace>& face) {
     if (!face) {
         return nullptr;
     }
-    auto file = platform::MappedFile::open(face->path);
-    if (!file) {
-        return nullptr;
-    }
-    const auto font = text::openFont(base::ByteView(file->bytes()), face->faceIndex);
-    if (!font) {
-        return nullptr;
-    }
-    auto glyphs = text::GlyphData::read(*font);
-    auto shaper = text::Shaper::read(*font, text::tagOf("latn"), 0, text::latinSubstitutionFeatures);
-    if (!glyphs || !shaper) {
-        return nullptr;
-    }
-    // The mapping stays where it is when its owner moves, so what views it stays valid.
-    return std::make_unique<ParagraphView::LoadedFont>(std::move(*file), *font, std::move(*glyphs), std::move(*shaper));
+    std::unique_ptr<text::LoadedFace> loaded = text::LoadedFace::open(mapFontFile(*face), face->faceIndex, 0);
+    return loaded ? std::make_unique<LoadedFont>(std::move(loaded)) : nullptr;
 }
 
 ParagraphView::ParagraphView(const std::optional<platform::SystemFontFace>& face, const ParagraphSettings& settings,
@@ -104,8 +74,8 @@ void ParagraphView::draw(base::PixelBuffer& buffer, base::Pixel color) {
         filledSize = size;
         filledWidth = width;
     }
-    text::drawParagraph(buffer, font->paragraph, lines, font->face, {.pixelSize = size, .color = color}, margin, margin,
-                        cache, gamma);
+    text::drawParagraph(buffer, font->paragraph, lines, font->face->drawn(), {.pixelSize = size, .color = color},
+                        margin, margin, cache, gamma);
 }
 
 } // namespace app

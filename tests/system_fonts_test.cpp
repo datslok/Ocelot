@@ -97,3 +97,17 @@ TEST(systemFontsEveryFaceReads) {
     CHECK_EQUAL(firstRefusal, std::string());
     CHECK_EQUAL(refused, 0u);
 }
+
+// Each generic family's four faces, by Windows' file names: on every Windows since XP.
+TEST(systemFontsHaveTheDefaultFamilies) {
+    using platform::DefaultFamily;
+    const auto nameOf = [](DefaultFamily family, bool bold, bool italic) {
+        const auto face = platform::findDefaultFont(family, bold, italic);
+        return face ? test::lowercaseFileName(face->path) : std::string("none");
+    };
+    CHECK_EQUAL(nameOf(DefaultFamily::serif, false, false), "times.ttf");
+    CHECK_EQUAL(nameOf(DefaultFamily::serif, true, true), "timesbi.ttf");
+    CHECK_EQUAL(nameOf(DefaultFamily::sansSerif, false, true), "ariali.ttf");
+    CHECK_EQUAL(nameOf(DefaultFamily::monospace, true, false), "consolab.ttf");
+    CHECK_EQUAL(nameOf(DefaultFamily::monospace, true, true), "consolaz.ttf");
+}

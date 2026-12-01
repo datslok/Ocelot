@@ -149,6 +149,7 @@ target_link_libraries(css_tests PRIVATE
 add_library(layout_test_files OBJECT
     box_tree_test.cpp
     block_layout_test.cpp
+    font_cache_test.cpp
 )
 target_link_libraries(layout_test_files PUBLIC
     test_framework
@@ -210,6 +211,8 @@ add_executable(tests
     font_header_tables_test.cpp
     line_metrics_test.cpp
     paragraph_test.cpp
+    loaded_face_test.cpp
+    system_font_files_test.cpp
     draw_text_test.cpp
     character_map_test.cpp
     glyph_paths.cpp

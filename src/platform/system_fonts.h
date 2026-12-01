@@ -29,6 +29,14 @@ std::vector<SystemFontFace> listSystemFonts();
 // ("segoeui.ttf"): Windows' own fonts have the same file names on every version, where family names are localised.
 std::optional<SystemFontFace> findSystemFont(std::string_view fileName);
 
+// CSS's generic families, as the platform's default fonts serve them.
+enum class DefaultFamily : std::uint8_t { serif, sansSerif, monospace };
+
+// The installed face for a generic family's weight and style, as Chrome's and Firefox's defaults on Windows
+// (docs/research/FIRST_LAYOUT.md): Times New Roman, Arial and Consolas (Firefox's; Chrome's with ClearType on), one
+// file a weight and style. Nothing when that file is not installed. Each call lists the system's fonts.
+std::optional<SystemFontFace> findDefaultFont(DefaultFamily family, bool bold, bool italic);
+
 // DWRITE_FONT_METRICS' line spacing fields, in font units, as DirectWrite types them.
 struct DirectWriteLineMetrics {
     std::uint16_t designUnitsPerEm = 0;
