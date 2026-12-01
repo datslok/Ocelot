@@ -28,6 +28,16 @@ struct TextStyle {
     base::Pixel color = 0;
 };
 
+// A glyph's pen position: quarter pixels across, so all four phases show, and whole pixels down.
+struct GlyphPen {
+    std::int64_t quarterX = 0;
+    std::int32_t y = 0;
+};
+
+// One glyph drawn at its pen, clipped to clip: its mask from the cache at the style's size, in the pen's phase.
+void drawGlyph(base::PixelBuffer& buffer, std::uint16_t glyph, GlyphPen pen, const DrawnFace& face,
+               const TextStyle& style, GlyphCache& cache, const GammaTable& table, base::Rect clip);
+
 /*
  * Glyphs drawn from x along the baseline, in whole pixels: each at its pen position plus its offsets, scaled, rounded
  * to a quarter pixel across, so all four phases show, and to a whole pixel up and down, as Skia places horizontal

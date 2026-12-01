@@ -177,6 +177,7 @@ target_link_libraries(layout_tests PRIVATE
 
 add_library(paint_test_files OBJECT
     display_list_test.cpp
+    raster_test.cpp
 )
 target_link_libraries(paint_test_files PUBLIC
     layout_test_support

@@ -17,4 +17,9 @@ namespace text {
 void drawGlyphMask(base::PixelBuffer& buffer, const GlyphMask& mask, std::int32_t penX, std::int32_t penY,
                    base::Pixel color, const GammaTable& table);
 
+// As above, clipped to clip as well: a damaged rect repainted changes nothing outside it, so a glyph across its edge
+// is not mixed in twice there.
+void drawGlyphMask(base::PixelBuffer& buffer, const GlyphMask& mask, std::int32_t penX, std::int32_t penY,
+                   base::Pixel color, const GammaTable& table, base::Rect clip);
+
 } // namespace text

@@ -31,6 +31,16 @@ TEST(layoutUnitHoldsSixtyFourthsOfAPixel) {
     CHECK_EQUAL(layout::toString(LayoutUnit()), std::string("0"));
 }
 
+// To the nearest whole pixel, halves up, as Blink's Round(): where paint puts a baseline.
+TEST(layoutUnitRoundsHalvesUp) {
+    CHECK_EQUAL(LayoutUnit::fromRaw(95).round(), 1);
+    CHECK_EQUAL(LayoutUnit::fromRaw(96).round(), 2);
+    CHECK_EQUAL(LayoutUnit::fromRaw(-96).round(), -1);
+    CHECK_EQUAL(LayoutUnit::fromRaw(-97).round(), -2);
+    CHECK_EQUAL(LayoutUnit::fromInt(-3).round(), -3);
+    CHECK_EQUAL(LayoutUnit::fromRaw(std::numeric_limits<std::int32_t>::max()).round(), 33554432);
+}
+
 // Saturating, as Blink's: a page cannot overflow it into a wrong sign. NaN is 0.
 TEST(layoutUnitSaturates) {
     const LayoutUnit big = LayoutUnit::fromRaw(std::numeric_limits<std::int32_t>::max());

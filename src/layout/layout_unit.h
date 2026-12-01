@@ -37,6 +37,10 @@ public:
     constexpr double toPixels() const {
         return static_cast<double>(value) / perPixel;
     }
+    // To the nearest whole pixel, halves up (toward +infinity), as Blink's LayoutUnit::Round: where paint snaps it.
+    constexpr std::int32_t round() const {
+        return static_cast<std::int32_t>((static_cast<std::int64_t>(value) + perPixel / 2) >> fractionBits);
+    }
 
     constexpr LayoutUnit operator+(LayoutUnit other) const {
         return fromRaw(clamped(static_cast<std::int64_t>(value) + other.value));

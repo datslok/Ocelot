@@ -13,6 +13,7 @@
 
 #include <cstdint>
 #include <utility>
+#include <vector>
 
 // The display list (docs/research/FIRST_LAYOUT.md): CSS 2.1 Appendix E's order, text runs in page coordinates, faces by
 // id, glyphs in a buffer of their own. Pages in Ahem, whose numbers are worked out by hand: at 16 px each character
@@ -124,4 +125,51 @@ TEST(displayListAddsUpPlacesTakesColoursAndSkipsFacelessRuns) {
     CHECK_EQUAL(list.glyphRuns[0].firstGlyph, std::uint32_t{0});
     REQUIRE_EQUAL(list.glyphs.size(), std::size_t{1});
     CHECK_EQUAL(list.glyphs[0].glyph, std::uint16_t{7});
+}
+
+// The rows a run's ink may cover: Ahem's box (800 up, 200 down of 1000) at 16 px is 12.8 and 3.2 px, rounded out to 13
+// and 4 about the baseline at row 29, a row more each side: rows 15 to 33.
+TEST(displayListGivesEachRunItsInkRows) {
+    const test::LaidOutPage page(u"<p>X</p>");
+    const paint::DisplayList list = paint::recordDisplayList(page.viewport);
+    REQUIRE_EQUAL(list.glyphRuns.size(), std::size_t{1});
+    CHECK_EQUAL(list.glyphRuns[0].inkTop, 15);
+    CHECK_EQUAL(list.glyphRuns[0].inkBottom, 34);
+    CHECK_EQUAL(list.tallestRun, std::int64_t{19});
+}
+
+// Glyphs moved up or down widen the rows by their furthest offsets: 5 up and 7 down about the baseline at 40.
+TEST(displayListWidensInkRowsByGlyphOffsets) {
+    test::LaidOutPage page(u"");
+    const css::InheritedStyle inherited;
+    const css::BoxStyle boxStyle;
+    const css::ComputedStyle style{.inherited = &inherited, .box = &boxStyle};
+    const layout::Box box{.kind = layout::BoxKind::text, .style = &style};
+    layout::Fragment run = textRun(box, page.fonts.face(regular), 0, 27);
+    run.text->glyphs = {{.glyph = 7, .x = 0, .y = -5}, {.glyph = 7, .x = 16, .y = 7}};
+    const paint::DisplayList list = paint::recordDisplayList(placed(0, 0, {std::move(run)}));
+    REQUIRE_EQUAL(list.glyphRuns.size(), std::size_t{1});
+    CHECK_EQUAL(list.glyphRuns[0].inkTop, 40 - 5 - 13 - 1);
+    CHECK_EQUAL(list.glyphRuns[0].inkBottom, 40 + 7 + 4 + 1);
+}
+
+// The runs whose ink crosses a band of rows, found by top edge and returned in paint order, whatever order their tops
+// are in: a tall run starting above the band is found, one ending where the band starts is not.
+TEST(displayListFindsTheRunsCrossingRows) {
+    paint::DisplayList list;
+    for (const auto& [top, bottom] : std::vector<std::pair<int, int>>{{50, 60}, {0, 100}, {10, 20}, {10, 15}}) {
+        list.glyphRuns.push_back({.inkTop = top, .inkBottom = bottom});
+    }
+    paint::indexGlyphRuns(list);
+    CHECK_EQUAL(list.tallestRun, std::int64_t{100});
+    using Found = std::vector<std::uint32_t>;
+    CHECK(paint::glyphRunsCrossing(list, 55, 56) == (Found{0, 1}));
+    CHECK(paint::glyphRunsCrossing(list, 12, 13) == (Found{1, 2, 3}));
+    CHECK(paint::glyphRunsCrossing(list, 16, 17) == (Found{1, 2}));
+    CHECK(paint::glyphRunsCrossing(list, 60, 70) == (Found{1}));
+    CHECK(paint::glyphRunsCrossing(list, 0, 1) == (Found{1}));
+    CHECK(paint::glyphRunsCrossing(list, 0, 200) == (Found{0, 1, 2, 3}));
+    CHECK(paint::glyphRunsCrossing(list, 100, 200).empty());
+    CHECK(paint::glyphRunsCrossing(list, -5, 0).empty());
+    CHECK(paint::glyphRunsCrossing(paint::DisplayList{}, 0, 100).empty());
 }

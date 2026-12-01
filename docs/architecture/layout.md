@@ -20,7 +20,7 @@ Phase 3's first layout: the box tree, then block and line layout into fragments 
 
 ## Units and fragments (`layout/layout_unit.h`, `layout/fragment.h`)
 
-- **`LayoutUnit`:** 1/64 px in a saturating `int32_t`, as Blink and Ladybird: deterministic, a shift to convert, about 33.5 million px each way. `fromPixels` truncates toward zero (Blink's constructor), NaN is 0; `toString` prints it exactly (`21.4375`).
+- **`LayoutUnit`:** 1/64 px in a saturating `int32_t`, as Blink and Ladybird: deterministic, a shift to convert, about 33.5 million px each way. `fromPixels` truncates toward zero (Blink's constructor), NaN is 0; `round` goes to the nearest pixel, halves up (Blink's `Round`), where paint snaps baselines; `toString` prints it exactly (`21.4375`).
 - **`Fragment`:** a box's border box placed relative to its containing block's fragment, and its children; made whole by layout, no link up (Chromium's). Paint will read only fragments. A text run's fragment (`text` set) is one line's piece of a text box: as wide as its glyphs, as tall as its line, holding its face, size, baseline from its top, characters and glyphs (x from the run's left and y from the baseline in fractional px).
 
 ## Block layout (`layout/block_layout.h`, `layout/margin_strut.h`)
