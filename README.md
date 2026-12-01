@@ -6,11 +6,11 @@ Ocelot is a web browser written from scratch in C++23: its own HTML, CSS, layout
 - [docs/research/BROWSER_PLAN.md](docs/research/BROWSER_PLAN.md): how it is designed and why
 - [docs/INDEX.md](docs/INDEX.md): every doc
 
-Status: phases 0 (foundations) and 1 (text) done, phase 2 (HTML) next. `ocelot.exe` opens a dark window showing a paragraph in Segoe UI, shaped, wrapped and drawn by its own font engine, and takes commands until it is closed or told to quit; it shows no pages yet.
+Status: phases 0 (foundations), 1 (text) and 2 (HTML) done, phase 3 (CSS and the first layout) next. `ocelot.exe` opens a dark window showing a paragraph in Segoe UI, shaped, wrapped and drawn by its own font engine, and takes commands until it is closed or told to quit; it shows no pages yet, but `--headless` parses a saved page to the spec and writes its DOM tree.
 
 ## Requirements
 
-Windows with **MSYS2** (UCRT64): GCC with C++23, CMake, Ninja, Python. The first configure downloads about 44 MB, each file checked by its checksum: SDL3 (built then), HarfBuzz (for the tests), Unicode's data, the Encoding spec's tables, html5lib's tests, fontTools and two test fonts. Linux support is planned.
+Windows with **MSYS2** (UCRT64): GCC with C++23, CMake, Ninja, Python. The first configure downloads about 44 MB, each file checked by its checksum: SDL3 (built then), HarfBuzz (for the tests), Unicode's data, the Encoding spec's tables, the HTML spec's character references, html5lib's tests, WPT's tree construction tests, fontTools and two test fonts. Linux support is planned.
 
 ## After cloning
 
