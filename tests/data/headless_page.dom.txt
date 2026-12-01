@@ -1,0 +1,53 @@
+| <!DOCTYPE html>
+| <!-- A saved page for tests/headless_test.cpp: no encoding declared and valid UTF-8, so read as UTF-8 -->
+| <html>
+|   lang="en"
+|   <head>
+|     "
+"
+|     <title>
+|       "Café"
+|     "
+"
+|   "
+"
+|   <body>
+|     "
+"
+|     <noscript>
+|       <p>
+|         "No script"
+|     "
+"
+|     <p>
+|       "Café "
+|       <b>
+|         "bold "
+|         <i>
+|           "both"
+|       <i>
+|         " italic"
+|       "
+"
+|     "stray"
+|     <table>
+|       <tbody>
+|         <tr>
+|           <td>
+|             "cell"
+|     "
+"
+|     <svg svg>
+|       viewBox="0 0 1 1"
+|       <svg circle>
+|         r="1"
+|     "
+"
+|     <template>
+|       content
+|         <li>
+|           "item"
+|     "
+
+
+"

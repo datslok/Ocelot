@@ -1,4 +1,5 @@
 #include "app/browser_settings.h"
+#include "app/headless.h"
 #include "app/launch_options.h"
 #include "app/paragraph_view.h"
 #include "app/picture.h"
@@ -45,6 +46,15 @@ int sendAndPrint(const std::string& pipe, const std::vector<std::string>& words)
     const core::CommandReply reply = core::decodeReply(platform::sendCommand(pipe, core::joinCommandWords(words)));
     printTo(reply.ok ? stdout : stderr, reply.text);
     return reply.ok ? 0 : 1;
+}
+
+// --headless: the page dumped with no window; what went wrong to standard error.
+int dumpAndReport(const app::HeadlessRun& run, const html::HtmlSettings& settings) {
+    if (const std::optional<std::string> error = app::dumpPage(run, settings)) {
+        printTo(stderr, *error);
+        return 1;
+    }
+    return 0;
 }
 
 // A running browser: a window showing its colour scheme's canvas and the milestone's paragraph, and the command pipe,
@@ -106,7 +116,7 @@ int runBrowser(const app::BrowserSettings& settings, core::SavedSettings& saved,
 
 } // namespace
 
-// Exit codes: 0 done, 1 a command or the pipe failed, 2 the options or settings were wrong.
+// Exit codes: 0 done, 1 a command, the pipe or a headless dump failed, 2 the options or settings were wrong.
 int main(int argc, char** argv) {
     const std::vector<std::string> arguments(argv + 1, argv + argc);
     app::LaunchOptions options;
@@ -124,6 +134,9 @@ int main(int argc, char** argv) {
     try {
         if (options.send) {
             return sendAndPrint(settings.commands.name, *options.send);
+        }
+        if (options.headless) {
+            return dumpAndReport(*options.headless, settings.html);
         }
         return runBrowser(settings, saved, options);
     } catch (const std::exception& error) {

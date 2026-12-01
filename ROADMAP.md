@@ -99,9 +99,9 @@ Milestone: every html5lib tree-construction test (now kept in WPT) passing; a DO
 - [x] A late `<meta charset>`: scanning the head first, as Blink, WebKit, Ladybird: `late-meta-charset`, [plan](docs/research/LATE_META.md)
   - [x] a. The head scan: our tokenizer until out of the head past 1 KB, in the prescan's place; html5lib's 7 waiting
   - [x] b. The tree builder's meta: change the encoding's steps 1 to 4; a meta the scan missed ignored with a note
-- [ ] `--headless <file> --dump dom`: a page's DOM without a window: `headless-dump-dom`, [plan](docs/research/HEADLESS_DOM.md)
+- [x] `--headless <file> --dump dom`: a page's DOM without a window: `headless-dump-dom`, [plan](docs/research/HEADLESS_DOM.md)
   - [x] a. `parseDocumentBytes`: sniff (a whole local file valid UTF-8 is UTF-8), decode and parse in 64 KiB chunks
-  - [ ] b. `--headless <file> --dump dom <out>`: the options, the run in `app/`, a saved page against its dump
+  - [x] b. `--headless <file> --dump dom <out>`: the options, the run in `app/`, a saved page against its dump
 
 ## Phase 3: CSS and the first layout
 

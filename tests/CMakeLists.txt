@@ -167,6 +167,7 @@ add_executable(tests
     appearance_test.cpp
     screenshot_command_test.cpp
     launch_options_test.cpp
+    headless_test.cpp
     browser_settings_test.cpp
     unicode_checks.cpp
     code_point_trie_test.cpp

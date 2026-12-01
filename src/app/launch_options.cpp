@@ -3,13 +3,17 @@
 #include "platform/command_pipe.h"
 
 #include <stdexcept>
+#include <utility>
 
 namespace app {
 
 namespace {
 
+// clang-format off: it re-splits this literal on every run.
 constexpr const char* optionList =
-    "Options: --pipe <name>, --set <key=value>, --fake-clock, --hidden, --send <command...>";
+    "Options: --pipe <name>, --set <key=value>, --fake-clock, --hidden, --headless <file>, --dump dom <out>, "
+    "--send <command...>";
+// clang-format on
 
 // The word after an option, which must be there.
 const std::string& valueAfter(const std::vector<std::string>& arguments, std::size_t& index, const char* missing) {
@@ -19,10 +23,47 @@ const std::string& valueAfter(const std::vector<std::string>& arguments, std::si
     return arguments[++index];
 }
 
+struct DumpRequest {
+    DumpKind kind;
+    std::string out;
+};
+
+// --dump's two words: what to dump, then the file.
+DumpRequest dumpAfter(const std::vector<std::string>& arguments, std::size_t& index) {
+    if (index + 2 >= arguments.size()) {
+        throw std::invalid_argument("--dump needs what to dump and a file");
+    }
+    if (arguments[index + 1] != "dom") {
+        throw std::invalid_argument("--dump takes dom; layout and png come with layout and painting");
+    }
+    index += 2;
+    return {.kind = DumpKind::dom, .out = arguments[index]};
+}
+
+// --headless and --dump each need the other, and a run without a window takes none of the window's options.
+std::optional<HeadlessRun> headlessRun(const LaunchOptions& options, const std::optional<std::string>& page,
+                                       const std::optional<DumpRequest>& dump) {
+    if (!page && !dump) {
+        return std::nullopt;
+    }
+    if (!dump) {
+        throw std::invalid_argument("--headless needs --dump dom <out>");
+    }
+    if (!page) {
+        throw std::invalid_argument("--dump needs --headless <file>");
+    }
+    if (options.pipe || options.hidden || options.send) {
+        throw std::invalid_argument("--headless runs without a window or pipe: not with --pipe, --hidden or --send");
+    }
+    return HeadlessRun{.page = *page, .dump = dump->kind, .out = dump->out};
+}
+
 } // namespace
 
 LaunchOptions parseLaunchOptions(const std::vector<std::string>& arguments) {
     LaunchOptions options;
+    std::optional<std::string> page;
+    std::optional<DumpRequest> dump;
     for (std::size_t index = 0; index < arguments.size(); ++index) {
         const std::string& argument = arguments[index];
         if (argument == "--send") {
@@ -55,10 +96,23 @@ LaunchOptions parseLaunchOptions(const std::vector<std::string>& arguments) {
                 throw std::invalid_argument("--hidden was given twice");
             }
             options.hidden = true;
+        } else if (argument == "--headless") {
+            const std::string& file = valueAfter(arguments, index, "--headless needs a file");
+            if (page) {
+                throw std::invalid_argument("--headless was given twice");
+            }
+            page = file;
+        } else if (argument == "--dump") {
+            DumpRequest request = dumpAfter(arguments, index);
+            if (dump) {
+                throw std::invalid_argument("--dump was given twice");
+            }
+            dump = std::move(request);
         } else {
             throw std::invalid_argument("Unknown option \"" + argument + "\". " + optionList);
         }
     }
+    options.headless = headlessRun(options, page, dump);
     return options;
 }
 

@@ -1,5 +1,7 @@
 add_library(app STATIC
     launch_options.cpp
+    write_file.cpp
+    headless.cpp
     browser_settings.cpp
     picture.cpp
     paragraph_view.cpp
