@@ -320,6 +320,10 @@ inline constexpr std::size_t decodeChunkLength = 64 * 1024;
 SniffedEncoding parseDocumentBytes(std::span<const std::uint8_t> bytes, dom::Document& document,
                                    const SniffOptions& options);
 
+// The same bytes sniffed and decoded whole as parseDocumentBytes decodes them, unparsed: view source's text
+// (docs/research/VIEW_SOURCE.md). Costs the text, 2 bytes a character.
+std::u16string decodeDocumentBytes(std::span<const std::uint8_t> bytes, const SniffOptions& options);
+
 // https://html.spec.whatwg.org/multipage/parsing.html#html-fragment-parsing-algorithm for an element target, without
 // declarative shadow roots, scripts or a sanitizer: text parsed as context's children, into a new fragment of
 // context's document. context is left as it was.

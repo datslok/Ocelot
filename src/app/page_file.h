@@ -13,8 +13,10 @@ namespace app {
  * document without a browsing context has scripting disabled
  * (https://html.spec.whatwg.org/multipage/webappapis.html#concept-n-noscript), so noscript holds markup. Gives what
  * went wrong, naming the file, or nothing. Costs the page's bytes, mapped while it parses, and its DOM.
+ * view-source:<file> (docs/research/VIEW_SOURCE.md) reads the file the same way and decodes it as parsing would, but
+ * gives its text as html::buildSourceDocument's document; the text costs 2 bytes a character.
  */
-std::optional<std::string> readPage(const std::string& path, const html::HtmlSettings& settings,
+std::optional<std::string> readPage(const std::string& address, const html::HtmlSettings& settings,
                                     dom::Document& document);
 
 } // namespace app

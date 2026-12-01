@@ -80,7 +80,7 @@ Milestone: a saved page, styled and scrollable; Acid1.
       - [x] 4c2. CPU raster: a damaged rect replayed from the list, commands found by top edge, glyphs by the cache
       - [x] 4c3. The window: `ocelot.exe <file>` laid out at its width and painted, again on resize; paragraph view goes
   - [ ] 5. View source: `view-source:<file>` and Ctrl+U show the page's text, [plan](docs/research/VIEW_SOURCE.md)
-    - [ ] 5a. The source as a document: the file's bytes decoded as parsing did, in a `pre`; headless dumps too
+    - [x] 5a. The source as a document: the file's bytes decoded as parsing did, in a `pre`; headless dumps too
     - [ ] 5b. A document's schemes: pages light, the source the user's scheme, replacing the fixed `pageColorScheme`
     - [ ] 5c. Tab stops in preserved white space: 8 spaces' width, 4 in the source
     - [ ] 5d. Ctrl+U: a key mapped to the `view-source` command, toggling between the page and its source

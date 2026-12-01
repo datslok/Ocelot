@@ -2,6 +2,7 @@
 
 #include "base/ascii.h"
 #include "html/tree_builder.h"
+#include "html/view_source.h"
 #include "platform/mapped_file.h"
 
 #include <array>
@@ -35,10 +36,20 @@ std::string_view describe(platform::FileError error) {
     return "unreadable";
 }
 
+constexpr std::string_view viewSourceScheme = "view-source:";
+
+// A URL's scheme is ASCII case-insensitive (https://url.spec.whatwg.org/#scheme-state, step 1 lowercases it).
+bool isViewSource(std::string_view address) {
+    return address.size() >= viewSourceScheme.size() &&
+           base::equalsIgnoringAsciiCase(address.substr(0, viewSourceScheme.size()), viewSourceScheme);
+}
+
 } // namespace
 
-std::optional<std::string> readPage(const std::string& path, const html::HtmlSettings& settings,
+std::optional<std::string> readPage(const std::string& address, const html::HtmlSettings& settings,
                                     dom::Document& document) {
+    const bool viewSource = isViewSource(address);
+    const std::string path = viewSource ? address.substr(viewSourceScheme.size()) : address;
     const std::filesystem::path page(path);
     if (isXml(page)) {
         return path + " is XML, and Ocelot has no XML parser yet";
@@ -52,11 +63,15 @@ std::optional<std::string> readPage(const std::string& path, const html::HtmlSet
         return "Could not read " + path + ": " + std::string(describe(file.error()));
     }
     // Chrome's --dump-dom runs scripts and parses noscript as text.
-    html::parseDocumentBytes(bytes, document,
-                             {.transportEncoding = std::nullopt,
-                              .fallback = settings.fallbackEncoding,
-                              .scripting = false,
-                              .wholeLocalFile = true});
+    const html::SniffOptions sniffing{.transportEncoding = std::nullopt,
+                                      .fallback = settings.fallbackEncoding,
+                                      .scripting = false,
+                                      .wholeLocalFile = true};
+    if (viewSource) {
+        html::buildSourceDocument(html::decodeDocumentBytes(bytes, sniffing), document);
+    } else {
+        html::parseDocumentBytes(bytes, document, sniffing);
+    }
     return std::nullopt;
 }
 

@@ -52,6 +52,7 @@ A running Ocelot takes commands from the command line, over a pipe only your Win
 | `ocelot.exe --set <key=value>` | Starts it with a setting changed for this run only (any number of times) |
 | `ocelot.exe --hidden` | Starts it with its window never shown, for scripts |
 | `ocelot.exe --headless <page.html> --dump dom <out.txt>` | Parses a saved page with no window and writes its DOM tree (html5lib's format) to a file |
+| `ocelot.exe view-source:<page.html>` | Shows a saved page's text, decoded as the parser read it |
 | `ocelot.exe --headless <page.html> --dump layout <out.txt>` | The same, writing its boxes laid out at 800 by 600 (`headless.width`, `headless.height`): a line each, with its place and size |
 | `ocelot.exe --fake-clock` | Starts it with time standing still, for tests: `--send advance <ms>` moves it, `--send clock` shows it |
 | `ocelot.exe --send help` | Lists the commands of the running Ocelot; add `--pipe <name>` before `--send` for another one |

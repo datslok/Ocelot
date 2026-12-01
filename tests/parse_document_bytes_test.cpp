@@ -1,5 +1,6 @@
 #include "test.h"
 
+#include "base/utf8.h"
 #include "dom/document.h"
 #include "dom/tree_printer.h"
 #include "html/tree_builder.h"
@@ -82,4 +83,27 @@ TEST(parsingBytesJoinsACharacterSplitAcrossChunks) {
     const std::string before(html::decodeChunkLength - 1, 'a');
     const Parsed parsed = parse(before + "\xC3\xA9" + "z");
     CHECK_EQUAL(parsed.tree, treeOfText(before + "\xC3\xA9" + "z"));
+}
+
+namespace {
+
+// The bytes decoded whole, as view-source reads them, in UTF-8.
+std::string decoded(std::string_view text) {
+    const std::vector<std::uint8_t> bytes(text.begin(), text.end());
+    return base::encodeUtf8(html::decodeDocumentBytes(bytes, {.transportEncoding = std::nullopt,
+                                                              .fallback = Encoding::windows1252,
+                                                              .scripting = false,
+                                                              .wholeLocalFile = true}));
+}
+
+} // namespace
+
+// View source shows what the parser saw (docs/research/VIEW_SOURCE.md): the same sniffing, the byte order mark
+// dropped, the meta's encoding, the fallback, and a character split across chunks whole.
+TEST(decodingBytesMatchesParsing) {
+    CHECK_EQUAL(decoded("\xEF\xBB\xBF" "caf\xC3\xA9"), "caf\xC3\xA9");
+    CHECK_EQUAL(decoded("<meta charset=koi8-r>\xC1"), "<meta charset=koi8-r>\xD0\xB0");
+    CHECK_EQUAL(decoded("caf\xE9"), "caf\xC3\xA9");
+    const std::string before(html::decodeChunkLength - 1, 'a');
+    CHECK_EQUAL(decoded(before + "\xC3\xA9" + "z"), before + "\xC3\xA9" + "z");
 }

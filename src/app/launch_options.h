@@ -20,7 +20,8 @@ struct HeadlessRun {
 
 /*
  * What ocelot.exe was started with:
- *   <file>               a saved page to show in the window; a word not starting with --
+ *   <file>               a saved page to show in the window; a word not starting with --; view-source:<file> shows
+ *                        its text (also with --headless)
  *   --pipe <name>        the command pipe to listen on, or to send to (commands.pipe)
  *   --set <key=value>    a setting over settings.cfg, as typed; given any number of times
  *   --fake-clock         time stands still until the advance command moves it (tests, docs/architecture/clock.md);

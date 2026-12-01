@@ -105,3 +105,34 @@ TEST(headlessRefusesXml) {
     }
     CHECK(!std::filesystem::exists(folder.path / "out.txt"));
 }
+
+// view-source:<file> (docs/research/VIEW_SOURCE.md): the file's text decoded as parsing decodes it, here by its meta,
+// in a pre; the scheme in any case, as URL schemes are.
+TEST(headlessDumpsAPagesSource) {
+    const test::TempFolder folder("ocelot-headless-test");
+    writeBytes(folder.path / "page.html", "<meta charset=windows-1251><p>\xE9</p>\n");
+    for (const char* scheme : {"view-source:", "VIEW-Source:"}) {
+        const app::HeadlessRun run = domDump(scheme + pathText(folder.path / "page.html"), folder.path / "out.txt");
+        CHECK(!app::dumpPage(run, {}).has_value());
+        CHECK_EQUAL(readFile(folder.path / "out.txt"), R"(| <html>
+|   <head>
+|   <body>
+|     <pre>
+|       "<meta charset=windows-1251><p>)" "\xD0\xB9" R"(</p>
+"
+)");
+    }
+}
+
+// The file it cannot read is named without the scheme, and view-source of XML is refused as XML is.
+TEST(headlessNamesASourceItCannotRead) {
+    const test::TempFolder folder("ocelot-headless-test");
+    const std::filesystem::path missing = folder.path / "missing.html";
+    const std::optional<std::string> error =
+        app::dumpPage(domDump("view-source:" + pathText(missing), folder.path / "out.txt"), {});
+    CHECK_EQUAL(error.value_or(""), "Could not read " + pathText(missing) + ": not found");
+    writeBytes(folder.path / "page.xml", "<p>x");
+    const std::optional<std::string> xml =
+        app::dumpPage(domDump("view-source:" + pathText(folder.path / "page.xml"), folder.path / "out.txt"), {});
+    CHECK_EQUAL(xml.value_or(""), pathText(folder.path / "page.xml") + " is XML, and Ocelot has no XML parser yet");
+}

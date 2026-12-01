@@ -246,6 +246,24 @@ void endParsingTask(dom::Document& document) {
     document.microtaskQueue().performCheckpoint();
 }
 
+// The input byte stream decoded a chunk at a time, each chunk's text handed to takeText, the decoder's last characters
+// after: one decoding for parsing and for view source, so both read the same text.
+template <typename TakeText>
+void decodeInChunks(std::span<const std::uint8_t> bytes, encoding::Encoding encoding, TakeText takeText) {
+    // https://encoding.spec.whatwg.org/#decode, steps 1 and 2, drop a byte order mark; sniffing's step 1 already took
+    // its encoding.
+    bytes = bytes.subspan(encoding::bomSniff(bytes).length);
+    const std::unique_ptr<encoding::Decoder> decoder = encoding::makeDecoder(encoding);
+    std::u16string text;
+    for (std::size_t offset = 0; offset < bytes.size(); offset += decodeChunkLength) {
+        decoder->decode(bytes.subspan(offset, std::min(decodeChunkLength, bytes.size() - offset)), text);
+        takeText(text);
+        text.clear();
+    }
+    decoder->finish(text);
+    takeText(text);
+}
+
 } // namespace
 
 void parseDocument(std::u16string_view text, dom::Document& document, bool scripting) {
@@ -261,23 +279,21 @@ SniffedEncoding parseDocumentBytes(std::span<const std::uint8_t> bytes, dom::Doc
     const SniffedEncoding sniffed = sniffEncoding(bytes, options);
     TreeBuilder builder(document, options.scripting);
     builder.setEncoding(sniffed.encoding, sniffed.confidence);
-    // The input byte stream is converted with https://encoding.spec.whatwg.org/#decode, whose steps 1 and 2 drop a
-    // byte order mark; sniffing's step 1 already took its encoding.
-    bytes = bytes.subspan(encoding::bomSniff(bytes).length);
-    const std::unique_ptr<encoding::Decoder> decoder = encoding::makeDecoder(sniffed.encoding);
-    std::u16string text;
-    for (std::size_t offset = 0; offset < bytes.size(); offset += decodeChunkLength) {
-        decoder->decode(bytes.subspan(offset, std::min(decodeChunkLength, bytes.size() - offset)), text);
+    decodeInChunks(bytes, sniffed.encoding, [&builder](std::u16string_view text) {
         builder.appendInput(text);
-        text.clear();
         builder.run();
-    }
-    decoder->finish(text);
-    builder.appendInput(text);
+    });
     builder.closeInput();
     builder.run();
     endParsingTask(document);
     return {.encoding = sniffed.encoding, .confidence = builder.encodingConfidence()};
+}
+
+std::u16string decodeDocumentBytes(std::span<const std::uint8_t> bytes, const SniffOptions& options) {
+    std::u16string whole;
+    decodeInChunks(bytes, sniffEncoding(bytes, options).encoding,
+                   [&whole](std::u16string_view text) { whole.append(text); });
+    return whole;
 }
 
 } // namespace html
