@@ -5,7 +5,9 @@
 #include "app/page_view.h"
 #include "app/picture.h"
 #include "app/screenshot_command.h"
+#include "app/shortcuts.h"
 #include "app/system_font_files.h"
+#include "app/view_source_command.h"
 #include "core/clock.h"
 #include "core/clock_commands.h"
 #include "core/command_registry.h"
@@ -13,6 +15,7 @@
 #include "core/settings_file.h"
 #include "dom/document.h"
 #include "platform/command_pipe.h"
+#include "platform/input.h"
 #include "platform/window.h"
 
 #include <cstdio>
@@ -20,6 +23,8 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
+#include <variant>
 #include <vector>
 
 namespace {
@@ -34,13 +39,22 @@ void printTo(std::FILE* stream, const std::string& text) {
     std::fflush(stream);
 }
 
-// Nothing acts on input until pages exist (phase 7); window.printInput shows what arrives.
-void handleInput(const std::vector<platform::InputEvent>& events, const platform::WindowSettings& settings) {
-    if (!settings.printInput) {
-        return;
-    }
+// Shortcuts run their commands, what went wrong to standard error; pages see no input until phase 7.
+// window.printInput shows what arrives.
+void handleInput(const std::vector<platform::InputEvent>& events, const platform::WindowSettings& settings,
+                 const core::CommandRegistry& registry) {
     for (const platform::InputEvent& event : events) {
-        printTo(stdout, platform::describe(event));
+        if (settings.printInput) {
+            printTo(stdout, platform::describe(event));
+        }
+        const auto* key = std::get_if<platform::KeyEvent>(&event);
+        const std::string_view command = key != nullptr ? app::shortcutCommand(*key) : std::string_view();
+        if (command.empty()) {
+            continue;
+        }
+        if (const core::CommandReply reply = registry.execute(command); !reply.ok) {
+            printTo(stderr, reply.text);
+        }
     }
 }
 
@@ -104,6 +118,7 @@ int runBrowser(const app::BrowserSettings& settings, core::SavedSettings& saved,
     window.setRepaint([&picture] { picture.showWhole(); });
     picture.showWhole();
     app::addScreenshotCommand(registry, picture);
+    app::addViewSourceCommand(registry, picture, options.page, settings.html);
     std::optional<platform::CommandPipeServer> server;
     if (settings.commands.enabled) {
         server.emplace(settings.commands.name, [&window] { window.wake(); });
@@ -117,7 +132,7 @@ int runBrowser(const app::BrowserSettings& settings, core::SavedSettings& saved,
             } else if (event == platform::WindowEvent::repaintNeeded) {
                 picture.showWhole();
             } else if (event == platform::WindowEvent::input) {
-                handleInput(window.takeInput(), settings.window);
+                handleInput(window.takeInput(), settings.window, registry);
             }
         }
         if (server) {
@@ -125,7 +140,7 @@ int runBrowser(const app::BrowserSettings& settings, core::SavedSettings& saved,
                 server->reply(request.id, core::encodeReply(registry.execute(request.line)));
             }
         }
-        // A command may have changed what is shown (appearance.colorScheme).
+        // A command may have changed what is shown (appearance.colorScheme, view-source).
         picture.showChanges();
     }
     return 0;

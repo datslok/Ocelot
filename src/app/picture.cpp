@@ -1,5 +1,6 @@
 #include "app/picture.h"
 
+#include <utility>
 #include <vector>
 
 namespace app {
@@ -16,6 +17,11 @@ void Picture::showWhole() {
     paintWhole();
     buffer.takeDamage();
     window.present(buffer, std::vector{buffer.bounds()});
+}
+
+void Picture::showPage(std::unique_ptr<dom::Document> document) {
+    page.show(std::move(document), appearance.colorScheme);
+    paintWhole();
 }
 
 bool Picture::showChanges() {

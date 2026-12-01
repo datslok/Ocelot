@@ -5,6 +5,7 @@
 
 #include <optional>
 #include <string>
+#include <string_view>
 
 namespace app {
 
@@ -18,5 +19,8 @@ namespace app {
  */
 std::optional<std::string> readPage(const std::string& address, const html::HtmlSettings& settings,
                                     dom::Document& document);
+
+// The other view of an address: view-source:<file> for a file, the file for view-source:<file>.
+std::string toggledViewSource(std::string_view address);
 
 } // namespace app

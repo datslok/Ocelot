@@ -223,6 +223,8 @@ add_executable(tests
     page_view_test.cpp
     appearance_test.cpp
     screenshot_command_test.cpp
+    shortcuts_test.cpp
+    view_source_command_test.cpp
     launch_options_test.cpp
     headless_test.cpp
     browser_settings_test.cpp

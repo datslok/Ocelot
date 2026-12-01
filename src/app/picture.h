@@ -3,7 +3,10 @@
 #include "app/appearance.h"
 #include "app/page_view.h"
 #include "base/pixel_buffer.h"
+#include "dom/document.h"
 #include "platform/window.h"
+
+#include <memory>
 
 namespace app {
 
@@ -17,6 +20,9 @@ public:
     // Sizes the buffer to the window, paints it whole and shows it whole: at start, after a resize (the page laid out
     // again at the new size) or when the window was uncovered, and during a drag.
     void showWhole();
+
+    // Shows another document, or none, in the user's scheme: painted whole now, presented by the next showChanges.
+    void showPage(std::unique_ptr<dom::Document> document);
 
     // Paints what changed since (a new colour scheme the page follows, or without a page its canvas, repainting whole)
     // and shows only that. Whether

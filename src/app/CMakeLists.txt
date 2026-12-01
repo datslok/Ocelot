@@ -10,6 +10,8 @@ add_library(app STATIC
     page_view.cpp
     appearance.cpp
     screenshot_command.cpp
+    shortcuts.cpp
+    view_source_command.cpp
 )
 target_link_libraries(app PUBLIC
     core

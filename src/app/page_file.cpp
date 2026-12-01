@@ -46,6 +46,13 @@ bool isViewSource(std::string_view address) {
 
 } // namespace
 
+std::string toggledViewSource(std::string_view address) {
+    if (isViewSource(address)) {
+        return std::string(address.substr(viewSourceScheme.size()));
+    }
+    return std::string(viewSourceScheme) + std::string(address);
+}
+
 std::optional<std::string> readPage(const std::string& address, const html::HtmlSettings& settings,
                                     dom::Document& document) {
     const bool viewSource = isViewSource(address);

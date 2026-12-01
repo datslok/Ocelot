@@ -12,9 +12,20 @@ namespace app {
 PageView::PageView(std::unique_ptr<dom::Document> page, const css::StyleSettings& settings,
                    css::ColorScheme preferredScheme, layout::FontFileSource& fontFiles,
                    const text::TextSettings& textSettings)
-    : document(std::move(page)), styleSettings(settings), fonts(fontFiles),
+    : styleSettings(settings), fonts(fontFiles),
       cache(static_cast<std::uint64_t>(std::max<std::int64_t>(textSettings.glyphCacheKilobytes, 0)) * 1024),
       gamma(textSettings.gamma, textSettings.contrast) {
+    show(std::move(page), preferredScheme);
+}
+
+void PageView::show(std::unique_ptr<dom::Document> page, css::ColorScheme preferredScheme) {
+    viewport = {};
+    list = {};
+    boxes.reset();
+    resolver.reset();
+    document = std::move(page);
+    supportedSchemes.reset();
+    usedScheme = css::defaultColorScheme;
     if (document) {
         supportedSchemes = css::pageSupportedColorSchemes(*document);
         usedScheme = css::usedColorScheme(supportedSchemes, preferredScheme);

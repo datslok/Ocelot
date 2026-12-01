@@ -38,6 +38,15 @@ public:
         return document != nullptr;
     }
 
+    // The document shown, or none.
+    const dom::Document* shownDocument() const {
+        return document.get();
+    }
+
+    // Shows another document, or none, styled in its used scheme for the user's preference and laid out at the next
+    // paint. The old one's styles and boxes go before it does, as they point into it.
+    void show(std::unique_ptr<dom::Document> page, css::ColorScheme preferredScheme);
+
     // The damaged rect of the buffer painted from the page's top-left, laid out again first if the buffer's size
     // changed since the last layout. Nothing without a page.
     void paint(base::PixelBuffer& buffer, base::Rect damage);
