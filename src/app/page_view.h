@@ -15,6 +15,7 @@
 #include "text/text_settings.h"
 
 #include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <optional>
 
@@ -77,6 +78,11 @@ public:
         return layouts;
     }
 
+    // How many pixels it has painted: tests check a scroll paints only what it uncovered.
+    std::int64_t paintedPixels() const {
+        return painted;
+    }
+
 private:
     void layOut(int width, int height);
     void style();
@@ -99,6 +105,7 @@ private:
     paint::PageOrigin scrolled;
     paint::PageOrigin maxScroll;
     std::size_t layouts = 0;
+    std::int64_t painted = 0;
 };
 
 } // namespace app

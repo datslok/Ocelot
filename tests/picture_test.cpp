@@ -9,12 +9,17 @@
 #include "css/style_settings.h"
 #include "dom/document.h"
 #include "html/tree_builder.h"
+#include "paint/raster.h"
 #include "platform/window.h"
 #include "text/text_settings.h"
 
+#include <algorithm>
+#include <cstdint>
 #include <memory>
+#include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 // What the window shows: the page in its used scheme (light unless it supports the user's), or without one the user's
 // scheme's canvas.
@@ -154,4 +159,98 @@ TEST(pictureShowsTheSchemeWhenPaintedWhole) {
     appearance.colorScheme = css::ColorScheme::light;
     picture.showWhole();
     CHECK_EQUAL(window.shownPixel(100, 100), white);
+}
+
+namespace {
+
+// A page scrolling both ways in a 320 by 200 window, with something to see wherever it is scrolled: a pre of 40
+// lines of 100 Ahem characters (1308 by 546 with its margins), X where (7i + 3k) mod 5 < 2 for character i of line k,
+// else a space. Its pattern repeats every 65 px both ways, which no distance tested is a multiple of, so pixels moved
+// wrongly show.
+std::u16string wideAndTall() {
+    std::u16string markup = u"<pre>";
+    for (int line = 0; line < 40; ++line) {
+        for (int character = 0; character < 100; ++character) {
+            markup += (7 * character + 3 * line) % 5 < 2 ? u'X' : u' ';
+        }
+        markup += u'\n';
+    }
+    return markup + u"</pre>";
+}
+
+// Whether two buffers hold the same pixels.
+bool samePixels(const base::PixelBuffer& one, const base::PixelBuffer& other) {
+    if (one.width() != other.width() || one.height() != other.height()) {
+        return false;
+    }
+    for (int y = 0; y < one.height(); ++y) {
+        if (!std::ranges::equal(one.row(y), other.row(y))) {
+            return false;
+        }
+    }
+    return true;
+}
+
+// The page painted whole at position into a buffer of the window's size, as a fresh view paints it.
+base::PixelBuffer paintedWholeAt(paint::PageOrigin position) {
+    ShownPage reference(parsed(wideAndTall()));
+    base::PixelBuffer buffer(320, 200);
+    reference.page.scrollTo(position);
+    reference.page.paint(buffer, buffer.bounds());
+    return buffer;
+}
+
+// The page shown from (100, 100), then scrolled to position: the pixels it painted for that scroll, checking the
+// picture is the page painted whole there.
+std::int64_t pixelsPaintedScrollingTo(paint::PageOrigin position) {
+    platform::Window window(hiddenWindow());
+    const app::AppearanceSettings appearance;
+    ShownPage shown(parsed(wideAndTall()));
+    app::Picture picture(window, appearance, shown.page);
+    picture.showWhole();
+    CHECK(picture.scrollTo({.x = 100, .y = 100}));
+    const std::int64_t before = shown.page.paintedPixels();
+    CHECK(picture.scrollTo(position));
+    CHECK(picture.scrollPosition() == position);
+    CHECK(samePixels(picture.pixels(), paintedWholeAt(position)));
+    return shown.page.paintedPixels() - before;
+}
+
+paint::PageOrigin at(int x, int y) {
+    return {.x = x, .y = y};
+}
+
+} // namespace
+
+// A scroll moves the kept pixels and paints only the strips it uncovered: 40 rows of 320, 30 columns of 200, or both,
+// the columns over the rows left (30 × 160). The result is the page painted whole there, pixel for pixel.
+TEST(pictureScrollPaintsOnlyWhatItUncovers) {
+    CHECK_EQUAL(pixelsPaintedScrollingTo(at(100, 140)), std::int64_t{40 * 320});
+    CHECK_EQUAL(pixelsPaintedScrollingTo(at(100, 60)), std::int64_t{40 * 320});
+    CHECK_EQUAL(pixelsPaintedScrollingTo(at(130, 100)), std::int64_t{30 * 200});
+    CHECK_EQUAL(pixelsPaintedScrollingTo(at(70, 100)), std::int64_t{30 * 200});
+    CHECK_EQUAL(pixelsPaintedScrollingTo(at(130, 140)), std::int64_t{40 * 320 + 30 * 160});
+    CHECK_EQUAL(pixelsPaintedScrollingTo(at(70, 60)), std::int64_t{40 * 320 + 30 * 160});
+}
+
+// Once the strips reach half the window (32000 pixels) it is painted whole, as Gecko did: 99 rows are a strip, 100
+// rows or 160 columns the whole 64000.
+TEST(pictureScrollPastHalfTheWindowPaintsWhole) {
+    CHECK_EQUAL(pixelsPaintedScrollingTo(at(100, 199)), std::int64_t{99 * 320});
+    CHECK_EQUAL(pixelsPaintedScrollingTo(at(100, 200)), std::int64_t{320 * 200});
+    CHECK_EQUAL(pixelsPaintedScrollingTo(at(260, 100)), std::int64_t{320 * 200});
+}
+
+// Every pixel moved, so the window is shown whole at the next showChanges.
+TEST(pictureShowsAScrollWhole) {
+    platform::Window window(hiddenWindow());
+    const app::AppearanceSettings appearance;
+    ShownPage shown(parsed(wideAndTall()));
+    app::Picture picture(window, appearance, shown.page);
+    picture.showWhole();
+    CHECK(picture.scrollTo({.x = 0, .y = 40}));
+    CHECK(picture.showChanges());
+    for (const auto& [x, y] : std::vector<std::pair<int, int>>{{0, 0}, {8, 5}, {319, 100}, {8, 199}}) {
+        CHECK_EQUAL(window.shownPixel(x, y), picture.pixels().pixel(x, y));
+    }
 }

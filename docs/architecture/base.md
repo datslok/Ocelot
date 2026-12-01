@@ -55,10 +55,11 @@ The picture the engine draws into: rows top-down with no padding, one `Pixel` (`
 | `PixelBuffer(width, height)`, `resize` | Black and wholly damaged; a side below 0 or past `maxPixelBufferSide` (16384) throws `std::invalid_argument` |
 | `fill(rect, color)` | Fills the part inside the buffer and records that part as damage |
 | `changeRow(x, y, width)` | Those pixels of a row to change, recorded as damage first, so no change goes unshown; outside the buffer throws `std::out_of_range`, as callers clip |
+| `shift(dx, dy)` | Moves every pixel by dx, dy in place, as `ScrollWindowEx`: a `memmove` a row, rows taken from the bottom when moving down so each is read before it is overwritten; pixels uncovered keep what they held for the caller to paint; past an edge nothing moves. The whole buffer is damage |
 | `pixel(x, y)`, `row(y)` | Reading; outside the buffer throws `std::out_of_range` |
 | `takeDamage()` | The changed rects since the last call |
 
-**Cost:** 4 bytes a pixel, 8.3 MB at 1920 by 1080; a fill touches only its rect.
+**Cost:** 4 bytes a pixel, 8.3 MB at 1920 by 1080; a fill touches only its rect; a shift moves the pixels kept once.
 
 ## CRC-32 (`base/crc32.h`)
 

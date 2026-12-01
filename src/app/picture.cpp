@@ -1,9 +1,35 @@
 #include "app/picture.h"
 
+#include <algorithm>
+#include <cstdint>
+#include <cstdlib>
 #include <utility>
 #include <vector>
 
 namespace app {
+
+namespace {
+
+// What scrolling by dx, dy uncovers in bounds, as ScrollWindowEx's update region: rows across the whole width at the
+// edge the page moves away from, then columns over the rows left, so no pixel is painted twice.
+std::vector<base::Rect> uncoveredStrips(base::Rect bounds, int dx, int dy) {
+    const int rows = std::min(std::abs(dy), bounds.height);
+    const int columns = std::min(std::abs(dx), bounds.width);
+    std::vector<base::Rect> strips;
+    const base::Rect rowStrip{.x = 0, .y = dy > 0 ? bounds.height - rows : 0, .width = bounds.width, .height = rows};
+    const base::Rect columnStrip{.x = dx > 0 ? bounds.width - columns : 0,
+                                 .y = dy > 0 ? 0 : rows,
+                                 .width = columns,
+                                 .height = bounds.height - rows};
+    for (const base::Rect& strip : {rowStrip, columnStrip}) {
+        if (!strip.isEmpty()) {
+            strips.push_back(strip);
+        }
+    }
+    return strips;
+}
+
+} // namespace
 
 Picture::Picture(platform::Window& window, const AppearanceSettings& appearance, PageView& page)
     : window(window), appearance(appearance), page(page) {}
@@ -38,11 +64,30 @@ bool Picture::showChanges() {
 }
 
 bool Picture::scrollTo(paint::PageOrigin position) {
+    const paint::PageOrigin from = page.scrollPosition();
     if (!page.scrollTo(position)) {
         return false;
     }
-    paintWhole();
+    const paint::PageOrigin to = page.scrollPosition();
+    moveBy(to.x - from.x, to.y - from.y);
     return true;
+}
+
+// The page moved by dx, dy (scrolled down, it moves up): the kept pixels moved with it, the strips uncovered painted.
+void Picture::moveBy(int dx, int dy) {
+    const std::vector<base::Rect> strips = uncoveredStrips(buffer.bounds(), dx, dy);
+    std::int64_t uncovered = 0;
+    for (const base::Rect& strip : strips) {
+        uncovered += base::area(strip);
+    }
+    if (2 * uncovered >= base::area(buffer.bounds())) {
+        paintWhole();
+        return;
+    }
+    buffer.shift(-dx, -dy);
+    for (const base::Rect& strip : strips) {
+        page.paint(buffer, strip);
+    }
 }
 
 void Picture::paintWhole() {

@@ -103,6 +103,7 @@ void PageView::paint(base::PixelBuffer& buffer, base::Rect damage) {
     if (buffer.width() != laidOutWidth || buffer.height() != laidOutHeight) {
         layOut(buffer.width(), buffer.height());
     }
+    painted += base::area(base::intersection(damage, buffer.bounds()));
     paint::rasterize(list, scrolled, damage, buffer, {.fonts = fonts, .cache = cache, .gamma = gamma});
 }
 

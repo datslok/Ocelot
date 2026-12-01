@@ -30,8 +30,12 @@ public:
     // anything was shown.
     bool showChanges();
 
-    // Scrolls the page to position, clamped (PageView::scrollTo): painted whole now, presented by the next
-    // showChanges. Whether it moved.
+    /*
+     * Scrolls the page to position, clamped (PageView::scrollTo), presented whole by the next showChanges; whether it
+     * moved. The kept pixels are moved and only the strips uncovered painted (docs/research/SCROLLING.md), unless the
+     * strips reach half the window, which is then painted whole, as Gecko did. The page must be laid out at the
+     * buffer's size, as showWhole leaves it. Cost: one move of the window's pixels and the strips' painting.
+     */
     bool scrollTo(paint::PageOrigin position);
 
     bool hasPage() const {
@@ -48,6 +52,7 @@ public:
 
 private:
     void paintWhole();
+    void moveBy(int dx, int dy);
 
     platform::Window& window;
     const AppearanceSettings& appearance;
