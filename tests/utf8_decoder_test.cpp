@@ -125,3 +125,17 @@ TEST(everyCodePointRoundTrips) {
     REQUIRE_EQUAL(decoded.size(), expected.size());
     CHECK(decoded == expected);
 }
+
+// A whole local file with no declaration is UTF-8 when it decodes without one error (html/encoding_sniffing.h).
+TEST(isUtf8FindsAnyDecodingError) {
+    CHECK(encoding::isUtf8(bytesOf("")));
+    CHECK(encoding::isUtf8(bytesOf("plain ASCII")));
+    CHECK(encoding::isUtf8(bytesOf("caf\xC3\xA9 \xE2\x82\xAC \xF0\x9F\x98\x80")));
+    CHECK(!encoding::isUtf8(bytesOf("caf\xE9")));
+    CHECK(!encoding::isUtf8(bytesOf("\x80")));
+    CHECK(!encoding::isUtf8(bytesOf("\xE0\x80\x80")));
+    CHECK(!encoding::isUtf8(bytesOf("\xED\xA0\x80")));
+    CHECK(!encoding::isUtf8(bytesOf("\xF4\x90\x80\x80")));
+    // A sequence the end cuts short is an error too.
+    CHECK(!encoding::isUtf8(bytesOf("caf\xC3")));
+}

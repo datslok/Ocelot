@@ -8,6 +8,7 @@
 #include "html/tokenizer.h"
 
 #include <cstddef>
+#include <cstdint>
 #include <functional>
 #include <initializer_list>
 #include <optional>
@@ -304,8 +305,20 @@ private:
     bool stopped = false;
 };
 
-// A whole document's text at once: the tests' and --headless's way in.
+// A whole document's text at once: the tests' way in.
 void parseDocument(std::u16string_view text, dom::Document& document, bool scripting);
+
+// The bytes decoded and handed to the tokenizer at a time, so the UTF-16 text never holds the whole page: the input
+// stream drops what it consumed. 64 KiB, between Firefox's reads of 1 KiB and Chromium's pipe of 512 KiB.
+inline constexpr std::size_t decodeChunkLength = 64 * 1024;
+
+// A whole document's bytes, sniffed, decoded and parsed: the parser's input byte stream
+// (https://html.spec.whatwg.org/multipage/parsing.html#the-input-byte-stream), filled in one task since every byte
+// is here (https://html.spec.whatwg.org/multipage/document-lifecycle.html#navigate-html); --headless's way in. Gives
+// the encoding decoded with and the confidence parsing ended at; the Document keeps none until document.characterSet
+// (phase 7).
+SniffedEncoding parseDocumentBytes(std::span<const std::uint8_t> bytes, dom::Document& document,
+                                   const SniffOptions& options);
 
 // https://html.spec.whatwg.org/multipage/parsing.html#html-fragment-parsing-algorithm for an element target, without
 // declarative shadow roots, scripts or a sanitizer: text parsed as context's children, into a new fragment of

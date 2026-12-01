@@ -77,8 +77,10 @@ void runFile(std::string_view file, std::size_t expectedCount) {
     for (std::size_t index = 0; index < tests.size(); ++index) {
         const EncodingTest& current = tests[index];
         const std::vector<std::uint8_t> bytes(current.data.begin(), current.data.end());
-        const html::SniffedEncoding sniffed =
-            html::sniffEncoding(bytes, std::nullopt, encoding::Encoding::windows1252, false);
+        const html::SniffedEncoding sniffed = html::sniffEncoding(bytes, {.transportEncoding = std::nullopt,
+                                                                          .fallback = encoding::Encoding::windows1252,
+                                                                          .scripting = false,
+                                                                          .wholeLocalFile = false});
         std::optional<encoding::Encoding> expected = encoding::getEncoding(current.expected);
         REQUIRE(expected.has_value());
         if (differs(file, index + 1)) {

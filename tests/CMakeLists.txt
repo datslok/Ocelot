@@ -108,6 +108,7 @@ add_library(html_test_files OBJECT
     head_scan_test.cpp
     tree_builder_meta_test.cpp
     encoding_sniffing_test.cpp
+    parse_document_bytes_test.cpp
     token_lines.cpp
     input_stream_test.cpp
     named_character_reference_matcher_test.cpp

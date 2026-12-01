@@ -20,9 +20,15 @@ using encoding::Encoding;
 using html::Confidence;
 
 html::SniffedEncoding sniff(std::string_view text, std::optional<Encoding> transport = std::nullopt,
-                            Encoding fallback = Encoding::windows1252) {
+                            Encoding fallback = Encoding::windows1252, bool wholeLocalFile = false) {
     const std::vector<std::uint8_t> bytes(text.begin(), text.end());
-    return html::sniffEncoding(bytes, transport, fallback, false);
+    return html::sniffEncoding(
+        bytes,
+        {.transportEncoding = transport, .fallback = fallback, .scripting = false, .wholeLocalFile = wholeLocalFile});
+}
+
+html::SniffedEncoding sniffLocalFile(std::string_view text) {
+    return sniff(text, std::nullopt, Encoding::windows1252, true);
 }
 
 html::SniffedEncoding sniffed(Encoding encoding, Confidence confidence) {
@@ -78,4 +84,18 @@ TEST(fallbackIsSetByName) {
     CHECK(settings.fallbackEncoding == Encoding::shiftJis);
     CHECK(core::setSetting(walk, "html.fallbackEncoding", "UTF-16LE").outcome == core::SettingOutcome::Refused);
     CHECK(settings.fallbackEncoding == Encoding::shiftJis);
+}
+
+// Step 8 for a whole local file, as Firefox, Chrome and Ladybird: valid UTF-8 is UTF-8, tentative; anything else, or a
+// page that may still be arriving, gets the fallback.
+TEST(sniffingReadsAValidUtf8LocalFileAsUtf8) {
+    CHECK(sniffLocalFile("<p>caf\xC3\xA9") == sniffed(Encoding::utf8, Confidence::tentative));
+    CHECK(sniffLocalFile("<p>plain") == sniffed(Encoding::utf8, Confidence::tentative));
+    CHECK(sniffLocalFile("<p>caf\xE9") == sniffed(Encoding::windows1252, Confidence::tentative));
+    CHECK(sniff("<p>caf\xC3\xA9") == sniffed(Encoding::windows1252, Confidence::tentative));
+}
+
+// Step 8 comes after a declaration: a meta wins over bytes that happen to be valid UTF-8.
+TEST(sniffingPrefersADeclarationToTheUtf8Check) {
+    CHECK(sniffLocalFile("<meta charset=koi8-r>caf\xC3\xA9") == sniffed(Encoding::koi8R, Confidence::tentative));
 }

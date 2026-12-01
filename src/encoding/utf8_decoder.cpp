@@ -12,8 +12,9 @@ constexpr char16_t replacementCharacter = 0xFFFD;
 } // namespace
 
 // https://encoding.spec.whatwg.org/#utf-8-decoder, the handler run once per byte. "Restore byte to ioQueue" is done
-// by not moving past it, so the loop reads it again. An error is written as U+FFFD (the "replacement" error mode).
-void Utf8Decoder::decode(std::span<const std::uint8_t> bytes, std::u16string& out) {
+// by not moving past it, so the loop reads it again.
+template <typename OnCodePoint, typename OnError>
+void Utf8Decoder::handle(std::span<const std::uint8_t> bytes, OnCodePoint onCodePoint, OnError onError) {
     std::size_t index = 0;
     while (index < bytes.size()) {
         const std::uint8_t byte = bytes[index];
@@ -22,7 +23,7 @@ void Utf8Decoder::decode(std::span<const std::uint8_t> bytes, std::u16string& ou
         if (bytesNeeded == 0) {
             ++index;
             if (byte <= 0x7F) {
-                out.push_back(byte);
+                onCodePoint(byte);
             } else if (byte >= 0xC2 && byte <= 0xDF) {
                 bytesNeeded = 1;
                 codePoint = byte & 0x1F;
@@ -45,7 +46,7 @@ void Utf8Decoder::decode(std::span<const std::uint8_t> bytes, std::u16string& ou
                 bytesNeeded = 3;
                 codePoint = byte & 0x7;
             } else {
-                out.push_back(replacementCharacter);
+                onError();
             }
             continue;
         }
@@ -57,7 +58,7 @@ void Utf8Decoder::decode(std::span<const std::uint8_t> bytes, std::u16string& ou
             bytesSeen = 0;
             lowerBoundary = 0x80;
             upperBoundary = 0xBF;
-            out.push_back(replacementCharacter);
+            onError();
             continue;
         }
 
@@ -72,11 +73,18 @@ void Utf8Decoder::decode(std::span<const std::uint8_t> bytes, std::u16string& ou
         }
 
         // Steps 9 to 11. The boundaries keep surrogates and values past U+10FFFF out, so this is a scalar value.
-        base::appendUtf16(codePoint, out);
+        onCodePoint(codePoint);
         codePoint = 0;
         bytesNeeded = 0;
         bytesSeen = 0;
     }
+}
+
+// An error is written as U+FFFD (the "replacement" error mode).
+void Utf8Decoder::decode(std::span<const std::uint8_t> bytes, std::u16string& out) {
+    handle(
+        bytes, [&out](char32_t codePoint) { base::appendUtf16(codePoint, out); },
+        [&out] { out.push_back(replacementCharacter); });
 }
 
 // Step 1, for end-of-queue. The spec only clears bytes needed, as a decoder there lives for one stream; we clear
@@ -104,6 +112,14 @@ std::u16string utf8DecodeWithoutBom(std::span<const std::uint8_t> bytes) {
     decoder.decode(bytes, out);
     decoder.finish(out);
     return out;
+}
+
+bool isUtf8(std::span<const std::uint8_t> bytes) {
+    Utf8Decoder decoder;
+    bool valid = true;
+    decoder.handle(bytes, [](char32_t) {}, [&valid] { valid = false; });
+    // End-of-queue with a sequence open is an error too (step 1).
+    return valid && decoder.bytesNeeded == 0;
 }
 
 } // namespace encoding

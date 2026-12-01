@@ -51,7 +51,7 @@ A selectedcontent inside a select's button shows a copy of the select's selected
 
 ## The microtask queue (`dom/microtask_queue.h`)
 
-The HTML spec's microtask queue for one page, shared by its document, the inert template document and the fragment parser's temporary documents (the user's pick, `docs/research/SELECTEDCONTENT.md`): `queue(microtask)` and `performCheckpoint()`, which runs every microtask, those queued meanwhile too, oldest first, and does nothing when called from inside one. With no event loop yet, `html::parseDocument` performs the checkpoint when parsing ends, the end of the parser's task; the event loop takes the queue over in phase 7.
+The HTML spec's microtask queue for one page, shared by its document, the inert template document and the fragment parser's temporary documents (the user's pick, `docs/research/SELECTEDCONTENT.md`): `queue(microtask)` and `performCheckpoint()`, which runs every microtask, those queued meanwhile too, oldest first, and does nothing when called from inside one. With no event loop yet, `html::parseDocument` and `parseDocumentBytes` perform the checkpoint when parsing ends, the end of the parser's task; the event loop takes the queue over in phase 7.
 
 ## Cloning (`dom/clone.h`)
 

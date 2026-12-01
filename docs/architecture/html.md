@@ -6,7 +6,7 @@ The HTML spec's parsing (https://html.spec.whatwg.org/multipage/parsing.html), b
 
 ## Sniffing a page's encoding (`html/encoding_sniffing.h`)
 
-`sniffEncoding(bytes, transportEncoding, fallback, scripting)` gives the encoding and its confidence: certain when nothing may change it, tentative when a `<meta>` the parser meets later may.
+`sniffEncoding(bytes, options)` gives the encoding and its confidence: certain when nothing may change it, tentative when a `<meta>` the parser meets later may. `SniffOptions` holds `transportEncoding`, `fallback`, the parser's `scripting` flag (for the head scan's noscript) and `wholeLocalFile`.
 
 | Step | Source | Confidence |
 |---|---|---|
@@ -15,7 +15,8 @@ The HTML spec's parsing (https://html.spec.whatwg.org/multipage/parsing.html), b
 | 3 | Waiting for bytes: the caller's, passing the whole stream | |
 | 4 | `transportEncoding`, the encoding Content-Type's charset names | certain |
 | 5 | In the prescan's place, the head scan below; around it the prescan's UTF-16 XML check first and `getXmlEncoding` over the first 1024 bytes last | tentative |
-| 6 to 8 | A parent document's, an earlier visit's, a detector's: not yet (frames, history; no detector is planned) | |
+| 6 and 7 | A parent document's, an earlier visit's: not yet (frames, history) | |
+| 8 | With `wholeLocalFile`, UTF-8 when the whole file is valid UTF-8 (`encoding::isUtf8`), as Firefox, Chrome and Ladybird read local files (`docs/research/HEADLESS_DOM.md`); no frequency detector is planned | tentative |
 | 9 | `fallback`, the setting below | tentative |
 
 - **1024 bytes, never a timer:** `prescanLength`, where the spec requires declarations to sit; a wait in milliseconds would read the clock (CLAUDE.md rule 10).
