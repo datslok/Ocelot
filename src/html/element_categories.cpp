@@ -244,4 +244,26 @@ bool isForeignBreakoutStartTag(LocalName localName, bool fontHasColorFaceOrSize)
     }
 }
 
+State contentStateFor(LocalName localName, bool scripting) {
+    switch (localName) {
+    case LocalName::title:
+    case LocalName::textarea:
+        return State::rcdata;
+    case LocalName::style:
+    case LocalName::xmp:
+    case LocalName::iframe:
+    case LocalName::noembed:
+    case LocalName::noframes:
+        return State::rawtext;
+    case LocalName::script:
+        return State::scriptData;
+    case LocalName::noscript:
+        return scripting ? State::rawtext : State::data;
+    case LocalName::plaintext:
+        return State::plaintext;
+    default:
+        return State::data;
+    }
+}
+
 } // namespace html

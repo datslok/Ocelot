@@ -6,29 +6,39 @@ The HTML spec's parsing (https://html.spec.whatwg.org/multipage/parsing.html), b
 
 ## Sniffing a page's encoding (`html/encoding_sniffing.h`)
 
-`sniffEncoding(start, transportEncoding, fallback)` gives the encoding and its confidence: certain when nothing may change it, tentative when a `<meta>` the parser meets later may.
+`sniffEncoding(bytes, transportEncoding, fallback, scripting)` gives the encoding and its confidence: certain when nothing may change it, tentative when a `<meta>` the parser meets later may.
 
 | Step | Source | Confidence |
 |---|---|---|
 | 1 | A byte order mark (`encoding::bomSniff`) | certain |
 | 2 | The user's override: not yet, it needs a menu | |
-| 3 | Waiting for bytes: the caller's, passing the first 1024 bytes or the whole stream when shorter | |
+| 3 | Waiting for bytes: the caller's, passing the whole stream | |
 | 4 | `transportEncoding`, the encoding Content-Type's charset names | certain |
-| 5 | The prescan of the first `prescanLength` (1024) bytes | tentative |
+| 5 | In the prescan's place, the head scan below; around it the prescan's UTF-16 XML check first and `getXmlEncoding` over the first 1024 bytes last | tentative |
 | 6 to 8 | A parent document's, an earlier visit's, a detector's: not yet (frames, history; no detector is planned) | |
 | 9 | `fallback`, the setting below | tentative |
 
-- **1024 bytes, never a timer:** the spec requires declarations within the first 1024 bytes and encourages browsers to stop there; a wait in milliseconds would read the clock (CLAUDE.md rule 10).
-- **A `<meta>` past 1024 bytes** is the parser's, by the spec's "change the encoding", when the tree builder lands (`ROADMAP.md`).
+- **1024 bytes, never a timer:** `prescanLength`, where the spec requires declarations to sit; a wait in milliseconds would read the clock (CLAUDE.md rule 10).
+
+## The head scan (`html/head_scan.h`)
+
+`scanHeadForEncoding(bytes, scripting)` finds the `<meta>` a page declares its encoding in by running our tokenizer over its bytes, as whatwg/html#6962 proposes and Blink, WebKit, Firefox and Ladybird look; the spec instead prescans 1024 bytes and lets a later meta change the encoding. Why, and the tests that disagree: `docs/research/LATE_META.md`.
+
+- **How far:** every tag starting in the first 1024 bytes, counted in the page's bytes (CR LF two, so `Tokenizer::tagStartOffset` is mapped back); past them, while the tree builder would stay in the head and start no template.
+- **The head's rules,** as the tree builder's: a start tag the head holds (`html`, `head`, `base`, `basefont`, `bgsound`, `link`, `meta`, `noframes`, `noscript`, `script`, `style`, `title`) keeps it; any other, text other than spaces, and `</head>`, `</body>`, `</html>`, `</br>` leave it. A noscript with scripting off follows "in head noscript". A tag name the known names lack is one the head cannot hold.
+- **Text elements:** at a start tag the tokenizer switches as the tree builder does (`contentStateFor`, shared with fragment parsing), so a meta in a script, style or title is text. Foreign content is not followed, as in Ladybird's scanner.
+- **A `<meta>`:** `charset` when it names an encoding, else `http-equiv` Content-Type's `content`, by `meta_charset.h`'s `encodingDeclaredBy`, which the tree builder's meta step uses too; one naming none leaves the scan going; the frameset modes ignore it. UTF-16 becomes UTF-8 and x-user-defined windows-1252 (`encodingForDeclaration`, shared with the prescan and change the encoding). A meta it missed reaches the tree builder, which ignores it with a warning (`tree-builder.md`).
+- **Bytes as Latin-1:** each byte one code unit; markup is ASCII, which every encoding a meta can name reads alike.
+- **Cost:** grows with the head's bytes, or 1 KB, plus the text up to the first tag past them; fed in chunks of 1024, so memory is the text not yet consumed. A `<plaintext>` ends it at once. Nothing kept after, nothing idle.
 
 ## The prescan (`html/prescan.h`)
 
-`prescan(bytes)` is the spec's byte loop, its end condition the end of the bytes given. `html/meta_charset.h`'s `extractEncodingFromMeta(content)` reads a `content` attribute's charset.
+`prescan(bytes)` is the spec's byte loop, its end condition the end of the bytes given; kept for XHR, whose spec asks for it, while pages use the head scan. `getUtf16XmlDeclarationEncoding` and `getXmlEncoding` serve both. `html/meta_charset.h`'s `extractEncodingFromMeta(content)` reads a `content` attribute's charset.
 
 - **What it skips:** comments (`<!--` to the first `-->`, whose dashes may be the opening ones, so `<!-->` and `<!--->` end at once), every other tag's attributes, read and dropped (an end tag's too), and `<!`, `</`, `<?` up to `>`. Text in between is bytes: a `<meta>` inside a script's text counts, as in the spec.
 - **A `<meta>`:** its first of each attribute name; `charset` names the encoding at once, `content` only beside `http-equiv="content-type"` and only if no charset came first. A name no encoding has passes that meta over. UTF-16 becomes UTF-8 and x-user-defined windows-1252: a page declaring either in ASCII bytes is not in it.
 - **Attributes** as the spec's "get an attribute": names and values lowered A to Z only; quoted or unquoted values; an `=` before any name is part of the name.
-- **Running out of bytes** anywhere is the spec's abort: then `getXmlEncoding(bytes)` reads a `<?xml ... encoding="...">` at the very start, a quoted label with no space or control inside. UTF-16 XML declarations (`<?x` in UTF-16) are checked before the loop.
+- **Running out of bytes** anywhere is the spec's abort: then `getXmlEncoding(bytes)` reads a `<?xml ... encoding="...">` at the very start, a quoted label with no space or control inside. UTF-16 XML declarations (`<?x` in UTF-16, `getUtf16XmlDeclarationEncoding`) are checked before the loop.
 - **Cost:** one pass over at most 1024 bytes, attribute names and values copied as they are read.
 
 ## The fallback setting (`html/html_settings.h`)
@@ -64,7 +74,8 @@ The spec's state machine (§13.2.5), one `case` per state and one function per s
 
 - **`tests/html5lib_tokenizer_test.cpp`:** html5lib-tests' tokenizer tests, turned into plain lines at build time by `tools/convert_tokenizer_tests.py` (`build/third_party/html5lib_tokenizer/tests.txt`: quoted strings with `\uXXXX` escapes, attributes sorted, characters joined), compared line for line with what the tokenizer gives, errors with their positions, each input fed whole and in pieces of 1, 2 and 3 code units. 6820 tests, 7046 runs (xmlViolation is left out: it expects the infoset coercion). All 7046 pass; an initial state the converter names but the test does not know is an error.
 - **`tests/tokenizer_test.cpp`:** the same tokens whatever the chunk sizes (references and the attribute exception among them), waiting mid-tag, text before a tag, duplicate attributes, disallowed processing instruction targets, the end of file repeated, a token reset between tags, a name read across a drop, positions past dropped text, no reporter, RCDATA ending at the start tag it emitted, a `</script>` inside `<!--<script>` kept as text, `<!-->` closing at once, `<SCRIPT>` double-escaping as `<script>`, a CDATA section opened once the tree builder allows it. **`tests/named_character_reference_matcher_test.cpp`:** the table sorted, every name found as itself, the longest name kept, refusals, values of one and two units. **`tests/input_stream_test.cpp`:** newlines across chunks, surrogate pairs split, lookahead, columns in code units, dropping. **`tools/test_convert_tokenizer_tests.py`**, **`tools/test_generate_entities.py`:** the converter's and the generator's own.
-- **`tests/html5lib_encoding_test.cpp`:** html5lib-tests' encoding tests, fetched at a pinned commit by `tools/fetch_html5lib_tests.py` (`build.md`): 59, 22 and 1 records, each sniffed with windows-1252 as the fallback. 75 pass; 7 put their `<meta>` past 1024 bytes and are listed as waiting, each with the step that will pass it (6 for the tree builder's late meta, one, with a non-ASCII byte before its meta, for phase 4's re-parse), checked to still get windows-1252 so the list must shrink when they pass. The scripted test needs JS; the chardet folder has no answers.
+- **`tests/html5lib_encoding_test.cpp`:** html5lib-tests' encoding tests, fetched at a pinned commit by `tools/fetch_html5lib_tests.py` (`build.md`): 59, 22 and 1 records, each sniffed with windows-1252 as the fallback. 79 pass, the 7 with a `<meta>` past 1024 bytes among them; 3 (tests1.dat #55 to #57) put it in a script or style's text, which the spec's prescan reads and the head scan does not, and are listed as differing from the spec (whatwg/html#6962), checked to get windows-1252. The scripted test needs JS; the chardet folder has no answers.
 - **`tests/prescan_test.cpp`:** meta forms, the pragma rule, first attributes winning, unknown labels, UTF-16 and x-user-defined, skipped constructs, running out mid-tag, UTF-16 and plain XML declarations.
+- **`tests/head_scan_test.cpp`:** the first kilobyte, past it while the head is open, what leaves the head, a tag starting at byte 1023 and 1024 with and without CR LF, text elements, templates, noscript with and without scripting, framesets, the meta's attributes and character references, the UTF-16 and x-user-defined mapping, bytes running out.
 - **`tests/meta_charset_test.cpp`:** quotes, ends, a `charset` without `=`, no escapes.
-- **`tests/encoding_sniffing_test.cpp`:** the steps' order and confidences, the 1024-byte edge, the fallback's names and setting it by name.
+- **`tests/encoding_sniffing_test.cpp`:** the steps' order and confidences, the head scan in step 5, the XML declarations around it, the fallback's names and setting it by name.

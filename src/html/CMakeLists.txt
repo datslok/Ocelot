@@ -20,6 +20,7 @@ add_library(html STATIC
     ${GENERATED}/html/named_character_references.cpp
     meta_charset.cpp
     prescan.cpp
+    head_scan.cpp
     encoding_sniffing.cpp
     html_settings.cpp
     parse_error.cpp

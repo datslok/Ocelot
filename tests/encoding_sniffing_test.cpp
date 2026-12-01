@@ -22,7 +22,7 @@ using html::Confidence;
 html::SniffedEncoding sniff(std::string_view text, std::optional<Encoding> transport = std::nullopt,
                             Encoding fallback = Encoding::windows1252) {
     const std::vector<std::uint8_t> bytes(text.begin(), text.end());
-    return html::sniffEncoding(bytes, transport, fallback);
+    return html::sniffEncoding(bytes, transport, fallback, false);
 }
 
 html::SniffedEncoding sniffed(Encoding encoding, Confidence confidence) {
@@ -41,12 +41,21 @@ TEST(sniffingGoesInTheSpecsOrder) {
     CHECK(sniff("<p>hello", std::nullopt, Encoding::utf8) == sniffed(Encoding::utf8, Confidence::tentative));
 }
 
-// The prescan reads the first 1024 bytes only: a meta ending at the last of them counts, one a byte later does not.
-TEST(sniffingPrescansTheFirstKilobyte) {
+// Step 5 is the head scan (tests/head_scan_test.cpp): past the first 1024 bytes while the head is open, not after.
+TEST(sniffingScansTheHead) {
     const std::string meta = "<meta charset=koi8-r>";
-    const std::string endsAtTheLimit = std::string(html::prescanLength - meta.size(), ' ') + meta;
-    CHECK(sniff(endsAtTheLimit) == sniffed(Encoding::koi8R, Confidence::tentative));
-    CHECK(sniff(" " + endsAtTheLimit) == sniffed(Encoding::windows1252, Confidence::tentative));
+    const std::string pastTheKilobyte = std::string(html::prescanLength, ' ');
+    CHECK(sniff(pastTheKilobyte + meta) == sniffed(Encoding::koi8R, Confidence::tentative));
+    CHECK(sniff("<p>" + pastTheKilobyte + meta) == sniffed(Encoding::windows1252, Confidence::tentative));
+}
+
+// The prescan's XML declaration checks stay around the head scan: UTF-16 first, plain XML when it finds nothing.
+TEST(sniffingKeepsTheXmlDeclarations) {
+    CHECK(sniff(std::string("<\0?\0x\0", 6)) == sniffed(Encoding::utf16le, Confidence::tentative));
+    CHECK(sniff(std::string("\0<\0?\0x", 6)) == sniffed(Encoding::utf16be, Confidence::tentative));
+    CHECK(sniff("<?xml version=\"1.0\" encoding=\"koi8-r\"?>") == sniffed(Encoding::koi8R, Confidence::tentative));
+    CHECK(sniff("<?xml version=\"1.0\" encoding=\"koi8-r\"?><meta charset=iso-8859-2>") ==
+          sniffed(Encoding::iso8859_2, Confidence::tentative));
 }
 
 // Every choice the setting offers names its encoding by the spec's own name, and windows-1252 comes first.

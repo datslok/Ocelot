@@ -1,6 +1,7 @@
 #pragma once
 
 #include "dom/element.h"
+#include "html/tokenizer.h"
 
 namespace html {
 
@@ -38,5 +39,10 @@ bool isHtmlIntegrationPoint(const dom::Element& element);
 // (https://html.spec.whatwg.org/multipage/parsing.html#parsing-main-inforeign): the 44 names, and font when it has
 // a color, face or size attribute, given by its token's attribute names.
 bool isForeignBreakoutStartTag(dom::LocalName localName, bool fontHasColorFaceOrSize);
+
+// The tokenizer state for an HTML element's contents: RCDATA for title and textarea; RAWTEXT for style, xmp, iframe,
+// noembed, noframes, and noscript with scripting; script data; PLAINTEXT; data for any other. Fragment parsing's switch
+// on its context (step 11), and the head scan's at a start tag, where the tree builder makes the same switch.
+State contentStateFor(dom::LocalName localName, bool scripting);
 
 } // namespace html

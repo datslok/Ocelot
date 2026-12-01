@@ -74,4 +74,10 @@ struct SourcePosition {
     bool operator==(const SourcePosition&) const = default;
 };
 
+// Not the spec's: what the parser ignores on purpose and a page's author should hear of, as Firefox's console tells.
+enum class ParseWarning {
+    // A <meta> names an encoding the head scan did not find in time, so it is ignored (Firefox's EncMetaTooLate).
+    encodingDeclaredTooLate,
+};
+
 } // namespace html

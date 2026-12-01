@@ -47,28 +47,25 @@ std::vector<EncodingTest> readTests(std::string_view file) {
     return tests;
 }
 
-// Records whose <meta> comes after the first 1024 bytes, past what the prescan reads: html5lib expects the parser to
-// find it there, by the spec's "change the encoding". Until then they get the fallback, checked so this list must
-// shrink the day they pass.
-struct WaitingRecord {
+// Records whose <meta> sits in a script or style's text: html5lib follows the spec's prescan, which reads bytes and
+// finds it; our head scan tokenizes as the parser will and reads it as text, as whatwg/html#6962 proposes and WPT's
+// html/syntax/charset/in-script.html and in-style.html expect (docs/research/LATE_META.md). They get the fallback.
+struct DifferingRecord {
     std::string_view file;
     std::size_t number;
 };
 
-constexpr std::array<WaitingRecord, 7> waitingForTheParser = {{
-    // Only ASCII before the <meta>, so switching decoders on the fly will do (the tree builder's late meta, phase 2).
-    {.file = "tests1.dat", .number = 48},
-    {.file = "tests1.dat", .number = 49},
-    {.file = "tests1.dat", .number = 50},
-    {.file = "tests1.dat", .number = 51},
-    {.file = "tests1.dat", .number = 52},
-    {.file = "tests1.dat", .number = 53},
-    // A 0xFE before the <meta>, read differently in the two encodings, so the page must be parsed again (phase 4).
-    {.file = "tests1.dat", .number = 54},
+constexpr std::array<DifferingRecord, 3> differFromTheSpec = {{
+    // <script>document.write('<meta charset="iso8859-2">')</script>
+    {.file = "tests1.dat", .number = 55},
+    // <script type="text/plain"><meta charset="iso8859-2"></script>
+    {.file = "tests1.dat", .number = 56},
+    // <style type="text/plain"><meta charset="iso8859-2"></style>
+    {.file = "tests1.dat", .number = 57},
 }};
 
-bool isWaiting(std::string_view file, std::size_t number) {
-    return std::ranges::any_of(waitingForTheParser, [&](const WaitingRecord& record) {
+bool differs(std::string_view file, std::size_t number) {
+    return std::ranges::any_of(differFromTheSpec, [&](const DifferingRecord& record) {
         return record.file == file && record.number == number;
     });
 }
@@ -80,10 +77,11 @@ void runFile(std::string_view file, std::size_t expectedCount) {
     for (std::size_t index = 0; index < tests.size(); ++index) {
         const EncodingTest& current = tests[index];
         const std::vector<std::uint8_t> bytes(current.data.begin(), current.data.end());
-        const html::SniffedEncoding sniffed = html::sniffEncoding(bytes, std::nullopt, encoding::Encoding::windows1252);
+        const html::SniffedEncoding sniffed =
+            html::sniffEncoding(bytes, std::nullopt, encoding::Encoding::windows1252, false);
         std::optional<encoding::Encoding> expected = encoding::getEncoding(current.expected);
         REQUIRE(expected.has_value());
-        if (isWaiting(file, index + 1)) {
+        if (differs(file, index + 1)) {
             expected = encoding::Encoding::windows1252;
         }
         CHECK_EQUAL(std::format("{} #{}: {}", file, index + 1, encoding::encodingName(sniffed.encoding)),

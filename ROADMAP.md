@@ -96,7 +96,9 @@ Milestone: every html5lib tree-construction test (now kept in WPT) passing; a DO
   - [x] 7. Fragment parsing, the depth limit of 512: all 1967 tests without JS passing: [research](docs/research/FRAGMENTS.md)
     - [x] a. `parseFragment`: the temporary document, the redirection map, the fragment cases; the WPT runner's fragments
     - [x] b. Blink's depth limit of 512: past it elements become siblings at the deepest level; our own tests
-- [ ] A late `<meta charset>`: switch decoders when the bytes read so far mean the same, else keep it and warn
+- [x] A late `<meta charset>`: scanning the head first, as Blink, WebKit, Ladybird: `late-meta-charset`, [plan](docs/research/LATE_META.md)
+  - [x] a. The head scan: our tokenizer until out of the head past 1 KB, in the prescan's place; html5lib's 7 waiting
+  - [x] b. The tree builder's meta: change the encoding's steps 1 to 4; a meta the scan missed ignored with a note
 - [ ] `--headless <file> --dump dom`: a page's DOM without a window
 
 ## Phase 3: CSS and the first layout
@@ -124,7 +126,6 @@ Milestone: browsing Wikipedia and Hacker News without JS; Acid2.
 - [ ] Private windows: nothing to disk (history, cookies, cache, storage in memory, dropped on close), research first
 - [ ] PNG, JPEG, GIF decoders
 - [ ] CJK decoders (EUC-JP, Shift_JIS, ISO-2022-JP, EUC-KR, gb18030, Big5) and legacy encoders for URLs and forms
-- [ ] A late `<meta charset>` re-parses: the spec's reload or Firefox 97's rewind, research first
 - [ ] Web fonts; glyphs flagged as overlapping drawn 4 × 4, as FreeType ([plan](docs/research/RASTERIZER.md))
 - [ ] Latin shaping, the rest, for pages and their fonts: `latin-shaping-2`, [plan](docs/research/SHAPING.md)
   - [ ] 1. The work budget's other charges: skipped runs (1 in 32), a ligature's walk back, renumbered marks, cluster merges

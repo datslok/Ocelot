@@ -5,6 +5,7 @@
 #include "html/meta_charset.h"
 
 #include <algorithm>
+#include <array>
 #include <initializer_list>
 #include <string>
 #include <string_view>
@@ -30,19 +31,7 @@ char lowered(std::uint8_t byte) {
     return base::asciiLower(static_cast<char>(byte));
 }
 
-// The processing step's last changes: a document declaring UTF-16 in ASCII bytes cannot be UTF-16, so UTF-8; and
-// x-user-defined becomes windows-1252.
-Encoding usableForMeta(Encoding encoding) {
-    if (encoding == Encoding::utf16be || encoding == Encoding::utf16le) {
-        return Encoding::utf8;
-    }
-    if (encoding == Encoding::xUserDefined) {
-        return Encoding::windows1252;
-    }
-    return encoding;
-}
-
-struct Attribute {
+struct ByteAttribute {
     std::string name;
     std::string value;
 };
@@ -80,8 +69,8 @@ private:
     void skipToClosingBracket();
     void skipToTagNameEnd();
     std::optional<Encoding> readMeta();
-    std::optional<Attribute> getAttribute();
-    void readValue(Attribute& attribute);
+    std::optional<ByteAttribute> getAttribute();
+    void readValue(ByteAttribute& attribute);
     void skipSpaces();
 
     std::span<const std::uint8_t> bytes;
@@ -121,12 +110,9 @@ bool Prescanner::atTagName() const {
 }
 
 std::optional<Encoding> Prescanner::run() {
-    // Step 1: position at the first byte. Step 2: UTF-16 XML declarations, "<?x" in either byte order.
-    if (startsWith({0x3C, 0x00, 0x3F, 0x00, 0x78, 0x00})) {
-        return Encoding::utf16le;
-    }
-    if (startsWith({0x00, 0x3C, 0x00, 0x3F, 0x00, 0x78})) {
-        return Encoding::utf16be;
+    // Step 1: position at the first byte. Step 2: UTF-16 XML declarations.
+    if (const std::optional<Encoding> utf16 = getUtf16XmlDeclarationEncoding(bytes)) {
+        return utf16;
     }
     // Step 3, "loop", until the bytes run out.
     while (!outOfBytes()) {
@@ -193,7 +179,7 @@ std::optional<Encoding> Prescanner::readMeta() {
     std::optional<Encoding> charset;
 
     // Steps 6 to 10, "attributes": a name seen before is passed over.
-    while (const std::optional<Attribute> attribute = getAttribute()) {
+    while (const std::optional<ByteAttribute> attribute = getAttribute()) {
         if (std::ranges::find(attributeList, attribute->name) != attributeList.end()) {
             continue;
         }
@@ -221,12 +207,12 @@ std::optional<Encoding> Prescanner::readMeta() {
         return std::nullopt;
     }
     // Steps 14 to 16.
-    return usableForMeta(*charset);
+    return encodingForDeclaration(*charset);
 }
 
 // https://html.spec.whatwg.org/multipage/parsing.html#concept-get-attributes-when-sniffing. Nothing when there is no
 // attribute (a '>' comes first) or the bytes ran out.
-std::optional<Attribute> Prescanner::getAttribute() {
+std::optional<ByteAttribute> Prescanner::getAttribute() {
     // Step 1: past spaces and slashes.
     while (!outOfBytes() && (isSpaceByte(current()) || current() == '/')) {
         ++position;
@@ -236,7 +222,7 @@ std::optional<Attribute> Prescanner::getAttribute() {
         return std::nullopt;
     }
     // Steps 3 to 5: the name, lowered, up to '=', a space, '/' or '>'. An '=' first is part of the name.
-    Attribute attribute;
+    ByteAttribute attribute;
     while (!outOfBytes()) {
         const std::uint8_t byte = current();
         if (byte == '=' && !attribute.name.empty()) {
@@ -267,7 +253,7 @@ std::optional<Attribute> Prescanner::getAttribute() {
 }
 
 // Steps 9 to 12, "value": quoted up to the same quote, or unquoted up to a space or '>'; lowered either way.
-void Prescanner::readValue(Attribute& attribute) {
+void Prescanner::readValue(ByteAttribute& attribute) {
     skipSpaces();
     if (ranOut) {
         return;
@@ -323,6 +309,18 @@ std::optional<Encoding> prescan(std::span<const std::uint8_t> bytes) {
     }
     // Aborted: the bytes ran out without an encoding.
     return getXmlEncoding(bytes);
+}
+
+std::optional<Encoding> getUtf16XmlDeclarationEncoding(std::span<const std::uint8_t> bytes) {
+    constexpr std::array<std::uint8_t, 6> littleEndian = {0x3C, 0x00, 0x3F, 0x00, 0x78, 0x00};
+    constexpr std::array<std::uint8_t, 6> bigEndian = {0x00, 0x3C, 0x00, 0x3F, 0x00, 0x78};
+    if (std::ranges::starts_with(bytes, littleEndian)) {
+        return Encoding::utf16le;
+    }
+    if (std::ranges::starts_with(bytes, bigEndian)) {
+        return Encoding::utf16be;
+    }
+    return std::nullopt;
 }
 
 std::optional<Encoding> getXmlEncoding(std::span<const std::uint8_t> bytes) {
