@@ -78,14 +78,13 @@ std::optional<paint::PageOrigin> readDirection(const std::string& word) {
     return std::nullopt;
 }
 
-// How far a unit goes along an axis the window is length px long in. A page is truncated, at least 1 px, as
-// Chromium's CalculatePageStep (cc/input/scroll_utils.cc).
+// How far a unit goes along an axis the window is length px long in.
 std::optional<int> readStep(const std::string& unit, int length, const ScrollSettings& settings) {
     if (unit == "line") {
         return saturated(settings.lineStep);
     }
     if (unit == "page") {
-        return std::max(static_cast<int>(length * settings.pageShare), 1);
+        return pageStep(length, settings);
     }
     if (unit == "document") {
         return farthest;

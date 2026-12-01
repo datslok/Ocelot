@@ -66,7 +66,7 @@ Milestone: every html5lib tree-construction test (now kept in WPT) passing; a DO
 
 Milestone: a saved page, styled and scrollable; Acid1.
 
-- [ ] A saved page on screen, styled by the spec's defaults only: `page-on-screen`, [plan](docs/research/FIRST_LAYOUT.md)
+- [x] A saved page on screen, styled by the spec's defaults only: `page-on-screen`, [plan](docs/research/FIRST_LAYOUT.md)
   - [x] 1. Computed style: shared groups, inheritance, HTML §15.3's defaults as a table by tag name, `em` and keywords
   - [x] 2. The box tree (anonymous blocks, a block inside an inline as one item) and `--dump layout`, 800 by 600
   - [x] 3. Block layout: widths, auto heights, margin collapsing, 1/64 px units
@@ -93,10 +93,10 @@ Milestone: a saved page, styled and scrollable; Acid1.
     - [x] 6a. `--headless <file> --dump png <out>`: the 800 by 600 viewport painted as the window does, as a PNG
     - [x] 6b. WPT's fuzzy meta parsed and checked as wptrunner's `check_pass`, exact without one
     - [x] 6c. `tests/pages/`: tests and their `rel=match` and `mismatch` references rendered and compared by the suite
-  - [ ] 7. Scrolling: the kept pixels moved, only the exposed strip painted, [plan](docs/research/SCROLLING.md)
+  - [x] 7. Scrolling: the kept pixels moved, only the exposed strip painted, [plan](docs/research/SCROLLING.md)
     - [x] 7a. The position: the scrolling area from layout, clamped; `scroll-to`, `scroll-by`, `scroll` commands
     - [x] 7b. The blit: the buffer's pixels moved in place, the strips painted, whole past half the window
-    - [ ] 7c. Keys and the wheel: arrows, pages, Space, Home and End; the OS's wheel lines; one scroll a frame
+    - [x] 7c. Keys and the wheel: arrows, pages, Space, Home and End; the OS's wheel lines; one scroll a frame
 - [ ] CSS tokenizer and parser (Syntax 3); the default sheet parsed from its text, the table gone
 - [ ] Selectors 4 matching (right to left, ancestor Bloom filter, rule buckets), the cascade, computed values
 - [ ] View source coloured by the parser's tokenizer, line numbers, a wrap setting: [plan](docs/research/VIEW_SOURCE.md)

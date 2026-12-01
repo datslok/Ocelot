@@ -55,6 +55,10 @@ bool Picture::showChanges() {
                        : css::canvasColor(appearance.colorScheme) != paintedBackground) {
         paintWhole();
     }
+    const paint::PageOrigin position = page.scrollPosition();
+    if (position != paintedPosition) {
+        moveBy(position.x - paintedPosition.x, position.y - paintedPosition.y);
+    }
     const std::vector<base::Rect> damage = buffer.takeDamage();
     if (damage.empty()) {
         return false;
@@ -64,16 +68,12 @@ bool Picture::showChanges() {
 }
 
 bool Picture::scrollTo(paint::PageOrigin position) {
-    const paint::PageOrigin from = page.scrollPosition();
-    if (!page.scrollTo(position)) {
-        return false;
-    }
-    const paint::PageOrigin to = page.scrollPosition();
-    moveBy(to.x - from.x, to.y - from.y);
-    return true;
+    return page.scrollTo(position);
 }
 
 // The page moved by dx, dy (scrolled down, it moves up): the kept pixels moved with it, the strips uncovered painted.
+// The page is laid out at the buffer's size, as the paint that set paintedPosition left it, so no strip lays it out
+// again and moves it.
 void Picture::moveBy(int dx, int dy) {
     const std::vector<base::Rect> strips = uncoveredStrips(buffer.bounds(), dx, dy);
     std::int64_t uncovered = 0;
@@ -88,15 +88,18 @@ void Picture::moveBy(int dx, int dy) {
     for (const base::Rect& strip : strips) {
         page.paint(buffer, strip);
     }
+    paintedPosition = page.scrollPosition();
 }
 
 void Picture::paintWhole() {
     if (page.hasPage()) {
         page.paint(buffer, buffer.bounds());
-        return;
+    } else {
+        paintedBackground = css::canvasColor(appearance.colorScheme);
+        buffer.fill(buffer.bounds(), paintedBackground);
     }
-    paintedBackground = css::canvasColor(appearance.colorScheme);
-    buffer.fill(buffer.bounds(), paintedBackground);
+    // After the paint, whose layout may have clamped it.
+    paintedPosition = page.scrollPosition();
 }
 
 } // namespace app

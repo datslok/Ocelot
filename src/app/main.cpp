@@ -9,14 +9,17 @@
 #include "app/shortcuts.h"
 #include "app/system_font_files.h"
 #include "app/view_source_command.h"
+#include "app/wheel_scroll.h"
 #include "core/clock.h"
 #include "core/clock_commands.h"
 #include "core/command_registry.h"
 #include "core/settings_commands.h"
 #include "core/settings_file.h"
 #include "dom/document.h"
+#include "paint/raster.h"
 #include "platform/command_pipe.h"
 #include "platform/input.h"
+#include "platform/wheel_setting.h"
 #include "platform/window.h"
 
 #include <cstdio>
@@ -40,16 +43,32 @@ void printTo(std::FILE* stream, const std::string& text) {
     std::fflush(stream);
 }
 
-// Shortcuts run their commands, what went wrong to standard error; pages see no input until phase 7.
+// The command line an input event runs: a shortcut's, or for the wheel a scroll-by its distance (app/wheel_scroll.h,
+// the system's wheel setting read now, as Chromium reads it); none for the rest.
+std::string commandFor(const platform::InputEvent& event, app::WheelScroll& wheel, const app::ScrollSettings& settings,
+                       int windowHeight) {
+    if (const auto* key = std::get_if<platform::KeyEvent>(&event)) {
+        return std::string(app::shortcutCommand(*key));
+    }
+    if (const auto* turn = std::get_if<platform::WheelEvent>(&event)) {
+        const paint::PageOrigin distance =
+            wheel.distance(*turn, platform::systemWheelSetting(), windowHeight, settings);
+        if (distance != paint::PageOrigin{}) {
+            return "scroll-by " + std::to_string(distance.x) + " " + std::to_string(distance.y);
+        }
+    }
+    return {};
+}
+
+// Shortcuts and the wheel run their commands, what went wrong to standard error; pages see no input until phase 7.
 // window.printInput shows what arrives.
-void handleInput(const std::vector<platform::InputEvent>& events, const platform::WindowSettings& settings,
-                 const core::CommandRegistry& registry) {
+void handleInput(const std::vector<platform::InputEvent>& events, const app::BrowserSettings& settings,
+                 app::WheelScroll& wheel, int windowHeight, const core::CommandRegistry& registry) {
     for (const platform::InputEvent& event : events) {
-        if (settings.printInput) {
+        if (settings.window.printInput) {
             printTo(stdout, platform::describe(event));
         }
-        const auto* key = std::get_if<platform::KeyEvent>(&event);
-        const std::string_view command = key != nullptr ? app::shortcutCommand(*key) : std::string_view();
+        const std::string command = commandFor(event, wheel, settings.scroll, windowHeight);
         if (command.empty()) {
             continue;
         }
@@ -121,6 +140,7 @@ int runBrowser(const app::BrowserSettings& settings, core::SavedSettings& saved,
     app::addScreenshotCommand(registry, picture);
     app::addViewSourceCommand(registry, picture, options.page, settings.html);
     app::addScrollCommands(registry, picture, settings.scroll);
+    app::WheelScroll wheel;
     std::optional<platform::CommandPipeServer> server;
     if (settings.commands.enabled) {
         server.emplace(settings.commands.name, [&window] { window.wake(); });
@@ -134,7 +154,7 @@ int runBrowser(const app::BrowserSettings& settings, core::SavedSettings& saved,
             } else if (event == platform::WindowEvent::repaintNeeded) {
                 picture.showWhole();
             } else if (event == platform::WindowEvent::input) {
-                handleInput(window.takeInput(), settings.window, registry);
+                handleInput(window.takeInput(), settings, wheel, window.height(), registry);
             }
         }
         if (server) {

@@ -54,6 +54,7 @@ A running Ocelot takes commands from the command line, over a pipe only your Win
 | `ocelot.exe --headless <page.html> --dump dom <out.txt>` | Parses a saved page with no window and writes its DOM tree (html5lib's format) to a file |
 | `ocelot.exe view-source:<page.html>` | Shows a saved page's text, decoded as the parser read it, in your dark or light scheme |
 | Ctrl+U, or `--send view-source` | Switches the window between the page and its text |
+| Arrows, PageUp, PageDown, Space, Home, End, the wheel | Scroll the page as Chrome does: a line (40 px), a page (87.5%), the document's ends; the wheel follows Windows' lines a notch (`scroll.wheelNotch`, 100 px at 3 lines) |
 | `--send scroll down page` | Scrolls the page: `up`, `down`, `left` or `right` by a `line` (40 px, `scroll.lineStep`), a `page` (87.5% of the window, `scroll.pageShare`) or to the `document`'s end |
 | `--send scroll-to <x> <y>`, `--send scroll-by <dx> <dy>` | Scrolls the page to a point or by an amount, in px, as far as it goes |
 | `ocelot.exe --headless <page.html> --dump layout <out.txt>` | The same, writing its boxes laid out at 800 by 600 (`headless.width`, `headless.height`): a line each, with its place and size |

@@ -25,16 +25,16 @@ public:
     // Shows another document, or none, in the user's scheme: painted whole now, presented by the next showChanges.
     void showPage(std::unique_ptr<dom::Document> document);
 
-    // Paints what changed since (a new colour scheme the page follows, or without a page its canvas, repainting whole)
-    // and shows only that. Whether
-    // anything was shown.
+    // Paints what changed since (a new colour scheme the page follows, or without a page its canvas, repainting whole;
+    // a scroll, moving the picture) and shows only that. Whether anything was shown.
     bool showChanges();
 
     /*
-     * Scrolls the page to position, clamped (PageView::scrollTo), presented whole by the next showChanges; whether it
-     * moved. The kept pixels are moved and only the strips uncovered painted (docs/research/SCROLLING.md), unless the
-     * strips reach half the window, which is then painted whole, as Gecko did. The page must be laid out at the
-     * buffer's size, as showWhole leaves it. Cost: one move of the window's pixels and the strips' painting.
+     * Scrolls the page to position, clamped (PageView::scrollTo); whether it moved. The picture moves at the next
+     * showChanges, once for every scroll since, as Chromium merges wheel events before a frame: the kept pixels moved
+     * and only the strips uncovered painted (docs/research/SCROLLING.md), unless the strips reach half the window,
+     * which is then painted whole, as Gecko did; then shown whole. Cost: one move of the window's pixels and the
+     * strips' painting a turn of the loop.
      */
     bool scrollTo(paint::PageOrigin position);
 
@@ -59,6 +59,8 @@ private:
     PageView& page;
     base::PixelBuffer buffer;
     base::Pixel paintedBackground = 0;
+    // Where the page was scrolled to when last painted.
+    paint::PageOrigin paintedPosition;
 };
 
 } // namespace app

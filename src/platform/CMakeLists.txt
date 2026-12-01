@@ -4,6 +4,7 @@ add_library(platform STATIC
     input.cpp
     mapped_file.cpp
     system_fonts.cpp
+    wheel_setting.cpp
 )
 target_link_libraries(platform PUBLIC
     core

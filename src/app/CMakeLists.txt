@@ -13,6 +13,7 @@ add_library(app STATIC
     shortcuts.cpp
     scroll_settings.cpp
     scroll_commands.cpp
+    wheel_scroll.cpp
     view_source_command.cpp
 )
 target_link_libraries(app PUBLIC

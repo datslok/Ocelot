@@ -227,6 +227,7 @@ add_executable(tests
     screenshot_command_test.cpp
     shortcuts_test.cpp
     scroll_commands_test.cpp
+    wheel_scroll_test.cpp
     view_source_command_test.cpp
     launch_options_test.cpp
     headless_test.cpp

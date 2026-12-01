@@ -15,6 +15,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <initializer_list>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -200,20 +201,29 @@ base::PixelBuffer paintedWholeAt(paint::PageOrigin position) {
     return buffer;
 }
 
-// The page shown from (100, 100), then scrolled to position: the pixels it painted for that scroll, checking the
-// picture is the page painted whole there.
-std::int64_t pixelsPaintedScrollingTo(paint::PageOrigin position) {
+// The page shown from (100, 100), then scrolled through each position in one turn of the loop and shown: the pixels
+// it painted for that, checking the picture is the page painted whole where it ended.
+std::int64_t pixelsPaintedScrollingTo(std::initializer_list<paint::PageOrigin> positions) {
     platform::Window window(hiddenWindow());
     const app::AppearanceSettings appearance;
     ShownPage shown(parsed(wideAndTall()));
     app::Picture picture(window, appearance, shown.page);
     picture.showWhole();
     CHECK(picture.scrollTo({.x = 100, .y = 100}));
+    picture.showChanges();
     const std::int64_t before = shown.page.paintedPixels();
-    CHECK(picture.scrollTo(position));
-    CHECK(picture.scrollPosition() == position);
-    CHECK(samePixels(picture.pixels(), paintedWholeAt(position)));
+    for (const paint::PageOrigin position : positions) {
+        CHECK(picture.scrollTo(position));
+        CHECK(picture.scrollPosition() == position);
+    }
+    picture.showChanges();
+    CHECK(!picture.showChanges());
+    CHECK(samePixels(picture.pixels(), paintedWholeAt(*(positions.end() - 1))));
     return shown.page.paintedPixels() - before;
+}
+
+std::int64_t pixelsPaintedScrollingTo(paint::PageOrigin position) {
+    return pixelsPaintedScrollingTo({position});
 }
 
 paint::PageOrigin at(int x, int y) {
@@ -233,6 +243,13 @@ TEST(pictureScrollPaintsOnlyWhatItUncovers) {
     CHECK_EQUAL(pixelsPaintedScrollingTo(at(70, 60)), std::int64_t{40 * 320 + 30 * 160});
 }
 
+// Scrolls in one turn of the loop move the picture once, by their sum, as Chromium merges wheel events before a
+// frame: 20 rows then 20 more paint 40 rows once; there and back paints nothing.
+TEST(pictureMovesOnceATurn) {
+    CHECK_EQUAL(pixelsPaintedScrollingTo({at(100, 120), at(100, 140)}), std::int64_t{40 * 320});
+    CHECK_EQUAL(pixelsPaintedScrollingTo({at(100, 160), at(100, 100)}), std::int64_t{0});
+}
+
 // Once the strips reach half the window (32000 pixels) it is painted whole, as Gecko did: 99 rows are a strip, 100
 // rows or 160 columns the whole 64000.
 TEST(pictureScrollPastHalfTheWindowPaintsWhole) {
@@ -241,7 +258,8 @@ TEST(pictureScrollPastHalfTheWindowPaintsWhole) {
     CHECK_EQUAL(pixelsPaintedScrollingTo(at(260, 100)), std::int64_t{320 * 200});
 }
 
-// Every pixel moved, so the window is shown whole at the next showChanges.
+// The picture moves at the next showChanges, not before (row 5 shows page row 45 after, an X), and every pixel
+// moved, so the window is shown whole.
 TEST(pictureShowsAScrollWhole) {
     platform::Window window(hiddenWindow());
     const app::AppearanceSettings appearance;
@@ -249,6 +267,7 @@ TEST(pictureShowsAScrollWhole) {
     app::Picture picture(window, appearance, shown.page);
     picture.showWhole();
     CHECK(picture.scrollTo({.x = 0, .y = 40}));
+    CHECK(picture.pixels().pixel(8, 5) == window.shownPixel(8, 5));
     CHECK(picture.showChanges());
     for (const auto& [x, y] : std::vector<std::pair<int, int>>{{0, 0}, {8, 5}, {319, 100}, {8, 199}}) {
         CHECK_EQUAL(window.shownPixel(x, y), picture.pixels().pixel(x, y));
