@@ -17,5 +17,5 @@ TEST(canvasTextColourOfEachScheme) {
 
 // A page that declares no scheme renders light, whatever the user prefers.
 TEST(aPageWithNoSchemeIsLight) {
-    CHECK(css::pageColorScheme == css::ColorScheme::light);
+    CHECK(css::defaultColorScheme == css::ColorScheme::light);
 }

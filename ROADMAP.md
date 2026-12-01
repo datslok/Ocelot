@@ -82,6 +82,8 @@ Milestone: a saved page, styled and scrollable; Acid1.
   - [ ] 5. View source: `view-source:<file>` and Ctrl+U show the page's text, [plan](docs/research/VIEW_SOURCE.md)
     - [x] 5a. The source as a document: the file's bytes decoded as parsing did, in a `pre`; headless dumps too
     - [ ] 5b. A document's schemes: pages light, the source the user's scheme, replacing the fixed `pageColorScheme`
+      - [x] 5b1. `color-scheme` values, §2.3's used scheme, HTML's meta rule for a page's supported schemes
+      - [ ] 5b2. Styles, canvas and window in the used scheme; the source's meta `light dark`; a switch restyles
     - [ ] 5c. Tab stops in preserved white space: 8 spaces' width, 4 in the source
     - [ ] 5d. Ctrl+U: a key mapped to the `view-source` command, toggling between the page and its source
   - [ ] 6. `--dump png` and reference pages, shared across machines and checked by the suite, fuzzy as WPT's

@@ -138,6 +138,7 @@ target_link_libraries(html_tests PRIVATE
 add_library(css_test_files OBJECT
     style_resolver_test.cpp
     system_colors_test.cpp
+    color_scheme_test.cpp
 )
 target_link_libraries(css_test_files PUBLIC
     test_framework

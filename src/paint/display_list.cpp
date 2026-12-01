@@ -61,7 +61,7 @@ void recordText(const layout::Fragment& fragment, layout::LayoutUnit left, layou
 } // namespace
 
 DisplayList recordDisplayList(const layout::Fragment& viewport) {
-    DisplayList list{.canvas = css::canvasColor(css::pageColorScheme)};
+    DisplayList list{.canvas = css::canvasColor(css::defaultColorScheme)};
     recordText(viewport, layout::LayoutUnit(), layout::LayoutUnit(), list);
     indexGlyphRuns(list);
     return list;

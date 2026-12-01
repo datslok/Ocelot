@@ -66,7 +66,7 @@ struct InheritedStyle {
     ListStyleType listStyleType = ListStyleType::disc;
     // https://drafts.csswg.org/css-color-4/#the-color-property: initial CanvasText, in the page's scheme. Opaque until
     // the parser brings alpha.
-    base::Pixel color = canvasTextColor(pageColorScheme);
+    base::Pixel color = canvasTextColor(defaultColorScheme);
 
     bool operator==(const InheritedStyle&) const = default;
 };
