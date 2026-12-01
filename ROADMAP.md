@@ -99,8 +99,8 @@ Milestone: a saved page, styled and scrollable; Acid1.
     - [x] 7c. Keys and the wheel: arrows, pages, Space, Home and End; the OS's wheel lines; one scroll a frame
 - [x] Shift+wheel scrolls sideways, as Chrome and Firefox on Windows: `shift-wheel`, [plan](docs/research/SCROLLING.md)
 - [ ] CSS tokenizer and parser (Syntax 3); HTML's sheet parsed from its text: `css-syntax`, [plan](docs/research/CSS_SYNTAX.md)
-  - [ ] a. Tokenizer: preprocessing, 16-byte tokens over UTF-16, one cached token, marks; css-parsing-tests' tokens
-  - [ ] b. Parser: the token stream, the entry points we use, block contents with nesting, declarations as ranges
+  - [x] a. Tokenizer: preprocessing, 16-byte tokens over UTF-16, values on request, rewinding; css-parsing-tests' tokens
+  - [ ] b. Parser: a token stream (one cached token, marks), our entry points, nested block contents, declarations as ranges
   - [ ] c. Property values: our 17 longhands and the margin and padding shorthands HTML's sheet writes
   - [ ] d. HTML's sheet as text: a generated `.cpp` from a checked-in `html.css`, parsed once a process, tested
 - [ ] Selectors 4 matching (right to left, ancestor Bloom filter, rule buckets), the cascade, computed values; the table gone

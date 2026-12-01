@@ -46,6 +46,11 @@ execute_process(
     COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_SOURCE_DIR}/tools/fetch_wpt_tree_tests.py ${CMAKE_SOURCE_DIR}/build/third_party
     COMMAND_ERROR_IS_FATAL ANY
 )
+# css-parsing-tests: the CSS parser's shared tests, data the C++ tests read (docs/research/CSS_SYNTAX.md).
+execute_process(
+    COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_SOURCE_DIR}/tools/fetch_css_parsing_tests.py ${CMAKE_SOURCE_DIR}/build/third_party
+    COMMAND_ERROR_IS_FATAL ANY
+)
 # HarfBuzz, the shaping tests' oracle (docs/research/SHAPING.md): its one-file source, linked by the tests only.
 execute_process(
     COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_SOURCE_DIR}/tools/fetch_harfbuzz.py ${CMAKE_SOURCE_DIR}/build/third_party

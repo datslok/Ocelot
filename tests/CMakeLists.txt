@@ -58,11 +58,25 @@ add_custom_command(
         ${TOKENIZER_TESTS}/unicodeCharsProblematic.test
 )
 
+# css-parsing-tests as plain lines tests/css_parsing_tests_test.cpp reads (tools/convert_css_parsing_tests.py).
+set(CSS_PARSING_TESTS ${THIRD_PARTY}/css-parsing-tests)
+set(CSS_PARSING_CONVERTER ${CMAKE_SOURCE_DIR}/tools/convert_css_parsing_tests.py)
+add_custom_command(
+    OUTPUT ${THIRD_PARTY}/css_parsing_tests/tests.txt
+    COMMAND ${Python3_EXECUTABLE} -I ${CSS_PARSING_CONVERTER} ${CSS_PARSING_TESTS}
+        ${THIRD_PARTY}/css_parsing_tests/tests.txt
+    DEPENDS
+        ${CSS_PARSING_CONVERTER}
+        ${CMAKE_SOURCE_DIR}/tools/convert_tokenizer_tests.py
+        ${CSS_PARSING_TESTS}/component_value_list.json
+)
+
 # What every test program shares: TEST and the checks, main and the progress bar, reference pictures and --set's
 # settings, and the two values past a plain list: where the repo is, so tests read their data files from wherever the
 # program starts (test::readSourceFile), and the build folder, where pictures failing their references are saved.
 add_library(test_framework STATIC
     test.cpp
+    quoted.cpp
     progress.cpp
     test_settings.cpp
     png_reader.cpp
@@ -140,6 +154,10 @@ add_library(css_test_files OBJECT
     style_resolver_test.cpp
     system_colors_test.cpp
     color_scheme_test.cpp
+    css_tokenizer_test.cpp
+    css_token_lines.cpp
+    css_parsing_tests_test.cpp
+    ${THIRD_PARTY}/css_parsing_tests/tests.txt
 )
 target_link_libraries(css_test_files PUBLIC
     test_framework

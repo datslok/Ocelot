@@ -3,6 +3,8 @@ add_library(css STATIC
     default_style.cpp
     style_resolver.cpp
     color_scheme.cpp
+    preprocess.cpp
+    tokenizer.cpp
 )
 target_link_libraries(css PUBLIC
     base

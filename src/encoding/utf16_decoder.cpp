@@ -4,12 +4,6 @@
 
 namespace encoding {
 
-namespace {
-
-constexpr char16_t replacementCharacter = 0xFFFD;
-
-} // namespace
-
 void Utf16Decoder::decode(std::span<const std::uint8_t> bytes, std::u16string& out) {
     for (const std::uint8_t byte : bytes) {
         // Step 3: the first byte of a code unit waits for the second.
@@ -37,7 +31,7 @@ void Utf16Decoder::takeCodeUnit(char16_t codeUnit, std::u16string& out) {
             out.push_back(codeUnit);
             return;
         }
-        out.push_back(replacementCharacter);
+        out.push_back(base::replacementCharacter);
     }
     // Step 6.
     if (base::isHighSurrogate(codeUnit)) {
@@ -45,14 +39,14 @@ void Utf16Decoder::takeCodeUnit(char16_t codeUnit, std::u16string& out) {
         return;
     }
     // Steps 7 and 8: a trailing surrogate alone is an error; anything else is its own code point.
-    out.push_back(base::isLowSurrogate(codeUnit) ? replacementCharacter : codeUnit);
+    out.push_back(base::isLowSurrogate(codeUnit) ? base::replacementCharacter : codeUnit);
 }
 
 // Steps 1 and 2: at end-of-queue, a byte or a leading surrogate still waiting is one error. Cleared so the decoder can
 // start a new stream.
 void Utf16Decoder::finish(std::u16string& out) {
     if (leadingByte || leadingSurrogate) {
-        out.push_back(replacementCharacter);
+        out.push_back(base::replacementCharacter);
     }
     leadingByte.reset();
     leadingSurrogate.reset();

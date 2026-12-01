@@ -1,7 +1,7 @@
 """Downloading others' pinned releases, checking them and unpacking them once for every build folder.
 
 Used by tools/fetch_sdl.py, fetch_ucd.py, fetch_fonttools.py, fetch_fonts.py, fetch_break_machines.py,
-fetch_harfbuzz.py, fetch_encoding.py, fetch_html5lib_tests.py and fetch_wpt_tree_tests.py, which CMake runs at configure time
+fetch_harfbuzz.py, fetch_encoding.py, fetch_html5lib_tests.py, fetch_wpt_tree_tests.py and fetch_css_parsing_tests.py, which CMake runs at configure time
 (third_party/CMakeLists.txt).
 Each release lands in its folder with a stamp naming its version; a later run with the same version does nothing.
 Downloads are untrusted until their SHA-256 matches the pinned one (docs/architecture/build.md).

@@ -1,8 +1,25 @@
 # CSS
 
-Covers: `src/css/`
+Covers: `src/css/`, `tools/fetch_css_parsing_tests.py`, `tools/convert_css_parsing_tests.py`, `tools/test_convert_css_parsing_tests.py`
 
-Computed style for phase 3's first page on screen: HTML's default rules matched by tag name, inheritance, em and the monospace size, until the CSS parser and cascade arrive (`ROADMAP.md`). Layer 5, beside `html/`, above `dom/`. The research and the user's pick (option C) are `docs/research/FIRST_LAYOUT.md`.
+The CSS tokenizer, and computed style for phase 3's first page on screen: HTML's default rules matched by tag name, inheritance, em and the monospace size, until the CSS parser and cascade arrive (`ROADMAP.md`). Layer 5, beside `html/`, above `dom/`. The research and the user's pick (option C) are `docs/research/FIRST_LAYOUT.md`.
+
+## The tokenizer (`css/tokenizer.h`)
+
+CSS Syntax 3's §4 to the letter, step and section links in comments; the plan and the engines it follows are `docs/research/CSS_SYNTAX.md`.
+
+- **Preprocessing first** (`css::preprocess`): CR LF, CR and FF to LF, NUL and lone surrogates to U+FFFD, into one UTF-16 buffer. The tokenizer reads only that, so a 0 marks the end of input and every surrogate is half of a pair, which counts as an ident code point.
+- **On demand:** `next()` consumes one token (`UnicodeRanges::allowed` only for the unicode-range descriptor). Between tokens the state is an offset: a parser's mark is `offset()`, restoring it `rewindTo()`.
+- **16-byte tokens with no values** (`css/token.h`): type, flags (`idHash`, `numberType`, `escaped`), start and end in the text, and a dimension's unit start, as Ladybird's. Offsets are 32 bits; longer text throws `std::length_error`, the caller's to refuse first.
+- **Values read on request** by running the spec's consume step again over the token's text with a string to append to, so escapes are decoded in one place: `value`, `unit`, `unicodeRange`, `delim`; `valueIs` compares a name ASCII case-insensitively as a slice when nothing was escaped. `numericValue` reads the number's text with `from_chars`, rounded once; past a double's range infinite or 0 by the exponent's sign.
+- **Parse errors** are recovered from as the spec says and not reported.
+- **Cost:** CPU grows with the text read, each token once, plus a value each time asked; RAM a token at a time, the text held by the caller.
+
+### Its tests
+
+- **`tests/css_parsing_tests_test.cpp`:** css-parsing-tests' `component_value_list.json` (50 tests), turned into lines at build time by `tools/convert_css_parsing_tests.py` (`build/third_party/css_parsing_tests/tests.txt`), each input's component values compared line for line. The tests follow the 2021 draft; the converter reads them as today's: unicode-range tokens only in tests marked to allow them, old match tokens (`~=`, `||`) as two delims, `eof-in-string` and `eof-in-url` as reported errors, and one test the draft changed (`DRAFT_CHANGES`: U+0080 and U+0081 are no longer ident code points). All 50 pass. `tests/css_token_lines.h` nests tokens into functions and blocks for printing until the parser does.
+- **`tests/css_tokenizer_test.cpp`:** preprocessing, unicode ranges off by default and their values, today's non-ASCII list, code points past U+FFFF, escapes, the escaped flag, `url` named with escapes or capitals, `valueIs`, numbers and their edges, rewinding, the end of file repeated. **`tools/test_convert_css_parsing_tests.py`:** the converter's own.
+- **`tests/quoted.h`** (the quoted strings of both converters' lines) is shared by the HTML and CSS tests through the test framework.
 
 ## Computed style (`css/computed_style.h`)
 

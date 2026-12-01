@@ -3,6 +3,7 @@
 #include "html/parse_error.h"
 #include "html/token.h"
 #include "html/tokenizer.h"
+#include "quoted.h"
 
 #include <cstddef>
 #include <optional>
@@ -14,13 +15,8 @@
 // compares lines and a failure prints both sides readably.
 namespace test {
 
-// A string quoted: printable ASCII but " and backslash as itself, every other UTF-16 code unit as \uXXXX.
-std::string quoted(std::u16string_view text);
+// quoted(), or null for a missing field.
 std::string quotedOrNull(const std::optional<std::u16string>& text);
-
-// The quoted string at the start of field, read back: its text and how many characters it took. Throws on a
-// malformed one (the generated file is wrong).
-std::u16string unquoted(std::string_view field);
 
 std::string tokenLine(const html::Token& token);
 std::string errorLine(html::ParseError error, html::SourcePosition position);

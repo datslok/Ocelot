@@ -24,6 +24,7 @@ Reading the code points of UTF-16 text in place, as the line breaker and the sha
 - **A surrogate alone is read as itself,** so each caller decides what it means: the line breaker classes it (SG), the shaper draws U+FFFD.
 - **`isHighSurrogate`, `isLowSurrogate`, `isSurrogate`:** the ranges D800 to DBFF, DC00 to DFFF, and both.
 - **`appendUtf16(codePoint, out)`** writes one unit below U+10000, else a surrogate pair.
+- **`replacementCharacter`:** U+FFFD, what broken or forbidden input becomes (the UTF-16 decoder, CSS preprocessing and escapes).
 - **Tests** (`tests/utf16_test.cpp`): BMP characters, the first and last pairs, each kind of lone surrogate, the ranges' edges, writing units and pairs.
 
 ## Integers (`base/integer_parsing.h`)

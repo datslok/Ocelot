@@ -6,6 +6,9 @@
 
 namespace base {
 
+// U+FFFD, what broken or forbidden input becomes.
+constexpr char16_t replacementCharacter = 0xFFFD;
+
 constexpr bool isHighSurrogate(char16_t unit) {
     return unit >= 0xD800 && unit <= 0xDBFF;
 }
