@@ -11,7 +11,7 @@ namespace {
 
 // clang-format off: it re-splits this literal on every run.
 constexpr const char* optionList =
-    "Options: --pipe <name>, --set <key=value>, --fake-clock, --hidden, --headless <file>, --dump dom|layout <out>, "
+    "Options: <file>, --pipe <name>, --set <key=value>, --fake-clock, --hidden, --headless <file>, --dump dom|layout <out>, "
     "--send <command...>";
 // clang-format on
 
@@ -109,11 +109,21 @@ LaunchOptions parseLaunchOptions(const std::vector<std::string>& arguments) {
                 throw std::invalid_argument("--dump was given twice");
             }
             dump = std::move(request);
+        } else if (!argument.starts_with("--")) {
+            if (options.page) {
+                throw std::invalid_argument("A page was given twice: \"" + *options.page + "\" and \"" + argument +
+                                            "\"");
+            }
+            options.page = argument;
         } else {
             throw std::invalid_argument("Unknown option \"" + argument + "\". " + optionList);
         }
     }
     options.headless = headlessRun(options, page, dump);
+    if (options.page && (options.headless || options.send)) {
+        throw std::invalid_argument(
+            "A page is shown in the window: not with --headless, which names its own, or --send");
+    }
     return options;
 }
 

@@ -6,7 +6,8 @@ add_library(app STATIC
     system_font_files.cpp
     browser_settings.cpp
     picture.cpp
-    paragraph_view.cpp
+    page_file.cpp
+    page_view.cpp
     appearance.cpp
     screenshot_command.cpp
 )
@@ -16,8 +17,9 @@ target_link_libraries(app PUBLIC
     text
     html
     css
-PRIVATE
     layout
+    paint
+PRIVATE
     image
 )
 

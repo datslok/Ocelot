@@ -7,7 +7,6 @@ core::SettingsWalk walkOf(BrowserSettings& settings) {
         visitor.group("Commands", [&] { platform::visit(settings.commands, visitor); });
         visitor.group("Window", [&] { platform::visit(settings.window, visitor); });
         visitor.group("Appearance", [&] { visit(settings.appearance, visitor); });
-        visitor.group("Paragraph", [&] { visit(settings.paragraph, visitor); });
         visitor.group("Text", [&] { text::visit(settings.text, visitor); });
         visitor.group("HTML", [&] { html::visit(settings.html, visitor); });
         visitor.group("Style", [&] { css::visit(settings.style, visitor); });

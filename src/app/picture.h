@@ -1,25 +1,25 @@
 #pragma once
 
 #include "app/appearance.h"
-#include "app/paragraph_view.h"
+#include "app/page_view.h"
 #include "base/pixel_buffer.h"
 #include "platform/window.h"
 
 namespace app {
 
-// What the window shows until pages paint (phase 3): the colour scheme's canvas and the milestone's paragraph on it,
-// in CanvasText. It owns the pixel buffer, keeps it the window's size, and presents only what changed. All three must
-// outlive it.
+// What the window shows: the page, painted in its own scheme (light, as it declares none), or without one the user's
+// scheme's canvas. It owns the pixel buffer, keeps it the window's size, and presents only what changed. All three
+// must outlive it.
 class Picture {
 public:
-    Picture(platform::Window& window, const AppearanceSettings& appearance, ParagraphView& paragraph);
+    Picture(platform::Window& window, const AppearanceSettings& appearance, PageView& page);
 
-    // Sizes the buffer to the window, paints it whole and shows it whole: at start, after a resize or when the window
-    // was uncovered, and during a drag.
+    // Sizes the buffer to the window, paints it whole and shows it whole: at start, after a resize (the page laid out
+    // again at the new size) or when the window was uncovered, and during a drag.
     void showWhole();
 
-    // Paints what changed since (the colour scheme or the paragraph's size, each repainting whole) and shows only that.
-    // Whether anything was shown.
+    // Paints what changed since (without a page, the colour scheme, repainting whole) and shows only that. Whether
+    // anything was shown.
     bool showChanges();
 
     const base::PixelBuffer& pixels() const {
@@ -31,7 +31,7 @@ private:
 
     platform::Window& window;
     const AppearanceSettings& appearance;
-    ParagraphView& paragraph;
+    PageView& page;
     base::PixelBuffer buffer;
     base::Pixel paintedBackground = 0;
 };

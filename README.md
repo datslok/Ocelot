@@ -6,7 +6,7 @@ Ocelot is a web browser written from scratch in C++23: its own HTML, CSS, layout
 - [docs/research/BROWSER_PLAN.md](docs/research/BROWSER_PLAN.md): how it is designed and why
 - [docs/INDEX.md](docs/INDEX.md): every doc
 
-Status: phases 0 (foundations), 1 (text) and 2 (HTML) done, phase 3 (CSS and the first layout) next. `ocelot.exe` opens a dark window showing a paragraph in Segoe UI, shaped, wrapped and drawn by its own font engine, and takes commands until it is closed or told to quit; it shows no pages yet, but `--headless` parses a saved page to the spec and writes its DOM tree.
+Status: phases 0 (foundations), 1 (text) and 2 (HTML) done, phase 3 (CSS and the first layout) under way. `ocelot.exe page.html` shows a saved page in a window, styled by HTML's default rules, laid out in blocks and lines and drawn by its own font engine, and takes commands until it is closed or told to quit; `--headless` writes a saved page's DOM tree or layout.
 
 ## Requirements
 
@@ -39,7 +39,7 @@ Settings live in `settings.cfg` in the folder Ocelot starts in: one `key = value
 
 Ocelot is dark by default: `appearance.colorScheme` is `dark` or `light`, and `--send set appearance.colorScheme light` switches it at once. Pages will be told the scheme you prefer; one made only for light stays light, as in Chrome and Firefox.
 
-Until pages paint, the window shows a paragraph of text in Segoe UI, wrapped to the window: `paragraph.size` is its font size in pixels (16 by default), and `--send set paragraph.size 24` changes it at once.
+`ocelot.exe page.html` shows a saved page, laid out again as the window is resized; with no page the window shows its empty canvas. Only HTML's default styles apply until the CSS parser arrives: black text on white, Times New Roman, headings, paragraphs and lists spaced as the spec says.
 
 `--send set window.printInput true` prints every key, text, pointer and wheel event the window gets.
 

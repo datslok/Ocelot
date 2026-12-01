@@ -1,20 +1,23 @@
 #include "app/browser_settings.h"
 #include "app/headless.h"
 #include "app/launch_options.h"
-#include "app/paragraph_view.h"
+#include "app/page_file.h"
+#include "app/page_view.h"
 #include "app/picture.h"
 #include "app/screenshot_command.h"
+#include "app/system_font_files.h"
 #include "core/clock.h"
 #include "core/clock_commands.h"
 #include "core/command_registry.h"
 #include "core/settings_commands.h"
 #include "core/settings_file.h"
+#include "dom/document.h"
 #include "platform/command_pipe.h"
-#include "platform/system_fonts.h"
 #include "platform/window.h"
 
 #include <cstdio>
 #include <exception>
+#include <memory>
 #include <optional>
 #include <string>
 #include <vector>
@@ -57,8 +60,21 @@ int dumpAndReport(const app::HeadlessRun& run, const app::BrowserSettings& setti
     return 0;
 }
 
-// A running browser: a window showing its colour scheme's canvas and the milestone's paragraph, and the command pipe,
-// until the window closes or quit. The clock is the real one, or with --fake-clock one standing still until advanced
+// The page to show, read and parsed; none without one, or when it cannot be read, said on standard error.
+std::unique_ptr<dom::Document> openPage(const std::optional<std::string>& path, const html::HtmlSettings& settings) {
+    if (!path) {
+        return nullptr;
+    }
+    auto document = std::make_unique<dom::Document>();
+    if (const std::optional<std::string> error = app::readPage(*path, settings, *document)) {
+        printTo(stderr, *error);
+        return nullptr;
+    }
+    return document;
+}
+
+// A running browser: a window showing the page given, or its colour scheme's canvas, and the command pipe, until the
+// window closes or quit. The clock is the real one, or with --fake-clock one standing still until advanced
 // (docs/architecture/clock.md).
 int runBrowser(const app::BrowserSettings& settings, core::SavedSettings& saved, const app::LaunchOptions& options) {
     core::RealClock realClock;
@@ -81,9 +97,9 @@ int runBrowser(const app::BrowserSettings& settings, core::SavedSettings& saved,
                              .width = settings.window.width,
                              .height = settings.window.height,
                              .hidden = options.hidden});
-    // Segoe UI, Windows' interface font since Vista; without it the canvas shows alone.
-    app::ParagraphView paragraph(platform::findSystemFont("segoeui.ttf"), settings.paragraph, settings.text);
-    app::Picture picture(window, settings.appearance, paragraph);
+    app::SystemFontFiles fontFiles;
+    app::PageView page(openPage(options.page, settings.html), settings.style, fontFiles, settings.text);
+    app::Picture picture(window, settings.appearance, page);
     window.setRepaint([&picture] { picture.showWhole(); });
     picture.showWhole();
     app::addScreenshotCommand(registry, picture);
@@ -108,7 +124,7 @@ int runBrowser(const app::BrowserSettings& settings, core::SavedSettings& saved,
                 server->reply(request.id, core::encodeReply(registry.execute(request.line)));
             }
         }
-        // A command may have changed what is shown (appearance.colorScheme, paragraph.size).
+        // A command may have changed what is shown (appearance.colorScheme).
         picture.showChanges();
     }
     return 0;

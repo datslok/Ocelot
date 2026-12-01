@@ -1,11 +1,13 @@
+#include "ahem_font_files.h"
 #include "temp_folder.h"
 #include "test.h"
 
 #include "app/appearance.h"
-#include "app/paragraph_view.h"
+#include "app/page_view.h"
 #include "app/picture.h"
 #include "app/screenshot_command.h"
 #include "core/command_registry.h"
+#include "css/style_settings.h"
 #include "platform/window.h"
 #include "text/text_settings.h"
 
@@ -13,7 +15,6 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
-#include <optional>
 #include <string>
 #include <vector>
 
@@ -32,11 +33,12 @@ std::vector<std::uint8_t> readFile(const std::filesystem::path& path) {
 struct Shooting {
     platform::Window window{hiddenWindow()};
     app::AppearanceSettings appearance;
-    app::ParagraphSettings paragraphSettings;
+    css::StyleSettings styleSettings;
     text::TextSettings textSettings;
-    // No font, so the canvas alone, which the checks below read.
-    app::ParagraphView paragraph{std::nullopt, paragraphSettings, textSettings};
-    app::Picture picture{window, appearance, paragraph};
+    test::AhemFontFiles fontFiles;
+    // No page, so the canvas alone, which the checks below read.
+    app::PageView page{nullptr, styleSettings, fontFiles, textSettings};
+    app::Picture picture{window, appearance, page};
     core::CommandRegistry registry;
     test::TempFolder folder{"ocelot-screenshot-test"};
 

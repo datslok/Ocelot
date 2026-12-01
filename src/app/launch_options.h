@@ -20,6 +20,7 @@ struct HeadlessRun {
 
 /*
  * What ocelot.exe was started with:
+ *   <file>               a saved page to show in the window; a word not starting with --
  *   --pipe <name>        the command pipe to listen on, or to send to (commands.pipe)
  *   --set <key=value>    a setting over settings.cfg, as typed; given any number of times
  *   --fake-clock         time stands still until the advance command moves it (tests, docs/architecture/clock.md);
@@ -30,9 +31,10 @@ struct HeadlessRun {
  *   --dump dom <out>     (docs/research/HEADLESS_DOM.md), or with --dump layout <out> its box tree
  *   --dump layout <out>  (docs/research/FIRST_LAYOUT.md); neither without the other, nor with --pipe, --hidden, --send
  *   --send <command...>  every later word is one command for a running browser; prints its reply and exits
- * Any order before --send, each once except --set.
+ * Any order before --send, each once except --set; a page not with --headless, which names its own, nor --send.
  */
 struct LaunchOptions {
+    std::optional<std::string> page;
     std::optional<std::string> pipe;
     std::vector<core::SettingEntry> settings;
     bool fakeClock = false;

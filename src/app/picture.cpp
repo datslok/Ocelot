@@ -4,8 +4,8 @@
 
 namespace app {
 
-Picture::Picture(platform::Window& window, const AppearanceSettings& appearance, ParagraphView& paragraph)
-    : window(window), appearance(appearance), paragraph(paragraph) {}
+Picture::Picture(platform::Window& window, const AppearanceSettings& appearance, PageView& page)
+    : window(window), appearance(appearance), page(page) {}
 
 void Picture::showWhole() {
     if (buffer.width() != window.width() || buffer.height() != window.height()) {
@@ -17,7 +17,7 @@ void Picture::showWhole() {
 }
 
 bool Picture::showChanges() {
-    if (css::canvasColor(appearance.colorScheme) != paintedBackground || paragraph.sizeChanged()) {
+    if (!page.hasPage() && css::canvasColor(appearance.colorScheme) != paintedBackground) {
         paintWhole();
     }
     const std::vector<base::Rect> damage = buffer.takeDamage();
@@ -29,9 +29,12 @@ bool Picture::showChanges() {
 }
 
 void Picture::paintWhole() {
+    if (page.hasPage()) {
+        page.paint(buffer, buffer.bounds());
+        return;
+    }
     paintedBackground = css::canvasColor(appearance.colorScheme);
     buffer.fill(buffer.bounds(), paintedBackground);
-    paragraph.draw(buffer, css::canvasTextColor(appearance.colorScheme));
 }
 
 } // namespace app

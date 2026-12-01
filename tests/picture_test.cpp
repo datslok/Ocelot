@@ -1,17 +1,22 @@
-#include "font_dump.h"
 #include "test.h"
 
+#include "ahem_font_files.h"
+
 #include "app/appearance.h"
-#include "app/paragraph_view.h"
+#include "app/page_view.h"
 #include "app/picture.h"
 #include "base/pixel_buffer.h"
-#include "platform/system_fonts.h"
+#include "css/style_settings.h"
+#include "dom/document.h"
+#include "html/tree_builder.h"
 #include "platform/window.h"
 #include "text/text_settings.h"
 
-#include <cstdint>
-#include <filesystem>
-#include <optional>
+#include <memory>
+#include <string_view>
+#include <utility>
+
+// What the window shows: the page in its own (light) scheme, or without one the user's scheme's canvas.
 
 namespace {
 
@@ -21,38 +26,33 @@ platform::WindowOptions hiddenWindow() {
 
 constexpr base::Pixel dark = base::rgb(0x12, 0x12, 0x12);
 constexpr base::Pixel white = base::rgb(0xFF, 0xFF, 0xFF);
+constexpr base::Pixel black = base::rgb(0, 0, 0);
 
-const app::ParagraphSettings paragraphSettings;
+const css::StyleSettings styleSettings;
 const text::TextSettings textSettings;
 
-// No font: the canvas alone, as on a machine without Segoe UI.
-app::ParagraphView noParagraph() {
-    return app::ParagraphView(std::nullopt, paragraphSettings, textSettings);
+std::unique_ptr<dom::Document> parsed(std::u16string_view markup) {
+    auto document = std::make_unique<dom::Document>();
+    html::parseDocument(markup, *document, false);
+    return document;
 }
 
-platform::SystemFontFace dejaVuFace() {
-    return {.path = std::filesystem::path(OCELOT_SOURCE_DIR) / test::dejaVuSans.fontPath};
-}
+// A page view of markup, or of no page, its faces Ahem.
+struct ShownPage {
+    explicit ShownPage(std::unique_ptr<dom::Document> document)
+        : page(std::move(document), styleSettings, fontFiles, textSettings) {}
 
-// Whether any pixel of the box shows other than the colour.
-bool showsOtherThan(const platform::Window& window, base::Rect box, base::Pixel color) {
-    for (std::int32_t y = box.y; y < box.y + box.height; ++y) {
-        for (std::int32_t x = box.x; x < box.x + box.width; ++x) {
-            if (window.shownPixel(x, y) != color) {
-                return true;
-            }
-        }
-    }
-    return false;
-}
+    test::AhemFontFiles fontFiles;
+    app::PageView page;
+};
 
 } // namespace
 
 TEST(pictureShowsTheSchemesCanvasWhole) {
     platform::Window window(hiddenWindow());
     const app::AppearanceSettings appearance;
-    app::ParagraphView paragraph = noParagraph();
-    app::Picture picture(window, appearance, paragraph);
+    ShownPage none(nullptr);
+    app::Picture picture(window, appearance, none.page);
     picture.showWhole();
     CHECK_EQUAL(picture.pixels().width(), 320);
     CHECK_EQUAL(window.shownPixel(0, 0), dark);
@@ -62,8 +62,8 @@ TEST(pictureShowsTheSchemesCanvasWhole) {
 TEST(pictureFollowsTheWindowsSize) {
     platform::Window window(hiddenWindow());
     const app::AppearanceSettings appearance;
-    app::ParagraphView paragraph = noParagraph();
-    app::Picture picture(window, appearance, paragraph);
+    ShownPage none(nullptr);
+    app::Picture picture(window, appearance, none.page);
     picture.showWhole();
     window.setSize(400, 300);
     picture.showWhole();
@@ -76,8 +76,8 @@ TEST(pictureFollowsTheWindowsSize) {
 TEST(pictureRepaintsWhenTheSchemeChanges) {
     platform::Window window(hiddenWindow());
     app::AppearanceSettings appearance;
-    app::ParagraphView paragraph = noParagraph();
-    app::Picture picture(window, appearance, paragraph);
+    ShownPage none(nullptr);
+    app::Picture picture(window, appearance, none.page);
     picture.showWhole();
     CHECK(!picture.showChanges());
     appearance.colorScheme = css::ColorScheme::light;
@@ -86,31 +86,44 @@ TEST(pictureRepaintsWhenTheSchemeChanges) {
     CHECK(!picture.showChanges());
 }
 
-// The paragraph in CanvasText from (8, 8): text in its first line, nothing above it or in the right margin. The left
-// margin may hold ink: a line starting "JavaScript" has J's hook left of its pen, as glyphs overhang in browsers.
-TEST(pictureShowsTheParagraph) {
+// A page shows on its own canvas, light as it declares no scheme, though the user's is dark: Ahem's "X" from (8, 17)
+// to (23, 31).
+TEST(pictureShowsThePage) {
     platform::Window window(hiddenWindow());
     const app::AppearanceSettings appearance;
-    app::ParagraphView paragraph(dejaVuFace(), paragraphSettings, textSettings);
-    app::Picture picture(window, appearance, paragraph);
+    ShownPage shown(parsed(u"<p>X</p>"));
+    app::Picture picture(window, appearance, shown.page);
     picture.showWhole();
-    CHECK(showsOtherThan(window, {.x = 8, .y = 8, .width = 304, .height = 19}, dark));
-    CHECK(!showsOtherThan(window, {.x = 0, .y = 0, .width = 320, .height = 8}, dark));
-    CHECK(!showsOtherThan(window, {.x = 312, .y = 0, .width = 8, .height = 200}, dark));
+    CHECK_EQUAL(window.shownPixel(0, 0), white);
+    CHECK_EQUAL(window.shownPixel(319, 199), white);
+    CHECK_EQUAL(window.shownPixel(8, 17), black);
+    CHECK_EQUAL(window.shownPixel(23, 31), black);
 }
 
-// paragraph.size is live: a change is painted at the next showChanges, and nothing else is.
-TEST(pictureRepaintsWhenTheParagraphSizeChanges) {
+// The user's scheme does not reach a page that declares none: a change shows nothing new.
+TEST(pictureKeepsThePageLightWhenTheSchemeChanges) {
+    platform::Window window(hiddenWindow());
+    app::AppearanceSettings appearance;
+    appearance.colorScheme = css::ColorScheme::light;
+    ShownPage shown(parsed(u"<p>X</p>"));
+    app::Picture picture(window, appearance, shown.page);
+    picture.showWhole();
+    appearance.colorScheme = css::ColorScheme::dark;
+    CHECK(!picture.showChanges());
+    CHECK_EQUAL(window.shownPixel(100, 100), white);
+}
+
+// A resized window lays the page out at its new width: "X X" fits 320 px on one line, its second X at 40, and at 50 px
+// (34 px inside body's margins) the second X goes to the next line, its square from row 33.
+TEST(pictureLaysThePageOutAgainWhenResized) {
     platform::Window window(hiddenWindow());
     const app::AppearanceSettings appearance;
-    app::ParagraphSettings settings;
-    app::ParagraphView paragraph(dejaVuFace(), settings, textSettings);
-    app::Picture picture(window, appearance, paragraph);
+    ShownPage shown(parsed(u"<p>X X</p>"));
+    app::Picture picture(window, appearance, shown.page);
     picture.showWhole();
-    CHECK(!picture.showChanges());
-    const std::size_t lines = paragraph.lineCount();
-    settings.size = 24;
-    CHECK(picture.showChanges());
-    CHECK(paragraph.lineCount() > lines);
-    CHECK(!picture.showChanges());
+    CHECK_EQUAL(window.shownPixel(40, 20), black);
+    window.setSize(50, 200);
+    picture.showWhole();
+    CHECK_EQUAL(window.shownPixel(40, 20), white);
+    CHECK_EQUAL(window.shownPixel(8, 40), black);
 }

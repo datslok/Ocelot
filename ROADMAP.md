@@ -70,15 +70,15 @@ Milestone: a saved page, styled and scrollable; Acid1.
   - [x] 1. Computed style: shared groups, inheritance, HTML §15.3's defaults as a table by tag name, `em` and keywords
   - [x] 2. The box tree (anonymous blocks, a block inside an inline as one item) and `--dump layout`, 800 by 600
   - [x] 3. Block layout: widths, auto heights, margin collapsing, 1/64 px units
-  - [ ] 4. Lines across fonts, painted into a display list on the CPU; `ocelot.exe <file>` shows the page
+  - [x] 4. Lines across fonts, painted into a display list on the CPU; `ocelot.exe <file>` shows the page
     - [x] 4a. Fonts for styles: generic family, bold and italic to Windows' font files, each loaded once and shared
     - [x] 4b. Lines: an inline context's text collapsed as one string, shaped by font runs, wrapped; br and pre
       - [x] 4b1. Gathering: the text as one string with items, white space collapsed across elements, breaks found
       - [x] 4b2. Lines: font runs shaped once, filled greedily, line heights and baselines; text runs in the dump
-    - [ ] 4c. Paint: a display list of rects and glyph runs, drawn on the CPU; `ocelot.exe <file>` shows the page
+    - [x] 4c. Paint: a display list of rects and glyph runs, drawn on the CPU; `ocelot.exe <file>` shows the page
       - [x] 4c1. The display list: Appendix E's order, plain commands in one buffer, glyphs aside, page coordinates
       - [x] 4c2. CPU raster: a damaged rect replayed from the list, commands found by top edge, glyphs by the cache
-      - [ ] 4c3. The window: `ocelot.exe <file>` laid out at its width and painted, a resize refills; paragraph view goes
+      - [x] 4c3. The window: `ocelot.exe <file>` laid out at its width and painted, again on resize; paragraph view goes
   - [ ] 5. `--dump png` and reference pages, shared across machines and checked by the suite, fuzzy as WPT's
   - [ ] 6. Scrolling: the kept pixels moved, only the exposed strip painted
 - [ ] CSS tokenizer and parser (Syntax 3); the default sheet parsed from its text, the table gone

@@ -10,7 +10,7 @@ std::size_t indexOf(const FaceKey& key) {
     return static_cast<std::size_t>(key.family) * 4 + (key.bold ? 2 : 0) + (key.italic ? 1 : 0);
 }
 
-// Ids from 1: the glyph cache's 0 is the paragraph view's until it goes.
+// Ids from 1, so 0 names no face (faceWithId).
 text::FaceId idOf(std::size_t index) {
     return static_cast<text::FaceId>(index + 1);
 }
