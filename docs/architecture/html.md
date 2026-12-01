@@ -73,7 +73,7 @@ The spec's state machine (§13.2.5), one `case` per state and one function per s
 
 ## View source's document (`html/view_source.h`)
 
-`buildSourceDocument(source, document)` gives a page's text as a document: `html`, a `head` holding `<meta name="color-scheme" content="light dark">` so the source follows the user's scheme (as Chromium's and Ladybird's), `body` and a `pre` holding the text as one node, built rather than parsed, so markup shows as text and a first line feed stays; an empty source leaves the `pre` empty. No spec defines it; Chromium, Firefox and Ladybird each generate one, laid out and painted as any page (`docs/research/VIEW_SOURCE.md`). The text comes from `decodeDocumentBytes` (`tree-builder.md`), so it is what the parser saw.
+`buildSourceDocument(source, document)` gives a page's text as a document: `html`, a `head` holding `<meta name="color-scheme" content="light dark">` so the source follows the user's scheme (as Chromium's and Ladybird's), `body` and a `pre` holding the text as one node, built rather than parsed, so markup shows as text and a first line feed stays; an empty source leaves the `pre` empty. It marks the document as a view-source one (`dom::Document::isViewSource`), so the source's own sheet styles it (`css.md`). No spec defines it; Chromium, Firefox and Ladybird each generate one, laid out and painted as any page (`docs/research/VIEW_SOURCE.md`). The text comes from `decodeDocumentBytes` (`tree-builder.md`), so it is what the parser saw.
 
 ## Tests
 
@@ -85,4 +85,4 @@ The spec's state machine (§13.2.5), one `case` per state and one function per s
 - **`tests/meta_charset_test.cpp`:** quotes, ends, a `charset` without `=`, no escapes.
 - **`tests/encoding_sniffing_test.cpp`:** the steps' order and confidences, the head scan in step 5, the XML declarations around it, the fallback's names and setting it by name.
 - **`tests/parse_document_bytes_test.cpp`:** a page's bytes parsed: the byte order mark dropped, the meta's encoding, UTF-8 local files and the fallback, a character split across chunks; the same bytes decoded whole for view source, matching each.
-- **`tests/view_source_test.cpp`:** markup and a first line feed kept as text in the pre, an empty source as an empty pre.
+- **`tests/view_source_test.cpp`:** markup and a first line feed kept as text in the pre, an empty source as an empty pre, the document marked as a view-source one.
