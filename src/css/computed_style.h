@@ -64,8 +64,8 @@ struct InheritedStyle {
     WhiteSpaceCollapse whiteSpaceCollapse = WhiteSpaceCollapse::collapse;
     TextWrapMode textWrapMode = TextWrapMode::wrap;
     ListStyleType listStyleType = ListStyleType::disc;
-    // https://drafts.csswg.org/css-color-4/#the-color-property: initial CanvasText, in the page's scheme. Opaque until
-    // the parser brings alpha.
+    // https://drafts.csswg.org/css-color-4/#the-color-property: initial CanvasText, in the page's used scheme, which
+    // the resolver sets. Opaque until the parser brings alpha.
     base::Pixel color = canvasTextColor(defaultColorScheme);
 
     bool operator==(const InheritedStyle&) const = default;

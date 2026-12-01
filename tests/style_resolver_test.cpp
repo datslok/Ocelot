@@ -1,8 +1,10 @@
 #include "test.h"
 
+#include "base/pixel_buffer.h"
 #include "css/computed_style.h"
 #include "css/style_resolver.h"
 #include "css/style_settings.h"
+#include "css/system_colors.h"
 #include "dom/document.h"
 
 #include <initializer_list>
@@ -270,4 +272,15 @@ TEST(styleResolverInheritsIntoElementsWithNoRules) {
 TEST(styleResolverKeepsBoldAtSevenHundred) {
     const StyleChain chain({LocalName::body, LocalName::b, LocalName::h1});
     CHECK_EQUAL(chain.last().inherited->fontWeight, 700);
+}
+
+// color's initial value is CanvasText in the page's used scheme
+// (https://drafts.csswg.org/css-color-4/#the-color-property): black in light, white in dark, inherited down.
+TEST(styleResolverColoursTextInThePagesScheme) {
+    CHECK_EQUAL(css::StyleResolver({}).initialStyle().inherited->color, css::canvasTextColor(css::ColorScheme::light));
+    dom::Document document;
+    css::StyleResolver resolver({}, css::ColorScheme::dark);
+    CHECK_EQUAL(resolver.initialStyle().inherited->color, base::rgb(0xFF, 0xFF, 0xFF));
+    const dom::Element& paragraph = document.createElement(dom::Namespace::html, LocalName::p);
+    CHECK_EQUAL(resolver.resolve(paragraph, resolver.initialStyle()).inherited->color, base::rgb(0xFF, 0xFF, 0xFF));
 }

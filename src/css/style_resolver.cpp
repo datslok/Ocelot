@@ -92,9 +92,10 @@ std::size_t StyleResolver::CacheKeyHash::operator()(const CacheKey& key) const {
     return static_cast<std::size_t>(hash.value);
 }
 
-StyleResolver::StyleResolver(const StyleSettings& styleSettings) : settings(styleSettings) {
+StyleResolver::StyleResolver(const StyleSettings& styleSettings, ColorScheme scheme) : settings(styleSettings) {
     InheritedStyle& inherited = inheritedGroups.emplace_back();
     inherited.fontSize = mediumSize(GenericFamily::serif);
+    inherited.color = canvasTextColor(scheme);
     const BoxStyle& box = boxGroups.emplace_back();
     addStyle(&inherited, &box);
     anonymousBlockBox = &boxGroups.emplace_back(BoxStyle{.display = Display::block});

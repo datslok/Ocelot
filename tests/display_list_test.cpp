@@ -54,6 +54,12 @@ TEST(displayListPaintsTheCanvasInThePagesScheme) {
     CHECK(list.glyphs.empty());
 }
 
+// A page in the dark scheme, as one supporting it is for a user who prefers it, has the dark Canvas, #121212.
+TEST(displayListPaintsADarkPagesCanvasDark) {
+    const test::LaidOutPage page(u"");
+    CHECK_EQUAL(paint::recordDisplayList(page.viewport, css::ColorScheme::dark).canvas, base::rgb(0x12, 0x12, 0x12));
+}
+
 // Text runs in tree order (Appendix E step 7), each at its line's left and baseline on the page: p's runs at body's
 // (8, 16), b's after "a "; blockquote's 40 px in, below p and their collapsed 16 px margins.
 TEST(displayListPlacesTextRunsOnThePage) {

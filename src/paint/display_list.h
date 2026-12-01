@@ -1,6 +1,7 @@
 #pragma once
 
 #include "base/pixel_buffer.h"
+#include "css/system_colors.h"
 #include "layout/fragment.h"
 #include "layout/layout_unit.h"
 #include "text/glyph_cache.h"
@@ -45,11 +46,11 @@ struct DisplayList {
 /*
  * The viewport's fragments painted in CSS 2.1 Appendix E's order (https://www.w3.org/TR/CSS2/zindex.html) for normal
  * flow without positioning: step 4's block backgrounds (none yet: nothing has one before the CSS parser), then step
- * 7's inline content, text runs in tree order, then indexed. The canvas is CSS Color Adjust's Canvas in the page's
+ * 7's inline content, text runs in tree order, then indexed. The canvas is CSS Color 4's Canvas in the page's used
  * scheme. A run whose text has no face draws nothing and is left out. Recursive, a level a fragment, as layout. Cost:
  * O(fragments + glyphs), and sorting the runs by top, which tree order mostly already is; 36 B a run and 12 B a glyph.
  */
-DisplayList recordDisplayList(const layout::Fragment& viewport);
+DisplayList recordDisplayList(const layout::Fragment& viewport, css::ColorScheme scheme = css::defaultColorScheme);
 
 // The list's runsByTop and tallestRun made from its runs' ink.
 void indexGlyphRuns(DisplayList& list);

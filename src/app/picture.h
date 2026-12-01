@@ -7,9 +7,9 @@
 
 namespace app {
 
-// What the window shows: the page, painted in its own scheme (light, as it declares none), or without one the user's
-// scheme's canvas. It owns the pixel buffer, keeps it the window's size, and presents only what changed. All three
-// must outlive it.
+// What the window shows: the page, painted in its used scheme (light unless it supports the user's), or without one
+// the user's scheme's canvas. It owns the pixel buffer, keeps it the window's size, and presents only what changed. All
+// three must outlive it.
 class Picture {
 public:
     Picture(platform::Window& window, const AppearanceSettings& appearance, PageView& page);
@@ -18,7 +18,8 @@ public:
     // again at the new size) or when the window was uncovered, and during a drag.
     void showWhole();
 
-    // Paints what changed since (without a page, the colour scheme, repainting whole) and shows only that. Whether
+    // Paints what changed since (a new colour scheme the page follows, or without a page its canvas, repainting whole)
+    // and shows only that. Whether
     // anything was shown.
     bool showChanges();
 

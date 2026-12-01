@@ -2,6 +2,7 @@
 
 #include "css/computed_style.h"
 #include "css/style_settings.h"
+#include "css/system_colors.h"
 #include "dom/element.h"
 
 #include <cstddef>
@@ -16,11 +17,12 @@ namespace css {
  * group it makes until it goes. Shared as Firefox's style sharing and Blink's matched properties cache: elements of
  * one tag under one parent style get one style, and a group no rule changes is the parent's (inherited) or the
  * initial one (not inherited). Cost: a lookup an element; RAM grows with distinct styles, not elements
- * (docs/research/FIRST_LAYOUT.md). The settings are read as each style is made and must outlive it.
+ * (docs/research/FIRST_LAYOUT.md). The settings are read as each style is made and must outlive it. The page's used
+ * colour scheme (css/color_scheme.h) gives `color`'s initial CanvasText; a new scheme takes a new resolver.
  */
 class StyleResolver {
 public:
-    explicit StyleResolver(const StyleSettings& settings);
+    explicit StyleResolver(const StyleSettings& settings, ColorScheme scheme = defaultColorScheme);
     StyleResolver(const StyleResolver&) = delete;
     StyleResolver& operator=(const StyleResolver&) = delete;
 

@@ -6,7 +6,8 @@
 
 #include <string>
 
-// View source's document (docs/research/VIEW_SOURCE.md): the source as one text in a pre, built, never parsed.
+// View source's document (docs/research/VIEW_SOURCE.md): the source as one text in a pre, built, never parsed, and a
+// meta saying it supports both colour schemes, so it follows the user's.
 
 namespace {
 
@@ -22,6 +23,9 @@ std::string sourceTree(std::u16string source) {
 TEST(viewSourceKeepsMarkupAsText) {
     CHECK_EQUAL(sourceTree(u"\n<p>a &amp; b</p>\n"), R"(| <html>
 |   <head>
+|     <meta>
+|       content="light dark"
+|       name="color-scheme"
 |   <body>
 |     <pre>
 |       "
@@ -32,5 +36,12 @@ TEST(viewSourceKeepsMarkupAsText) {
 
 // An empty file shows an empty pre, with no empty text in it.
 TEST(viewSourceOfAnEmptyFileIsAnEmptyPre) {
-    CHECK_EQUAL(sourceTree(u""), "| <html>\n|   <head>\n|   <body>\n|     <pre>\n");
+    CHECK_EQUAL(sourceTree(u""), R"(| <html>
+|   <head>
+|     <meta>
+|       content="light dark"
+|       name="color-scheme"
+|   <body>
+|     <pre>
+)");
 }

@@ -9,20 +9,45 @@
 
 namespace app {
 
-PageView::PageView(std::unique_ptr<dom::Document> page, const css::StyleSettings& styleSettings,
-                   layout::FontFileSource& fontFiles, const text::TextSettings& textSettings)
-    : document(std::move(page)), resolver(styleSettings), fonts(fontFiles),
+PageView::PageView(std::unique_ptr<dom::Document> page, const css::StyleSettings& settings,
+                   css::ColorScheme preferredScheme, layout::FontFileSource& fontFiles,
+                   const text::TextSettings& textSettings)
+    : document(std::move(page)), styleSettings(settings), fonts(fontFiles),
       cache(static_cast<std::uint64_t>(std::max<std::int64_t>(textSettings.glyphCacheKilobytes, 0)) * 1024),
       gamma(textSettings.gamma, textSettings.contrast) {
     if (document) {
-        boxes.emplace(*document, resolver);
+        supportedSchemes = css::pageSupportedColorSchemes(*document);
+        usedScheme = css::usedColorScheme(supportedSchemes, preferredScheme);
+        style();
     }
+}
+
+void PageView::style() {
+    boxes.reset();
+    resolver.emplace(styleSettings, usedScheme);
+    boxes.emplace(*document, *resolver);
+    // Laid out again at the next paint, whatever its size.
+    laidOutWidth = -1;
+    laidOutHeight = -1;
+}
+
+bool PageView::followColorScheme(css::ColorScheme preferredScheme) {
+    if (!hasPage()) {
+        return false;
+    }
+    const css::ColorScheme scheme = css::usedColorScheme(supportedSchemes, preferredScheme);
+    if (scheme == usedScheme) {
+        return false;
+    }
+    usedScheme = scheme;
+    style();
+    return true;
 }
 
 void PageView::layOut(int width, int height) {
     viewport =
         layout::layoutDocument(*boxes, layout::LayoutUnit::fromInt(width), layout::LayoutUnit::fromInt(height), fonts);
-    list = paint::recordDisplayList(viewport);
+    list = paint::recordDisplayList(viewport, usedScheme);
     laidOutWidth = width;
     laidOutHeight = height;
     ++layouts;

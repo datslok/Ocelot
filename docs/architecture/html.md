@@ -73,7 +73,7 @@ The spec's state machine (§13.2.5), one `case` per state and one function per s
 
 ## View source's document (`html/view_source.h`)
 
-`buildSourceDocument(source, document)` gives a page's text as a document: `html`, `head`, `body` and a `pre` holding the text as one node, built rather than parsed, so markup shows as text and a first line feed stays; an empty source leaves the `pre` empty. No spec defines it; Chromium, Firefox and Ladybird each generate one, laid out and painted as any page (`docs/research/VIEW_SOURCE.md`). The text comes from `decodeDocumentBytes` (`tree-builder.md`), so it is what the parser saw.
+`buildSourceDocument(source, document)` gives a page's text as a document: `html`, a `head` holding `<meta name="color-scheme" content="light dark">` so the source follows the user's scheme (as Chromium's and Ladybird's), `body` and a `pre` holding the text as one node, built rather than parsed, so markup shows as text and a first line feed stays; an empty source leaves the `pre` empty. No spec defines it; Chromium, Firefox and Ladybird each generate one, laid out and painted as any page (`docs/research/VIEW_SOURCE.md`). The text comes from `decodeDocumentBytes` (`tree-builder.md`), so it is what the parser saw.
 
 ## Tests
 

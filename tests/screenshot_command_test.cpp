@@ -37,7 +37,7 @@ struct Shooting {
     text::TextSettings textSettings;
     test::AhemFontFiles fontFiles;
     // No page, so the canvas alone, which the checks below read.
-    app::PageView page{nullptr, styleSettings, fontFiles, textSettings};
+    app::PageView page{nullptr, styleSettings, appearance.colorScheme, fontFiles, textSettings};
     app::Picture picture{window, appearance, page};
     core::CommandRegistry registry;
     test::TempFolder folder{"ocelot-screenshot-test"};

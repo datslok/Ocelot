@@ -116,6 +116,9 @@ TEST(headlessDumpsAPagesSource) {
         CHECK(!app::dumpPage(run, {}).has_value());
         CHECK_EQUAL(readFile(folder.path / "out.txt"), R"(| <html>
 |   <head>
+|     <meta>
+|       content="light dark"
+|       name="color-scheme"
 |   <body>
 |     <pre>
 |       "<meta charset=windows-1251><p>)" "\xD0\xB9" R"(</p>

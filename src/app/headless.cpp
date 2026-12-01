@@ -3,6 +3,7 @@
 #include "app/page_file.h"
 #include "app/system_font_files.h"
 #include "app/write_file.h"
+#include "css/color_scheme.h"
 #include "css/style_resolver.h"
 #include "dom/document.h"
 #include "dom/tree_printer.h"
@@ -20,7 +21,9 @@ std::string dumpOf(const dom::Document& document, DumpKind kind, const BrowserSe
     if (kind == DumpKind::dom) {
         return dom::printTree(document);
     }
-    css::StyleResolver resolver(settings.style);
+    const css::ColorScheme scheme =
+        css::usedColorScheme(css::pageSupportedColorSchemes(document), settings.appearance.colorScheme);
+    css::StyleResolver resolver(settings.style, scheme);
     const layout::BoxTree tree(document, resolver);
     layout::FontCache fonts(fontFiles);
     const layout::Fragment viewport =

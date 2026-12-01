@@ -6,6 +6,7 @@
 #include "base/pixel_buffer.h"
 #include "base/rect.h"
 #include "css/style_settings.h"
+#include "css/system_colors.h"
 #include "dom/document.h"
 #include "html/tree_builder.h"
 #include "text/text_settings.h"
@@ -22,6 +23,10 @@ namespace {
 constexpr base::Pixel white = base::rgb(0xFF, 0xFF, 0xFF);
 constexpr base::Pixel black = base::rgb(0, 0, 0);
 constexpr base::Pixel red = base::rgb(0xFF, 0, 0);
+constexpr base::Pixel darkCanvas = base::rgb(0x12, 0x12, 0x12);
+
+// A page that supports both schemes (https://html.spec.whatwg.org/multipage/semantics.html#meta-color-scheme).
+constexpr std::u16string_view bothSchemes = u"<meta name=color-scheme content='light dark'><p>X</p>";
 
 const css::StyleSettings styleSettings;
 const text::TextSettings textSettings;
@@ -32,10 +37,12 @@ std::unique_ptr<dom::Document> parsed(std::u16string_view markup) {
     return document;
 }
 
-// A page view of markup, or of none, its faces Ahem, and a buffer filled red so what it leaves shows.
+// A page view of markup, or of none, for a user preferring dark (the default), its faces Ahem, and a buffer filled red
+// so what it leaves shows.
 struct ViewedPage {
     explicit ViewedPage(std::unique_ptr<dom::Document> document, int width = 100, int height = 80)
-        : page(std::move(document), styleSettings, fontFiles, textSettings), buffer(width, height) {
+        : page(std::move(document), styleSettings, css::ColorScheme::dark, fontFiles, textSettings),
+          buffer(width, height) {
         buffer.fill(buffer.bounds(), red);
     }
 
@@ -101,4 +108,45 @@ TEST(pageViewWrapsToTheBufferWidth) {
     narrow.paintAll();
     CHECK_EQUAL(narrow.buffer.pixel(40, 20), white);
     CHECK_EQUAL(narrow.buffer.pixel(8, 40), black);
+}
+
+// A page declaring no scheme stays light for a user who prefers dark (docs/research/COLOR_SCHEME.md).
+TEST(pageViewKeepsAPageDeclaringNoSchemeLight) {
+    ViewedPage viewed(parsed(u"<p>X</p>"));
+    viewed.paintAll();
+    CHECK_EQUAL(viewed.buffer.pixel(0, 0), white);
+    CHECK_EQUAL(viewed.buffer.pixel(8, 17), black);
+}
+
+// A page supporting dark takes the user's dark: the dark Canvas, CanvasText white.
+TEST(pageViewPaintsAPageSupportingDarkInTheUsersDark) {
+    ViewedPage viewed(parsed(bothSchemes));
+    viewed.paintAll();
+    CHECK_EQUAL(viewed.buffer.pixel(0, 0), darkCanvas);
+    CHECK_EQUAL(viewed.buffer.pixel(8, 17), white);
+    CHECK_EQUAL(viewed.buffer.pixel(24, 20), darkCanvas);
+}
+
+// A new preference the page supports restyles it and lays it out once more; the same one again does nothing.
+TEST(pageViewFollowsASchemeThePageSupports) {
+    ViewedPage viewed(parsed(bothSchemes));
+    viewed.paintAll();
+    CHECK(!viewed.page.followColorScheme(css::ColorScheme::dark));
+    CHECK(viewed.page.followColorScheme(css::ColorScheme::light));
+    viewed.paintAll();
+    CHECK_EQUAL(viewed.buffer.pixel(0, 0), white);
+    CHECK_EQUAL(viewed.buffer.pixel(8, 17), black);
+    CHECK_EQUAL(viewed.page.layoutCount(), std::size_t{2});
+    CHECK(!viewed.page.followColorScheme(css::ColorScheme::light));
+}
+
+// A preference that leaves the used scheme as it was costs nothing: no restyle, no layout. Nor with no page.
+TEST(pageViewIgnoresASchemeThatChangesNothing) {
+    ViewedPage viewed(parsed(u"<p>X</p>"));
+    viewed.paintAll();
+    CHECK(!viewed.page.followColorScheme(css::ColorScheme::light));
+    viewed.paintAll();
+    CHECK_EQUAL(viewed.page.layoutCount(), std::size_t{1});
+    ViewedPage none(nullptr);
+    CHECK(!none.page.followColorScheme(css::ColorScheme::light));
 }

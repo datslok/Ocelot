@@ -16,7 +16,8 @@
 #include <string_view>
 #include <utility>
 
-// What the window shows: the page in its own (light) scheme, or without one the user's scheme's canvas.
+// What the window shows: the page in its used scheme (light unless it supports the user's), or without one the user's
+// scheme's canvas.
 
 namespace {
 
@@ -37,10 +38,10 @@ std::unique_ptr<dom::Document> parsed(std::u16string_view markup) {
     return document;
 }
 
-// A page view of markup, or of no page, its faces Ahem.
+// A page view of markup, or of no page, for a user preferring dark (the default), its faces Ahem.
 struct ShownPage {
     explicit ShownPage(std::unique_ptr<dom::Document> document)
-        : page(std::move(document), styleSettings, fontFiles, textSettings) {}
+        : page(std::move(document), styleSettings, css::ColorScheme::dark, fontFiles, textSettings) {}
 
     test::AhemFontFiles fontFiles;
     app::PageView page;
@@ -126,4 +127,31 @@ TEST(pictureLaysThePageOutAgainWhenResized) {
     picture.showWhole();
     CHECK_EQUAL(window.shownPixel(40, 20), white);
     CHECK_EQUAL(window.shownPixel(8, 40), black);
+}
+
+// A page supporting both schemes follows a change of the user's at the next showChanges, repainted whole.
+TEST(pictureRepaintsAPageFollowingTheScheme) {
+    platform::Window window(hiddenWindow());
+    app::AppearanceSettings appearance;
+    ShownPage shown(parsed(u"<meta name=color-scheme content='light dark'><p>X</p>"));
+    app::Picture picture(window, appearance, shown.page);
+    picture.showWhole();
+    CHECK_EQUAL(window.shownPixel(100, 100), dark);
+    appearance.colorScheme = css::ColorScheme::light;
+    CHECK(picture.showChanges());
+    CHECK_EQUAL(window.shownPixel(100, 100), white);
+    CHECK_EQUAL(window.shownPixel(8, 17), black);
+    CHECK(!picture.showChanges());
+}
+
+// A whole repaint, as after a resize, takes a new scheme too, though showChanges has not run since.
+TEST(pictureShowsTheSchemeWhenPaintedWhole) {
+    platform::Window window(hiddenWindow());
+    app::AppearanceSettings appearance;
+    ShownPage shown(parsed(u"<meta name=color-scheme content='light dark'><p>X</p>"));
+    app::Picture picture(window, appearance, shown.page);
+    picture.showWhole();
+    appearance.colorScheme = css::ColorScheme::light;
+    picture.showWhole();
+    CHECK_EQUAL(window.shownPixel(100, 100), white);
 }

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "base/pixel_buffer.h"
+#include "css/color_scheme.h"
 #include "css/style_resolver.h"
 #include "css/style_settings.h"
 #include "dom/document.h"
@@ -24,12 +25,14 @@ namespace app {
  * again only when the buffer's size changes; shaping included, as nothing is kept between layouts until dirty layout
  * (ROADMAP.md). With no document there is no page and nothing is painted. Here until the page/ layer exists. The
  * settings and the font files must outlive it; the glyph cache's budget, gamma and contrast are the text settings' at
- * the start. Cost: the page's DOM, styles, boxes, fragments and list; idle, nothing.
+ * the start. Styled in its used colour scheme (css/color_scheme.h): the schemes it supports, found once, with the
+ * user's preference. Cost: the page's DOM, styles, boxes, fragments and list; idle, nothing.
  */
 class PageView {
 public:
     PageView(std::unique_ptr<dom::Document> document, const css::StyleSettings& styleSettings,
-             layout::FontFileSource& fontFiles, const text::TextSettings& textSettings);
+             css::ColorScheme preferredScheme, layout::FontFileSource& fontFiles,
+             const text::TextSettings& textSettings);
 
     bool hasPage() const {
         return document != nullptr;
@@ -39,6 +42,10 @@ public:
     // changed since the last layout. Nothing without a page.
     void paint(base::PixelBuffer& buffer, base::Rect damage);
 
+    // The user's preferred scheme now: when it changes the page's used scheme, the page is styled and boxed again and
+    // laid out at the next paint, and true says it must be painted whole. A page that cannot use it costs nothing.
+    bool followColorScheme(css::ColorScheme preferredScheme);
+
     // How many times it was laid out: tests check a repaint at one size does not lay out again.
     std::size_t layoutCount() const {
         return layouts;
@@ -46,9 +53,14 @@ public:
 
 private:
     void layOut(int width, int height);
+    void style();
 
     std::unique_ptr<dom::Document> document;
-    css::StyleResolver resolver;
+    const css::StyleSettings& styleSettings;
+    std::optional<css::ColorSchemeSupport> supportedSchemes;
+    css::ColorScheme usedScheme = css::defaultColorScheme;
+    // Remade for a new scheme, the boxes pointing into its styles with it.
+    std::optional<css::StyleResolver> resolver;
     std::optional<layout::BoxTree> boxes;
     layout::FontCache fonts;
     text::GlyphCache cache;

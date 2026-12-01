@@ -11,13 +11,16 @@ void Picture::showWhole() {
     if (buffer.width() != window.width() || buffer.height() != window.height()) {
         buffer.resize(window.width(), window.height());
     }
+    // Painted whole anyway, so whether the page took a new scheme does not matter here.
+    page.followColorScheme(appearance.colorScheme);
     paintWhole();
     buffer.takeDamage();
     window.present(buffer, std::vector{buffer.bounds()});
 }
 
 bool Picture::showChanges() {
-    if (!page.hasPage() && css::canvasColor(appearance.colorScheme) != paintedBackground) {
+    if (page.hasPage() ? page.followColorScheme(appearance.colorScheme)
+                       : css::canvasColor(appearance.colorScheme) != paintedBackground) {
         paintWhole();
     }
     const std::vector<base::Rect> damage = buffer.takeDamage();

@@ -11,7 +11,7 @@ Computed style for phase 3's first page on screen: HTML's default rules matched 
 - **Display** holds the values HTML's rules give, the table ones too; layout treats tables as blocks until phase 4.
 - **`fontSizeIsMedium`** says the size is still the user's default: a child turning monospace then takes the monospace size (13 px), as Chrome and Firefox; a size set by em or `larger` clears it, so `code` in an `h1` keeps 32 px.
 
-- **`color`** is opaque until the parser brings alpha; its initial value is `CanvasText` in the UA default scheme, black, as pages are not yet styled in their used scheme.
+- **`color`** is opaque until the parser brings alpha; its initial value is `CanvasText` in the page's used scheme, which the resolver is made with.
 
 ## System colours (`css/system_colors.h`)
 
@@ -32,7 +32,7 @@ CSS Color 4's `Canvas` and `CanvasText` (`canvasColor`, `canvasTextColor`) for e
 - **`resolve(element, parentStyle)`:** the cascaded value is each property's last declaration (one specificity, so order decides); inherited properties take the parent's where none is declared; font size first, as the em of the lengths after it.
 - **Sharing:** a cache keyed by (tag with rules, parent style index) gives siblings of one tag one style; a group equal to the parent's (inherited) or the initial one (box) is that pointer. Keys are indices, not addresses (rule 10). Cost: a lookup an element; RAM grows with distinct styles.
 - **Ownership:** the resolver owns every style and group in deques, so pointers never move; they live as long as it.
-- **`initialStyle()`** is the root's parent: initial values, `medium` the settings' size.
+- **`initialStyle()`** is the root's parent: initial values, `medium` the settings' size, `color` `CanvasText` in the scheme the resolver was made with (`defaultColorScheme` unless given); a new scheme takes a new resolver.
 - **`anonymousBlock(parentStyle)`** (CSS 2.1 §9.2.1.1): the parent's inherited group, the rest initial but display block; cached by parent like the rest.
 - **Settings** (`css/style_settings.h`, the `style` group): `style.defaultFontSize` 16 and `style.monospaceFontSize` 13, read as styles are made.
 

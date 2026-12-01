@@ -98,7 +98,8 @@ int runBrowser(const app::BrowserSettings& settings, core::SavedSettings& saved,
                              .height = settings.window.height,
                              .hidden = options.hidden});
     app::SystemFontFiles fontFiles;
-    app::PageView page(openPage(options.page, settings.html), settings.style, fontFiles, settings.text);
+    app::PageView page(openPage(options.page, settings.html), settings.style, settings.appearance.colorScheme,
+                       fontFiles, settings.text);
     app::Picture picture(window, settings.appearance, page);
     window.setRepaint([&picture] { picture.showWhole(); });
     picture.showWhole();
