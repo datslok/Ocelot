@@ -67,6 +67,7 @@ add_library(test_framework STATIC
     test_settings.cpp
     png_reader.cpp
     image_compare.cpp
+    fuzzy.cpp
     reference_picture.cpp
 )
 target_link_libraries(test_framework PUBLIC
@@ -286,6 +287,10 @@ add_executable(tests
     draw_glyph_test.cpp
     png_reader_test.cpp
     image_compare_test.cpp
+    fuzzy_test.cpp
+    reftest.cpp
+    reftest_test.cpp
+    pages_test.cpp
     reference_picture_test.cpp
     text_line.cpp
     text_line_test.cpp

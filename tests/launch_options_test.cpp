@@ -69,7 +69,7 @@ TEST(badOptionsAreRefusedWithWhatWasWrong) {
         refusal({"--sned", "quit"}),
         std::string(
             "Unknown option \"--sned\". Options: <file>, --pipe <name>, --set <key=value>, --fake-clock, --hidden, ") +
-            "--headless <file>, --dump dom|layout <out>, --send <command...>");
+            "--headless <file>, --dump dom|layout|png <out>, --send <command...>");
     CHECK_EQUAL(refusal({"--pipe"}), "--pipe needs a name");
     CHECK_EQUAL(refusal({"--pipe", "a b"}), "A pipe's name is 1 to 64 letters, digits and dashes, not \"a b\"");
     CHECK_EQUAL(refusal({"--pipe", "a", "--pipe", "b"}), "--pipe was given twice");
@@ -91,15 +91,17 @@ TEST(headlessTakesAPageAndWhatToDump) {
     const app::LaunchOptions layout = app::parseLaunchOptions({"--headless", "page.html", "--dump", "layout", "o.txt"});
     REQUIRE(layout.headless.has_value());
     CHECK(layout.headless->dump == app::DumpKind::layout);
+    const app::LaunchOptions png = app::parseLaunchOptions({"--headless", "page.html", "--dump", "png", "o.png"});
+    REQUIRE(png.headless.has_value());
+    CHECK(png.headless->dump == app::DumpKind::png);
 }
 
 TEST(headlessOptionsAreRefusedWithWhatWasWrong) {
     CHECK_EQUAL(refusal({"--headless"}), "--headless needs a file");
-    CHECK_EQUAL(refusal({"--headless", "a.html"}), "--headless needs --dump dom|layout <out>");
+    CHECK_EQUAL(refusal({"--headless", "a.html"}), "--headless needs --dump dom|layout|png <out>");
     CHECK_EQUAL(refusal({"--dump", "dom", "out.txt"}), "--dump needs --headless <file>");
     CHECK_EQUAL(refusal({"--headless", "a.html", "--dump", "dom"}), "--dump needs what to dump and a file");
-    CHECK_EQUAL(refusal({"--headless", "a.html", "--dump", "png", "out.png"}),
-                "--dump takes dom or layout; png comes with painting");
+    CHECK_EQUAL(refusal({"--headless", "a.html", "--dump", "pdf", "out.pdf"}), "--dump takes dom, layout or png");
     CHECK_EQUAL(refusal({"--headless", "a.html", "--headless", "b.html", "--dump", "dom", "out.txt"}),
                 "--headless was given twice");
     CHECK_EQUAL(refusal({"--headless", "a.html", "--dump", "dom", "a.txt", "--dump", "dom", "b.txt"}),

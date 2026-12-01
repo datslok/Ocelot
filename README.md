@@ -55,6 +55,7 @@ A running Ocelot takes commands from the command line, over a pipe only your Win
 | `ocelot.exe view-source:<page.html>` | Shows a saved page's text, decoded as the parser read it, in your dark or light scheme |
 | Ctrl+U, or `--send view-source` | Switches the window between the page and its text |
 | `ocelot.exe --headless <page.html> --dump layout <out.txt>` | The same, writing its boxes laid out at 800 by 600 (`headless.width`, `headless.height`): a line each, with its place and size |
+| `ocelot.exe --headless <page.html> --dump png <out.png>` | The same, writing the page's picture at 800 by 600, as the window would show it |
 | `ocelot.exe --fake-clock` | Starts it with time standing still, for tests: `--send advance <ms>` moves it, `--send clock` shows it |
 | `ocelot.exe --send help` | Lists the commands of the running Ocelot; add `--pipe <name>` before `--send` for another one |
 | `ocelot.exe --send list` | Every setting, its value and what it takes |

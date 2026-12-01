@@ -89,7 +89,10 @@ Milestone: a saved page, styled and scrollable; Acid1.
       - [x] 5c1. `tab-size`, inherited, 8; a view-source document's flag and sheet: `tab-size: 4`, as Chromium's
       - [x] 5c2. Tab stops while lines fill: from the content edge, 0.5ch, no glyph; only a line's tabs walked
     - [x] 5d. Ctrl+U: a key mapped to the `view-source` command, toggling between the page and its source
-  - [ ] 6. `--dump png` and reference pages, shared across machines and checked by the suite, fuzzy as WPT's
+  - [x] 6. `--dump png` and reference pages, shared across machines and checked by the suite, fuzzy as WPT's, [plan](docs/research/REFTESTS.md)
+    - [x] 6a. `--headless <file> --dump png <out>`: the 800 by 600 viewport painted as the window does, as a PNG
+    - [x] 6b. WPT's fuzzy meta parsed and checked as wptrunner's `check_pass`, exact without one
+    - [x] 6c. `tests/pages/`: tests and their `rel=match` and `mismatch` references rendered and compared by the suite
   - [ ] 7. Scrolling: the kept pixels moved, only the exposed strip painted
 - [ ] CSS tokenizer and parser (Syntax 3); the default sheet parsed from its text, the table gone
 - [ ] Selectors 4 matching (right to left, ancestor Bloom filter, rule buckets), the cascade, computed values

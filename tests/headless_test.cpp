@@ -4,15 +4,19 @@
 #include "ahem_font_files.h"
 #include "app/browser_settings.h"
 #include "app/headless.h"
+#include "base/pixel_buffer.h"
+#include "png_reader.h"
 
+#include <cstdint>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
-// --headless <file> --dump dom|layout <out> (docs/research/HEADLESS_DOM.md, FIRST_LAYOUT.md): a saved page's DOM
+// --headless <file> --dump dom|layout|png <out> (docs/research/HEADLESS_DOM.md, FIRST_LAYOUT.md): a saved page's DOM
 // written in html5lib's tree format or its boxes as layout::printBoxTree, and each way it can fail, named.
 
 namespace {
@@ -138,4 +142,51 @@ TEST(headlessNamesASourceItCannotRead) {
     const std::optional<std::string> xml =
         app::dumpPage(domDump("view-source:" + pathText(folder.path / "page.xml"), folder.path / "out.txt"), {});
     CHECK_EQUAL(xml.value_or(""), pathText(folder.path / "page.xml") + " is XML, and Ocelot has no XML parser yet");
+}
+
+namespace {
+
+// A picture --dump png wrote, read back; empty when it is not one of ours.
+base::PixelBuffer readPicture(const std::filesystem::path& path) {
+    const std::string bytes = readFile(path);
+    const std::vector<std::uint8_t> file(bytes.begin(), bytes.end());
+    return test::readOurPng(file).value_or(base::PixelBuffer());
+}
+
+constexpr base::Pixel white = base::rgb(0xFF, 0xFF, 0xFF);
+constexpr base::Pixel black = base::rgb(0, 0, 0);
+constexpr base::Pixel darkCanvas = base::rgb(0x12, 0x12, 0x12);
+
+} // namespace
+
+// --dump png (docs/research/REFTESTS.md): the 800 by 600 viewport painted as the window paints it. The saved page
+// declares no scheme, so it is light for the dark default; "No script"'s N is Ahem's 16 px square at body's (8,16).
+TEST(headlessPaintsAPageAsAPng) {
+    const test::TempFolder folder("ocelot-headless-test");
+    const std::filesystem::path out = folder.path / "page.png";
+    const std::filesystem::path page = std::filesystem::path(OCELOT_SOURCE_DIR) / "tests/data/headless_page.html";
+    const app::HeadlessRun run{.page = pathText(page), .dump = app::DumpKind::png, .out = pathText(out)};
+    test::AhemFontFiles ahem;
+    CHECK(!app::dumpPage(run, {}, ahem).has_value());
+    const base::PixelBuffer picture = readPicture(out);
+    REQUIRE(picture.width() == 800 && picture.height() == 600);
+    CHECK_EQUAL(picture.pixel(4, 4), white);
+    CHECK_EQUAL(picture.pixel(16, 24), black);
+    CHECK_EQUAL(picture.pixel(16, 10), white);
+    CHECK_EQUAL(picture.pixel(799, 599), white);
+}
+
+// A page's source supports both schemes, so it takes the user's: the dark default's canvas.
+TEST(headlessPaintsASourceInTheUsersScheme) {
+    const test::TempFolder folder("ocelot-headless-test");
+    writeBytes(folder.path / "page.html", "<p>x</p>");
+    const app::HeadlessRun run{.page = "view-source:" + pathText(folder.path / "page.html"),
+                               .dump = app::DumpKind::png,
+                               .out = pathText(folder.path / "source.png")};
+    test::AhemFontFiles ahem;
+    CHECK(!app::dumpPage(run, {}, ahem).has_value());
+    const base::PixelBuffer picture = readPicture(folder.path / "source.png");
+    REQUIRE(picture.width() == 800 && picture.height() == 600);
+    CHECK_EQUAL(picture.pixel(4, 4), darkCanvas);
+    CHECK_EQUAL(picture.pixel(799, 599), darkCanvas);
 }

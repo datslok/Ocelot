@@ -62,6 +62,7 @@ Every doc, one line each.
 | `docs/research/HEADLESS_DOM.md` | `--headless --dump dom`: what five engines print as a DOM, loading a document from bytes, a local file's encoding when undeclared, writing the output; the options |
 | `docs/research/HTML_TOKENIZER.md` | The HTML tokenizer: the spec's 84 states, character references and their storage, html5lib's tests, how five engines tokenize and what made them fast; the options |
 | `docs/research/TREE_BUILDER.md` | The HTML tree builder and DOM nodes: the spec's 21 insertion modes, WPT's 1973 tree tests, how six parsers build theirs and five engines store nodes; the options |
+| `docs/research/REFTESTS.md` | `--dump png` and reference pages: WPT's reftests and fuzzy meta to the letter, Ladybird's, Chromium's, Firefox's and Servo's, command-line screenshots; the plan |
 | `docs/research/SELECTEDCONTENT.md` | `selectedcontent`: the spec's copy of the selected option, how four engines do it, its cost while parsing, what our DOM lacks |
 | `docs/research/FOREIGN_CONTENT.md` | Foreign content: SVG and MathML in HTML, the dispatcher and the foreign rules, Blink's name tables, the WPT runs waiting, the plan |
 | `docs/research/FRAGMENTS.md` | Fragment parsing (`innerHTML`'s parser): the spec's redirection map, five engines' roots, contexts and fast paths; the depth limit of 512 in five engines and the open spec issue; the plan |

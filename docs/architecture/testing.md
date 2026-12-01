@@ -58,6 +58,15 @@ Tests run sorted by file and line, the same order every run.
 - **For the eye, not references** (`tests/eye_text_test.cpp`): the sample sentence in Segoe UI at 12, 13, 14, 16, 20 and 24 px, light on dark and dark on light, saved as `build/<preset>/eye/segoe_ui_*.png`. Segoe UI differs between Windows versions, so nothing is compared; the test is skipped without it and found through the system font list. `tests/data/eye_text.html` shows Chrome the same words, sizes and colours, to open beside them at 100% zoom; gamma and contrast are tried with `--set`.
 - **The check's own tests** (`tests/reference_picture_test.cpp`) run in a temp folder: missing, saved then matching, differing with a heatmap, a size change.
 
+## Reference pages
+
+`tests/pages/` holds pages that name references, as WPT's reftests (`docs/research/REFTESTS.md`): `<link rel=match href>` (should look the same) or `rel=mismatch` (should differ), a reference's name ending `-ref.html` by custom; a page naming none is only a reference. `pagesLookLikeTheirReferences` (`tests/pages_test.cpp`) renders each test and its references with `app::paintPage` at 800 × 600 in the system's fonts and compares them, so both pictures come from one machine and no font version can fail them.
+
+- **Passing** (`test::runReftest`, `tests/reftest.h`): one match reference matching, every mismatch one differing, as WPT's docs say. Matching is exact unless the page has a `<meta name=fuzzy content="maxDifference;totalPixels">`, parsed and checked as wptrunner does (`tests/fuzzy.h`): a reference's own (`ref.html:` before the value) over the one without a prefix.
+- **Failing:** the test's picture, each failing reference's and a heatmap go to `build/<preset>/reftest/pages/` (`<test>.actual.png`, `<test>.<ref>.expected.png`, `<test>.<ref>.diff.png`), and the failure names the pair, the largest difference and the pixels differing.
+- **Adding one:** a test page and its reference, each the simplest markup showing the same picture another way; no new code. Chains and `reftest-wait` are not followed yet.
+- **Tests of the runner** (`tests/reftest_test.cpp`, in Ahem in a temp folder) and of fuzzy (`tests/fuzzy_test.cpp`, the manifest's cases and errors, `check_pass`'s ranges and its two from-zero cases).
+
 ## The progress bar
 
 `tests.exe` writes a line per test as it starts, so the window scrolls, the last line being the test running:

@@ -1,15 +1,19 @@
 #include "app/headless.h"
 
 #include "app/page_file.h"
+#include "app/page_view.h"
 #include "app/system_font_files.h"
 #include "app/write_file.h"
 #include "css/color_scheme.h"
 #include "css/style_resolver.h"
 #include "dom/document.h"
 #include "dom/tree_printer.h"
+#include "image/png_writer.h"
 #include "layout/block_layout.h"
 #include "layout/box_tree.h"
 #include "layout/box_tree_printer.h"
+
+#include <utility>
 
 namespace app {
 
@@ -39,13 +43,24 @@ std::optional<std::string> dumpPage(const HeadlessRun& run, const BrowserSetting
     return dumpPage(run, settings, systemFonts);
 }
 
+base::PixelBuffer paintPage(std::unique_ptr<dom::Document> document, const BrowserSettings& settings,
+                            layout::FontFileSource& fonts) {
+    PageView page(std::move(document), settings.style, settings.appearance.colorScheme, fonts, settings.text);
+    base::PixelBuffer picture(static_cast<int>(settings.headless.width), static_cast<int>(settings.headless.height));
+    page.paint(picture, picture.bounds());
+    return picture;
+}
+
 std::optional<std::string> dumpPage(const HeadlessRun& run, const BrowserSettings& settings,
                                     layout::FontFileSource& fonts) {
-    dom::Document document;
-    if (std::optional<std::string> error = readPage(run.page, settings.html, document)) {
+    auto document = std::make_unique<dom::Document>();
+    if (std::optional<std::string> error = readPage(run.page, settings.html, *document)) {
         return error;
     }
-    if (!writeFile(run.out, dumpOf(document, run.dump, settings, fonts))) {
+    const bool written = run.dump == DumpKind::png
+                             ? writeFile(run.out, image::encodePng(paintPage(std::move(document), settings, fonts)))
+                             : writeFile(run.out, dumpOf(*document, run.dump, settings, fonts));
+    if (!written) {
         return "Could not write " + run.out;
     }
     return std::nullopt;
