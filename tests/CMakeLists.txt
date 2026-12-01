@@ -155,6 +155,7 @@ add_library(css_test_files OBJECT
     system_colors_test.cpp
     color_scheme_test.cpp
     css_tokenizer_test.cpp
+    css_token_stream_test.cpp
     css_token_lines.cpp
     css_parsing_tests_test.cpp
     ${THIRD_PARTY}/css_parsing_tests/tests.txt

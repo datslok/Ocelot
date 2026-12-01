@@ -25,6 +25,24 @@ std::string numericLine(const css::Tokenizer& tokenizer, const Token& token, std
                        numberType);
 }
 
+// The token that ends what token opens (https://drafts.csswg.org/css-syntax-3/#consume-simple-block's mirror), if
+// it opens anything.
+std::optional<TokenType> closerOf(TokenType type) {
+    switch (type) {
+    case TokenType::function:
+    case TokenType::openParenthesis:
+        return TokenType::closeParenthesis;
+    case TokenType::openSquare:
+        return TokenType::closeSquare;
+    case TokenType::openCurly:
+        return TokenType::closeCurly;
+    default:
+        return std::nullopt;
+    }
+}
+
+} // namespace
+
 std::string tokenLine(const css::Tokenizer& tokenizer, const Token& token) {
     switch (token.type) {
     case TokenType::ident:
@@ -85,24 +103,6 @@ std::string tokenLine(const css::Tokenizer& tokenizer, const Token& token) {
     }
     return "end of file";
 }
-
-// The token that ends what token opens (https://drafts.csswg.org/css-syntax-3/#consume-simple-block's mirror), if
-// it opens anything.
-std::optional<TokenType> closerOf(TokenType type) {
-    switch (type) {
-    case TokenType::function:
-    case TokenType::openParenthesis:
-        return TokenType::closeParenthesis;
-    case TokenType::openSquare:
-        return TokenType::closeSquare;
-    case TokenType::openCurly:
-        return TokenType::closeCurly;
-    default:
-        return std::nullopt;
-    }
-}
-
-} // namespace
 
 std::vector<std::string> componentValueLines(std::u16string_view text, css::UnicodeRanges ranges) {
     const std::u16string preprocessed = css::preprocess(text);

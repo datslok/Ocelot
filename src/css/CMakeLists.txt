@@ -5,6 +5,7 @@ add_library(css STATIC
     color_scheme.cpp
     preprocess.cpp
     tokenizer.cpp
+    token_stream.cpp
 )
 target_link_libraries(css PUBLIC
     base

@@ -101,6 +101,8 @@ Milestone: a saved page, styled and scrollable; Acid1.
 - [ ] CSS tokenizer and parser (Syntax 3); HTML's sheet parsed from its text: `css-syntax`, [plan](docs/research/CSS_SYNTAX.md)
   - [x] a. Tokenizer: preprocessing, 16-byte tokens over UTF-16, values on request, rewinding; css-parsing-tests' tokens
   - [ ] b. Parser: a token stream (one cached token, marks), our entry points, nested block contents, declarations as ranges
+    - [x] Token stream: the index an offset in the text, marks a stack of offsets, the last token kept
+    - [ ] Consume steps: rules with prelude ranges, declarations as ranges, nesting; entry points; css-parsing-tests
   - [ ] c. Property values: our 17 longhands and the margin and padding shorthands HTML's sheet writes
   - [ ] d. HTML's sheet as text: a generated `.cpp` from a checked-in `html.css`, parsed once a process, tested
 - [ ] Selectors 4 matching (right to left, ancestor Bloom filter, rule buckets), the cascade, computed values; the table gone

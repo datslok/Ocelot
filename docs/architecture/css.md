@@ -15,8 +15,18 @@ CSS Syntax 3's §4 to the letter, step and section links in comments; the plan a
 - **Parse errors** are recovered from as the spec says and not reported.
 - **Cost:** CPU grows with the text read, each token once, plus a value each time asked; RAM a token at a time, the text held by the caller.
 
+## The token stream (`css/token_stream.h`)
+
+Syntax 3's token stream (§5.3) over the tokenizer, made on demand as Blink's, Firefox's and Ladybird's.
+
+- **The index is an offset** in the text where the next token's tokenizing starts: a mark is one on a stack, restoring it rewinds the tokenizer, and the text between two indexes is what their tokens were read from (a declaration's original text).
+- **One cached token:** the last read, with the offset it was read from, so `nextToken()` again or a restore to just before it costs no tokenizing.
+- **End of file** is a zero-width token: consuming it leaves the index where it is. A restore or discard without a mark throws `std::logic_error`, a parser bug.
+- The spec's "process" is the parser's `switch` on `nextToken().type`.
+
 ### Its tests
 
+- **`tests/css_token_stream_test.cpp`:** the next token staying, the index as an offset, empty and the end of file repeated, marks as a stack, restored and discarded, a restore just after one token, no mark, whitespace and comments discarded, unicode ranges passed on.
 - **`tests/css_parsing_tests_test.cpp`:** css-parsing-tests' `component_value_list.json` (50 tests), turned into lines at build time by `tools/convert_css_parsing_tests.py` (`build/third_party/css_parsing_tests/tests.txt`), each input's component values compared line for line. The tests follow the 2021 draft; the converter reads them as today's: unicode-range tokens only in tests marked to allow them, old match tokens (`~=`, `||`) as two delims, `eof-in-string` and `eof-in-url` as reported errors, and one test the draft changed (`DRAFT_CHANGES`: U+0080 and U+0081 are no longer ident code points). All 50 pass. `tests/css_token_lines.h` nests tokens into functions and blocks for printing until the parser does.
 - **`tests/css_tokenizer_test.cpp`:** preprocessing, unicode ranges off by default and their values, today's non-ASCII list, code points past U+FFFF, escapes, the escaped flag, `url` named with escapes or capitals, `valueIs`, numbers and their edges, rewinding, the end of file repeated. **`tools/test_convert_css_parsing_tests.py`:** the converter's own.
 - **`tests/quoted.h`** (the quoted strings of both converters' lines) is shared by the HTML and CSS tests through the test framework.
