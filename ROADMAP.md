@@ -105,6 +105,7 @@ Milestone: a saved page, styled and scrollable; Acid1.
 - [ ] Dirty style and layout, a layout cache by constraint space: a change costs what changed
 - [ ] F4 overlay: each frame's style, layout, paint and raster times
 - [ ] A first browser UI (address bar), drawn directly, designed from [the UI research](docs/research/BROWSER_UI.md)
+  - [ ] Smooth scrolling on the engine's clock, off when Windows' animations are off, [notes](docs/research/SCROLLING.md)
 - [ ] A benchmark: RAM and idle CPU over saved pages, tracked in the build log
 
 ## Phase 4: Network and navigation
