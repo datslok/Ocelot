@@ -63,9 +63,9 @@ struct ShapedItem {
 class LineLayout {
 public:
     LineLayout(const Box& block, LayoutUnit width, LayoutUnit left, LayoutUnit top, FontCache& fonts,
-               const LayOutBlock& layOutBlock, std::vector<Fragment>& out);
+               const LayOutBlock& layOutBlock, BlockStack& stack, std::vector<Fragment>& out);
 
-    LinesResult run();
+    void run();
 
 private:
     void shape(FontCache& fonts);
@@ -99,15 +99,17 @@ private:
     LayoutUnit left;
     LayoutUnit top;
     const LayOutBlock& layOutBlock;
+    BlockStack& stack;
     std::vector<Fragment>& out;
+    // The top of the line being added.
     LayoutUnit lineTop;
-    bool hasContent = false;
 };
 
 LineLayout::LineLayout(const Box& containingBlock, LayoutUnit width, LayoutUnit contentLeft, LayoutUnit contentTop,
-                       FontCache& fonts, const LayOutBlock& blockLayout, std::vector<Fragment>& fragments)
+                       FontCache& fonts, const LayOutBlock& blockLayout, BlockStack& blockStack,
+                       std::vector<Fragment>& fragments)
     : block(containingBlock), content(collectInlineContent(containingBlock)), availableWidth(width), left(contentLeft),
-      top(contentTop), layOutBlock(blockLayout), out(fragments) {
+      top(contentTop), layOutBlock(blockLayout), stack(blockStack), out(fragments) {
     // §10.8.1: every line starts with the block's own font, a zero-width strut.
     const css::InheritedStyle& style = *block.style->inherited;
     strut = extentOf(fonts.face(faceKeyFor(style)), style.fontSize);
@@ -221,7 +223,7 @@ std::size_t LineLayout::contentEnd(std::size_t start, std::size_t end) const {
     return end;
 }
 
-LinesResult LineLayout::run() {
+void LineLayout::run() {
     // The text between blocks inside inlines is filled into lines; each block takes the place after them.
     std::size_t start = 0;
     for (const InlineItem& item : content.items) {
@@ -232,7 +234,6 @@ LinesResult LineLayout::run() {
         }
     }
     fill(start, content.text.size());
-    return {.height = lineTop, .hasContent = hasContent};
 }
 
 // Lines filled greedily (CSS's default text-wrap: wrap): each break opportunity taken while the content before it,
@@ -283,6 +284,7 @@ void LineLayout::addLine(std::size_t start, std::size_t end) {
             extent.include(extentOf(shaped[index].face, shaped[index].pixelSize));
         }
     }
+    lineTop = stack.placeLine(LayoutUnit::fromInt(extent.above + extent.below));
     for (std::size_t index = itemOf[start]; index < content.items.size() && content.items[index].start < lineEnd;
          ++index) {
         const InlineItem& item = content.items[index];
@@ -292,8 +294,6 @@ void LineLayout::addLine(std::size_t start, std::size_t end) {
             addRun(item, shaped[index], runStart, runEnd, start, extent);
         }
     }
-    lineTop += LayoutUnit::fromInt(extent.above + extent.below);
-    hasContent = true;
 }
 
 // The run of a text item on a line: its glyphs from runStart to runEnd, placed after the line's text before them.
@@ -332,23 +332,23 @@ void LineLayout::addRun(const InlineItem& item, const ShapedItem& shapedItem, st
                    .text = std::move(run)});
 }
 
-// A block inside an inline, at the full width below the lines before it, its margins its own: they do not collapse
-// with the lines'.
+// A block inside an inline, at the full width below the lines before it, its margins collapsing with those around it
+// as Chromium's (InlineLayoutAlgorithm::PlaceBlockInInline): the strut waiting goes into it, its end strut on out.
+// Chromium also makes the lines around it real when the inline has inline-axis padding, border or margin; ours draw
+// none until a page can set them (docs/research/BLOCK_IN_INLINE.md).
 void LineLayout::addBlock(const InlineItem& item) {
     const Sides margin = toUnits(item.box->style->box->margin);
-    Fragment fragment = layOutBlock(*item.box, availableWidth);
-    fragment.x = left + margin.left;
-    fragment.y = top + lineTop + margin.top;
-    lineTop += margin.top + fragment.height + margin.bottom;
-    out.push_back(std::move(fragment));
-    hasContent = true;
+    BlockResult result = layOutBlock(*item.box, availableWidth);
+    result.fragment.x = left + margin.left;
+    result.fragment.y = top + stack.placeBlock(margin.top, margin.bottom, result);
+    out.push_back(std::move(result.fragment));
 }
 
 } // namespace
 
-LinesResult layoutLines(const Box& block, LayoutUnit contentWidth, LayoutUnit left, LayoutUnit top, FontCache& fonts,
-                        const LayOutBlock& layOutBlock, std::vector<Fragment>& out) {
-    return LineLayout(block, contentWidth, left, top, fonts, layOutBlock, out).run();
+void layoutLines(const Box& block, LayoutUnit contentWidth, LayoutUnit left, LayoutUnit top, FontCache& fonts,
+                 const LayOutBlock& layOutBlock, BlockStack& stack, std::vector<Fragment>& out) {
+    LineLayout(block, contentWidth, left, top, fonts, layOutBlock, stack, out).run();
 }
 
 } // namespace layout

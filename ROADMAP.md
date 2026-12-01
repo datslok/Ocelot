@@ -79,6 +79,7 @@ Milestone: a saved page, styled and scrollable; Acid1.
       - [x] 4c1. The display list: Appendix E's order, plain commands in one buffer, glyphs aside, page coordinates
       - [x] 4c2. CPU raster: a damaged rect replayed from the list, commands found by top edge, glyphs by the cache
       - [x] 4c3. The window: `ocelot.exe <file>` laid out at its width and painted, again on resize; paragraph view goes
+    - [x] 4d. A block inside an inline collapses its margins with those around it, [plan](docs/research/BLOCK_IN_INLINE.md)
   - [x] 5. View source: `view-source:<file>` and Ctrl+U show the page's text, [plan](docs/research/VIEW_SOURCE.md)
     - [x] 5a. The source as a document: the file's bytes decoded as parsing did, in a `pre`; headless dumps too
     - [x] 5b. A document's schemes: pages light, the source the user's scheme, replacing the fixed `pageColorScheme`

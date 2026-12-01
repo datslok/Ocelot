@@ -44,6 +44,7 @@ Every doc, one line each.
 | `docs/research/BROWSER_UI.md` | Browser UI by evidence: pointing laws, tab and navigation studies, shortcuts, the address bar, readability, WCAG 2.2, open questions |
 | `docs/research/PARAGRAPH.md` | A first paragraph: line height and baseline from the font as browsers on Windows get them (measured), filling lines, glyphs at fractional sizes; what Ocelot takes |
 | `docs/research/FIRST_LAYOUT.md` | The page on screen before CSS: the default style sheet in five engines, computed style storage, Windows default fonts, boxes, blocks and margin collapsing, lines, dirty layout, painting order, display lists, scrolling, dumps; the plan |
+| `docs/research/BLOCK_IN_INLINE.md` | A block inside an inline: the spec's split and empty lines, how Chromium and Servo collapse its margins with the blocks around it, WPT's tests; the plan |
 | `docs/research/TAB_STOPS.md` | Tab stops: CSS Text 3's tab-size and tab stop, how Chromium, Firefox and Ladybird measure and paint tabs, view source's tab size; the plan |
 | `docs/research/VIEW_SOURCE.md` | View source: how Chromium, Firefox and Ladybird generate it as a document, tokens, colours, line numbers, dark mode; WebKit and Servo; the plan |
 | `docs/research/SHAPING.md` | Latin shaping: what CSS and HarfBuzz require, what Windows' fonts ask (measured), how browsers cache shaped text, options |

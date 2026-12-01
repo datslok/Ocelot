@@ -208,6 +208,90 @@ TEST(inlineLayoutKeepsTheMarginsOfABlockInsideAnInline) {
 )"));
 }
 
+// A block inside an inline collapses its margins as a sibling block would, the lines of nothing around it being phantom
+// (docs/research/BLOCK_IN_INLINE.md): p's 16 through the anonymous block with body's 8, so body is at 16; p's bottom 16
+// with the next p's top, one 16 gap.
+TEST(inlineLayoutCollapsesABlockInsideAnInlineWithTheBlocksAroundIt) {
+    CHECK_EQUAL(layoutOf(u"<span><p>a</p></span><p>b</p>"), std::string(R"(Viewport at (0,0) size 800x600
+  Block <html> at (0,0) size 800x80
+    Block <body> at (8,16) size 784x48
+      Block (anonymous) at (0,0) size 784x16
+        Inline <span>
+          Block <p> at (0,0) size 784x16
+            Text "a"
+              text run at (0,0) width 16: "a"
+      Block <p> at (0,32) size 784x16
+        Text "b"
+          text run at (0,0) width 16: "b"
+)"));
+}
+
+// A line before it stops its top margin (16 below "a"); its bottom margin adjoins the div's bottom and collapses on out
+// with body's 8, so the div ends at the p and body's margin below is 16.
+TEST(inlineLayoutCollapsesABlockInsideAnInlineWithItsParentsBottom) {
+    CHECK_EQUAL(layoutOf(u"<div><span>a<p>b</p></span></div>"), std::string(R"(Viewport at (0,0) size 800x600
+  Block <html> at (0,0) size 800x72
+    Block <body> at (8,8) size 784x48
+      Block <div> at (0,0) size 784x48
+        Inline <span>
+          Text "a"
+            text run at (0,0) width 16: "a"
+          Block <p> at (0,32) size 784x16
+            Text "b"
+              text run at (0,0) width 16: "b"
+)"));
+}
+
+// Two blocks in one inline: their 16s collapse into one gap, as siblings'.
+TEST(inlineLayoutCollapsesTwoBlocksInsideAnInline) {
+    CHECK_EQUAL(layoutOf(u"<div><span><p>a</p><p>b</p></span></div>"), std::string(R"(Viewport at (0,0) size 800x600
+  Block <html> at (0,0) size 800x80
+    Block <body> at (8,16) size 784x48
+      Block <div> at (0,0) size 784x48
+        Inline <span>
+          Block <p> at (0,0) size 784x16
+            Text "a"
+              text run at (0,0) width 16: "a"
+          Block <p> at (0,32) size 784x16
+            Text "b"
+              text run at (0,0) width 16: "b"
+)"));
+}
+
+// An empty block inside an inline collapses through, and so does the anonymous block holding it: its 16 counts once
+// between the divs, the anonymous block after the margins above it, as an empty sibling's.
+TEST(inlineLayoutCollapsesThroughAnEmptyBlockInsideAnInline) {
+    CHECK_EQUAL(layoutOf(u"<div>x</div><span><p></p></span><div>y</div>"), std::string(R"(Viewport at (0,0) size 800x600
+  Block <html> at (0,0) size 800x64
+    Block <body> at (8,8) size 784x48
+      Block <div> at (0,0) size 784x16
+        Text "x"
+          text run at (0,0) width 16: "x"
+      Block (anonymous) at (0,32) size 784x0
+        Inline <span>
+          Block <p> at (0,0) size 784x0
+      Block <div> at (0,32) size 784x16
+        Text "y"
+          text run at (0,0) width 16: "y"
+)"));
+}
+
+// Inside nested inlines the same: p's top collapses out to body's, and its bottom 16 lies between it and the line "c".
+TEST(inlineLayoutCollapsesABlockInsideNestedInlines) {
+    CHECK_EQUAL(layoutOf(u"<div><span><b><p>a</p></b></span>c</div>"), std::string(R"(Viewport at (0,0) size 800x600
+  Block <html> at (0,0) size 800x72
+    Block <body> at (8,16) size 784x48
+      Block <div> at (0,0) size 784x48
+        Inline <span>
+          Inline <b>
+            Block <p> at (0,0) size 784x16
+              Text "a"
+                text run at (0,0) width 16: "a"
+        Text "c"
+          text run at (0,32) width 16: "c"
+)"));
+}
+
 // A character's width is all its glyphs': Ahem has no combining acute, so its missing-glyph box joins the e's cluster
 // with its advance zeroed as a mark's (by Unicode's category, the font having no GDEF): 16 + 0, then x.
 TEST(inlineLayoutWidensACharacterByEachOfItsGlyphs) {

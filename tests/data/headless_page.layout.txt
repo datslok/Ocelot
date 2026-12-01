@@ -1,14 +1,14 @@
 Viewport at (0,0) size 800x600
-  Block <html> at (0,0) size 800x146
-    Block <body> at (8,8) size 784x130
-      Block (anonymous) at (0,0) size 784x48
+  Block <html> at (0,0) size 800x122
+    Block <body> at (8,16) size 784x98
+      Block (anonymous) at (0,0) size 784x16
         Text "\n"
         Inline <noscript>
-          Block <p> at (0,16) size 784x16
+          Block <p> at (0,0) size 784x16
             Text "No script"
               text run at (0,0) width 144: "No script"
         Text "\n"
-      Block <p> at (0,64) size 784x16
+      Block <p> at (0,32) size 784x16
         Text "Café "
           text run at (0,0) width 80: "Café "
         Inline <b>
@@ -21,16 +21,16 @@ Viewport at (0,0) size 800x600
           Text " italic"
             text run at (224,0) width 112: " italic"
         Text "\n"
-      Block (anonymous) at (0,96) size 784x16
+      Block (anonymous) at (0,64) size 784x16
         Text "stray"
           text run at (0,0) width 80: "stray"
-      Block <table> at (0,112) size 784x18
+      Block <table> at (0,80) size 784x18
         Block <tbody> at (0,0) size 784x18
           Block <tr> at (0,0) size 784x18
             Block <td> at (0,0) size 784x18
               Text "cell"
                 text run at (1,1) width 64: "cell"
-      Block (anonymous) at (0,130) size 784x0
+      Block (anonymous) at (0,98) size 784x0
         Text "\n"
         Inline <svg svg>
           Inline <svg circle>

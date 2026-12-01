@@ -1,8 +1,8 @@
 #include "layout/block_layout.h"
 
+#include "layout/block_stack.h"
 #include "layout/box_sides.h"
 #include "layout/inline_layout.h"
-#include "layout/margin_strut.h"
 
 #include <algorithm>
 #include <utility>
@@ -10,16 +10,6 @@
 namespace layout {
 
 namespace {
-
-// What laying out a block gives its parent: its fragment, which the parent places, and the margins from inside it
-// that adjoin its top and its bottom (its own not among them), for the parent to collapse with its own.
-struct BlockResult {
-    Fragment fragment;
-    MarginStrut startStrut;
-    MarginStrut endStrut;
-    // Its top and bottom margins adjoin (§8.3.1): no content, padding or border between them.
-    bool collapsesThrough = false;
-};
 
 // Block layout's steps, sharing the page's faces.
 class BlockLayout {
@@ -29,58 +19,23 @@ public:
     BlockResult layoutBlock(const Box& box, LayoutUnit containingWidth, bool isRoot);
 
 private:
-    LayoutUnit stackChildren(const Box& box, LayoutUnit contentWidth, const Sides& padding, bool topAdjoins,
-                             bool bottomAdjoins, BlockResult& result);
+    void stackChildren(const Box& box, LayoutUnit contentWidth, const Sides& padding, BlockStack& stack,
+                       Fragment& fragment);
 
     FontCache& fonts;
 };
 
-// The block's children stacked in its content box (§9.4.1), their margins collapsed with each other and, where no
-// padding is between (topAdjoins, bottomAdjoins), with the block's own (§8.3.1). Gives the content height.
-LayoutUnit BlockLayout::stackChildren(const Box& box, LayoutUnit contentWidth, const Sides& padding, bool topAdjoins,
-                                      bool bottomAdjoins, BlockResult& result) {
-    LayoutUnit y;
-    MarginStrut strut;
-    // Nothing placed yet stands between the children's margins and the block's top.
-    bool atStart = true;
+// The block's children stacked in its content box (§9.4.1), their margins collapsed (layout/block_stack.h).
+void BlockLayout::stackChildren(const Box& box, LayoutUnit contentWidth, const Sides& padding, BlockStack& stack,
+                                Fragment& fragment) {
     for (const Box* child = box.firstChild; child != nullptr; child = child->nextSibling) {
         const Sides childMargin = toUnits(child->style->box->margin);
         BlockResult childResult = layoutBlock(*child, contentWidth, false);
-        strut.append(childMargin.top);
-        strut.append(childResult.startStrut);
         Fragment& placed = childResult.fragment;
         placed.x = padding.left + childMargin.left;
-        if (childResult.collapsesThrough) {
-            // Its top border edge where it would be with a bottom border: after the margins above it.
-            placed.y = padding.top + (atStart && topAdjoins ? LayoutUnit() : y + strut.sum());
-            strut.append(childMargin.bottom);
-            strut.append(childResult.endStrut);
-            result.fragment.children.push_back(std::move(placed));
-            continue;
-        }
-        if (atStart && topAdjoins) {
-            result.startStrut = strut;
-        } else {
-            y += strut.sum();
-        }
-        atStart = false;
-        placed.y = padding.top + y;
-        y += placed.height;
-        strut = {};
-        strut.append(childMargin.bottom);
-        strut.append(childResult.endStrut);
-        result.fragment.children.push_back(std::move(placed));
+        placed.y = padding.top + stack.placeBlock(childMargin.top, childMargin.bottom, childResult);
+        fragment.children.push_back(std::move(placed));
     }
-    // The margins left over adjoin the block's bottom (or, with nothing placed, its top too), else end inside it.
-    if (atStart && topAdjoins) {
-        result.startStrut = strut;
-        result.collapsesThrough = bottomAdjoins;
-    } else if (bottomAdjoins) {
-        result.endStrut = strut;
-    } else {
-        y += strut.sum();
-    }
-    return y;
 }
 
 BlockResult BlockLayout::layoutBlock(const Box& box, LayoutUnit containingWidth, bool isRoot) {
@@ -95,20 +50,21 @@ BlockResult BlockLayout::layoutBlock(const Box& box, LayoutUnit containingWidth,
     // collapse.
     const bool topAdjoins = !isRoot && padding.top == LayoutUnit();
     const bool bottomAdjoins = !isRoot && padding.bottom == LayoutUnit();
-    LayoutUnit contentHeight;
+    BlockStack stack(topAdjoins);
     if (box.childrenInline) {
-        const LinesResult lines = layoutLines(
+        layoutLines(
             box, contentWidth, padding.left, padding.top, fonts,
-            [this](const Box& inner, LayoutUnit width) { return layoutBlock(inner, width, false).fragment; },
+            [this](const Box& inner, LayoutUnit width) { return layoutBlock(inner, width, false); }, stack,
             result.fragment.children);
-        contentHeight = lines.height;
-        // §8.3.1: no line boxes, no content between its margins.
-        result.collapsesThrough = topAdjoins && bottomAdjoins && !lines.hasContent;
     } else {
-        contentHeight = stackChildren(box, contentWidth, padding, topAdjoins, bottomAdjoins, result);
+        stackChildren(box, contentWidth, padding, stack, result.fragment);
     }
+    const StackEnd end = stack.finish(bottomAdjoins);
+    result.startStrut = end.startStrut;
+    result.endStrut = end.endStrut;
+    result.collapsesThrough = end.collapsesThrough;
     // §10.6.3: height auto, the content's.
-    result.fragment.height = padding.top + contentHeight + padding.bottom;
+    result.fragment.height = padding.top + end.height + padding.bottom;
     return result;
 }
 
