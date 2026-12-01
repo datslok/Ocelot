@@ -361,7 +361,10 @@ void Tokenizer::waitForInput() {
     needsInput = true;
 }
 
+// Every tag token is created at the ASCII letter after its "<" or "</", the current character, so where it began is
+// one or two code units back.
 void Tokenizer::startTag(TokenType type) {
+    tagStart = currentOffset - (type == TokenType::startTag ? 1 : 2);
     current.reset(type);
     currentAttribute = nullptr;
 }

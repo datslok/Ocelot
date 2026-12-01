@@ -5,6 +5,7 @@
 #include "html/meta_charset.h"
 
 #include <algorithm>
+#include <array>
 #include <initializer_list>
 #include <string>
 #include <string_view>
@@ -121,12 +122,9 @@ bool Prescanner::atTagName() const {
 }
 
 std::optional<Encoding> Prescanner::run() {
-    // Step 1: position at the first byte. Step 2: UTF-16 XML declarations, "<?x" in either byte order.
-    if (startsWith({0x3C, 0x00, 0x3F, 0x00, 0x78, 0x00})) {
-        return Encoding::utf16le;
-    }
-    if (startsWith({0x00, 0x3C, 0x00, 0x3F, 0x00, 0x78})) {
-        return Encoding::utf16be;
+    // Step 1: position at the first byte. Step 2: UTF-16 XML declarations.
+    if (const std::optional<Encoding> utf16 = getUtf16XmlDeclarationEncoding(bytes)) {
+        return utf16;
     }
     // Step 3, "loop", until the bytes run out.
     while (!outOfBytes()) {
@@ -323,6 +321,18 @@ std::optional<Encoding> prescan(std::span<const std::uint8_t> bytes) {
     }
     // Aborted: the bytes ran out without an encoding.
     return getXmlEncoding(bytes);
+}
+
+std::optional<Encoding> getUtf16XmlDeclarationEncoding(std::span<const std::uint8_t> bytes) {
+    constexpr std::array<std::uint8_t, 6> littleEndian = {0x3C, 0x00, 0x3F, 0x00, 0x78, 0x00};
+    constexpr std::array<std::uint8_t, 6> bigEndian = {0x00, 0x3C, 0x00, 0x3F, 0x00, 0x78};
+    if (std::ranges::starts_with(bytes, littleEndian)) {
+        return Encoding::utf16le;
+    }
+    if (std::ranges::starts_with(bytes, bigEndian)) {
+        return Encoding::utf16be;
+    }
+    return std::nullopt;
 }
 
 std::optional<Encoding> getXmlEncoding(std::span<const std::uint8_t> bytes) {

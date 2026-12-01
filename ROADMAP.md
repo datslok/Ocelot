@@ -97,7 +97,7 @@ Milestone: every html5lib tree-construction test (now kept in WPT) passing; a DO
     - [x] a. `parseFragment`: the temporary document, the redirection map, the fragment cases; the WPT runner's fragments
     - [x] b. Blink's depth limit of 512: past it elements become siblings at the deepest level; our own tests
 - [ ] A late `<meta charset>`: scanning the head first, as Blink, WebKit, Ladybird: `late-meta-charset`, [plan](docs/research/LATE_META.md)
-  - [ ] a. The head scan: our tokenizer until out of the head past 1 KB, in the prescan's place; html5lib's 7 waiting
+  - [x] a. The head scan: our tokenizer until out of the head past 1 KB, in the prescan's place; html5lib's 7 waiting
   - [ ] b. The tree builder's meta: change the encoding's steps 1 to 4; a meta the scan missed ignored with a note
 - [ ] `--headless <file> --dump dom`: a page's DOM without a window
 

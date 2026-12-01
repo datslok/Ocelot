@@ -105,6 +105,7 @@ add_library(html_test_files OBJECT
     html5lib_encoding_test.cpp
     meta_charset_test.cpp
     prescan_test.cpp
+    head_scan_test.cpp
     encoding_sniffing_test.cpp
     token_lines.cpp
     input_stream_test.cpp

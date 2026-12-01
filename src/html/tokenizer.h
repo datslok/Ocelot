@@ -143,6 +143,12 @@ public:
         cdataAllowed = allowed;
     }
 
+    // The absolute offset of the '<' that began the last tag token, counted as the input stream counts (CR LF as
+    // one): the head scan's 1024-byte limit applies where a tag starts.
+    std::size_t tagStartOffset() const {
+        return tagStart;
+    }
+
     // Parse errors are reported only when someone listens: positions are counted only then.
     void setErrorReporter(ErrorReporter reporter) {
         errorReporter = std::move(reporter);
@@ -270,6 +276,7 @@ private:
     char32_t currentCharacter = 0;
     std::size_t currentOffset = 0;
     bool reconsume = false;
+    std::size_t tagStart = 0;
     // The offset past the last character checked for input stream errors, so a character read again is not reported
     // again.
     std::size_t checkedUpTo = 0;

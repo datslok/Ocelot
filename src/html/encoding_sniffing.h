@@ -20,14 +20,14 @@ struct SniffedEncoding {
     bool operator==(const SniffedEncoding&) const = default;
 };
 
-// How many bytes the prescan reads: where the spec requires declarations to sit and encourages browsers to stop, so
-// a page never waits for more (and no clock decides, unlike a wait in milliseconds).
+// The first 1024 bytes: where the spec requires declarations to sit and encourages the prescan to stop, so a page
+// never waits on a clock (unlike a wait in milliseconds). The head scan looks at every tag starting in them.
 inline constexpr std::size_t prescanLength = 1024;
 
-// https://html.spec.whatwg.org/multipage/parsing.html#encoding-sniffing-algorithm. start is the stream's first
-// prescanLength bytes, or the whole stream when it is shorter (step 3's wait is the caller's). transportEncoding is
-// the encoding Content-Type's charset names, when it names one we support.
-SniffedEncoding sniffEncoding(std::span<const std::uint8_t> start, std::optional<encoding::Encoding> transportEncoding,
-                              encoding::Encoding fallback);
+// https://html.spec.whatwg.org/multipage/parsing.html#encoding-sniffing-algorithm. bytes is the whole stream (step 3's
+// wait is the caller's). transportEncoding is the encoding Content-Type's charset names, when it names one we
+// support; scripting is the parser's scripting flag, for the head scan's noscript.
+SniffedEncoding sniffEncoding(std::span<const std::uint8_t> bytes, std::optional<encoding::Encoding> transportEncoding,
+                              encoding::Encoding fallback, bool scripting);
 
 } // namespace html
