@@ -1,37 +1,21 @@
 #include "test.h"
 
-#include "css/style_resolver.h"
-#include "dom/document.h"
-#include "html/tree_builder.h"
-#include "layout/block_layout.h"
-#include "layout/box_tree.h"
-#include "layout/box_tree_printer.h"
+#include "layout_dump.h"
+
 #include "layout/layout_unit.h"
 #include "layout/margin_strut.h"
 
 #include <limits>
 #include <string>
-#include <string_view>
 
 // Block layout in normal flow (https://www.w3.org/TR/CSS2/visudet.html, #collapsing-margins;
-// docs/research/FIRST_LAYOUT.md): widths, auto heights and collapsed margins, each expected number worked out by hand.
-// Blocks of inline content are 0 px tall until lines are laid out (substep 4).
+// docs/research/FIRST_LAYOUT.md): widths, auto heights and collapsed margins, each expected number worked out by hand
+// with Ahem, whose lines at 16 px are 16 px tall and each character 16 px wide.
 
 namespace {
 
 using layout::LayoutUnit;
-
-// The page laid out in a viewport and printed with each box's place and size.
-std::string layoutOf(std::u16string_view markup, int width = 800, int height = 600) {
-    dom::Document document;
-    html::parseDocument(markup, document, false);
-    css::StyleSettings settings;
-    css::StyleResolver resolver(settings);
-    const layout::BoxTree tree(document, resolver);
-    const layout::Fragment viewport =
-        layout::layoutDocument(tree, LayoutUnit::fromInt(width), LayoutUnit::fromInt(height));
-    return layout::printBoxTree(tree, &viewport);
-}
+using test::layoutOf;
 
 } // namespace
 
@@ -85,81 +69,93 @@ TEST(blockLayoutCollapsesAnEmptyBodysMargins) {
 }
 
 // Siblings' 16 px margins collapse to 16; the first p's top margin collapses through body's top with body's 8 into
-// 16, and the last p's bottom with body's bottom: body sits at 16, html is 16 + 16 + 16.
+// 16, and the last p's bottom with body's bottom: body sits at 16 and is 16 + 16 + 16 tall, html 16 + 48 + 16.
 TEST(blockLayoutCollapsesSiblingAndParentMargins) {
     CHECK_EQUAL(layoutOf(u"<p>a</p><p>b</p>"), std::string(R"(Viewport at (0,0) size 800x600
-  Block <html> at (0,0) size 800x48
-    Block <body> at (8,16) size 784x16
-      Block <p> at (0,0) size 784x0
+  Block <html> at (0,0) size 800x80
+    Block <body> at (8,16) size 784x48
+      Block <p> at (0,0) size 784x16
         Text "a"
-      Block <p> at (0,16) size 784x0
+          text run at (0,0) width 16: "a"
+      Block <p> at (0,32) size 784x16
         Text "b"
+          text run at (0,0) width 16: "b"
 )"));
 }
 
 // An empty div between two paragraphs collapses through: its margins join theirs, one 16 px gap.
 TEST(blockLayoutCollapsesThroughAnEmptyBlock) {
     CHECK_EQUAL(layoutOf(u"<p>a</p><div></div><p>b</p>"), std::string(R"(Viewport at (0,0) size 800x600
-  Block <html> at (0,0) size 800x48
-    Block <body> at (8,16) size 784x16
-      Block <p> at (0,0) size 784x0
+  Block <html> at (0,0) size 800x80
+    Block <body> at (8,16) size 784x48
+      Block <p> at (0,0) size 784x16
         Text "a"
-      Block <div> at (0,16) size 784x0
-      Block <p> at (0,16) size 784x0
+          text run at (0,0) width 16: "a"
+      Block <div> at (0,32) size 784x0
+      Block <p> at (0,32) size 784x16
         Text "b"
+          text run at (0,0) width 16: "b"
 )"));
 }
 
-// A cell's 1 px padding keeps the paragraph's margins inside it: 1 + 16 + 0 + 16 + 1. Its width is the row's less the
+// A cell's 1 px padding keeps the paragraph's margins inside it: 1 + 16 + 16 + 16 + 1. Its width is the row's less the
 // padding on each side.
 TEST(blockLayoutKeepsMarginsInsidePadding) {
-    CHECK_EQUAL(layoutOf(u"<table><tr><td><p>x</p></td></tr></table>"), std::string(R"(Viewport at (0,0) size 800x600
-  Block <html> at (0,0) size 800x50
-    Block <body> at (8,8) size 784x34
-      Block <table> at (0,0) size 784x34
-        Block <tbody> at (0,0) size 784x34
-          Block <tr> at (0,0) size 784x34
-            Block <td> at (0,0) size 784x34
-              Block <p> at (1,17) size 782x0
+    CHECK_EQUAL(layoutOf(u"<table><tr><td><p>x</p></td></tr></table>"),
+                std::string(R"(Viewport at (0,0) size 800x600
+  Block <html> at (0,0) size 800x66
+    Block <body> at (8,8) size 784x50
+      Block <table> at (0,0) size 784x50
+        Block <tbody> at (0,0) size 784x50
+          Block <tr> at (0,0) size 784x50
+            Block <td> at (0,0) size 784x50
+              Block <p> at (1,17) size 782x16
                 Text "x"
+                  text run at (0,0) width 16: "x"
 )"));
 }
 
-// h1's 0.67em of 32 px, 21.44 px, is 21.4375 in 1/64 px; it collapses with body's 8 at body's top.
+// h1's 0.67em of 32 px, 21.44 px, is 21.4375 in 1/64 px; it collapses with body's 8 at body's top. Its line is 32 px.
 TEST(blockLayoutPrintsFractionsExactly) {
     CHECK_EQUAL(layoutOf(u"<h1>a</h1>"), std::string(R"(Viewport at (0,0) size 800x600
-  Block <html> at (0,0) size 800x42.875
-    Block <body> at (8,21.4375) size 784x0
-      Block <h1> at (0,0) size 784x0
+  Block <html> at (0,0) size 800x74.875
+    Block <body> at (8,21.4375) size 784x32
+      Block <h1> at (0,0) size 784x32
         Text "a"
+          text run at (0,0) width 32: "a"
 )"));
 }
 
-// §10.3.3: an auto width is what the margins leave; below 0 it is 0, the right margin over-constrained.
+// §10.3.3: an auto width is what the margins leave; below 0 it is 0, the right margin over-constrained. The word too
+// wide for it overflows on its line.
 TEST(blockLayoutGivesAutoWidthsWhatTheMarginsLeave) {
     CHECK_EQUAL(layoutOf(u"<blockquote>q</blockquote>", 100), std::string(R"(Viewport at (0,0) size 100x600
-  Block <html> at (0,0) size 100x32
-    Block <body> at (8,16) size 84x0
-      Block <blockquote> at (40,0) size 4x0
+  Block <html> at (0,0) size 100x48
+    Block <body> at (8,16) size 84x16
+      Block <blockquote> at (40,0) size 4x16
         Text "q"
+          text run at (0,0) width 16: "q"
 )"));
     CHECK_EQUAL(layoutOf(u"<blockquote>q</blockquote>", 50), std::string(R"(Viewport at (0,0) size 50x600
-  Block <html> at (0,0) size 50x32
-    Block <body> at (8,16) size 34x0
-      Block <blockquote> at (40,0) size 0x0
+  Block <html> at (0,0) size 50x48
+    Block <body> at (8,16) size 34x16
+      Block <blockquote> at (40,0) size 0x16
         Text "q"
+          text run at (0,0) width 16: "q"
 )"));
 }
 
-// Inline boxes have no place of their own until lines: printed without one.
-TEST(blockLayoutLeavesInlineContentUnplacedForNow) {
+// Inline boxes have no fragment of their own: their text's runs sit in the block, after the text before them.
+TEST(blockLayoutPlacesInlineContentInLines) {
     CHECK_EQUAL(layoutOf(u"<p>a <b>b</b></p>"), std::string(R"(Viewport at (0,0) size 800x600
-  Block <html> at (0,0) size 800x32
-    Block <body> at (8,16) size 784x0
-      Block <p> at (0,0) size 784x0
+  Block <html> at (0,0) size 800x48
+    Block <body> at (8,16) size 784x16
+      Block <p> at (0,0) size 784x16
         Text "a "
+          text run at (0,0) width 32: "a "
         Inline <b>
           Text "b"
+            text run at (32,0) width 16: "b"
 )"));
 }
 
@@ -167,13 +163,16 @@ TEST(blockLayoutLeavesInlineContentUnplacedForNow) {
 // p's 16, not h1's again.
 TEST(blockLayoutCollapsesEachPairOfMarginsAlone) {
     CHECK_EQUAL(layoutOf(u"<h1>a</h1><p>b</p><p>c</p>"), std::string(R"(Viewport at (0,0) size 800x600
-  Block <html> at (0,0) size 800x74.875
-    Block <body> at (8,21.4375) size 784x37.4375
-      Block <h1> at (0,0) size 784x0
+  Block <html> at (0,0) size 800x138.875
+    Block <body> at (8,21.4375) size 784x101.4375
+      Block <h1> at (0,0) size 784x32
         Text "a"
-      Block <p> at (0,21.4375) size 784x0
+          text run at (0,0) width 32: "a"
+      Block <p> at (0,53.4375) size 784x16
         Text "b"
-      Block <p> at (0,37.4375) size 784x0
+          text run at (0,0) width 16: "b"
+      Block <p> at (0,85.4375) size 784x16
         Text "c"
+          text run at (0,0) width 16: "c"
 )"));
 }

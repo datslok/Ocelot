@@ -34,6 +34,9 @@ public:
     constexpr std::int32_t raw() const {
         return value;
     }
+    constexpr double toPixels() const {
+        return static_cast<double>(value) / perPixel;
+    }
 
     constexpr LayoutUnit operator+(LayoutUnit other) const {
         return fromRaw(clamped(static_cast<std::int64_t>(value) + other.value));

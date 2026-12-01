@@ -5,6 +5,7 @@ add_library(layout STATIC
     block_layout.cpp
     font_cache.cpp
     inline_content.cpp
+    inline_layout.cpp
 )
 target_link_libraries(layout PUBLIC
     base

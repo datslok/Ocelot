@@ -2,7 +2,7 @@
 
 Covers: `src/layout/`
 
-Phase 3's first layout: the box tree, then block layout into fragments; lines with substep 4 (`ROADMAP.md`). Layer 6, above `css/` and `dom/`. The research and plan are `docs/research/FIRST_LAYOUT.md`.
+Phase 3's first layout: the box tree, then block and line layout into fragments (`ROADMAP.md`). Layer 6, above `css/` and `dom/`. The research and plan are `docs/research/FIRST_LAYOUT.md`.
 
 ## Boxes (`layout/box.h`)
 
@@ -21,16 +21,26 @@ Phase 3's first layout: the box tree, then block layout into fragments; lines wi
 ## Units and fragments (`layout/layout_unit.h`, `layout/fragment.h`)
 
 - **`LayoutUnit`:** 1/64 px in a saturating `int32_t`, as Blink and Ladybird: deterministic, a shift to convert, about 33.5 million px each way. `fromPixels` truncates toward zero (Blink's constructor), NaN is 0; `toString` prints it exactly (`21.4375`).
-- **`Fragment`:** a box's border box placed relative to its parent fragment's, and its children; made whole by layout, no link up (Chromium's). Paint will read only fragments.
+- **`Fragment`:** a box's border box placed relative to its containing block's fragment, and its children; made whole by layout, no link up (Chromium's). Paint will read only fragments. A text run's fragment (`text` set) is one line's piece of a text box: as wide as its glyphs, as tall as its line, holding its face, size, baseline from its top, characters and glyphs (x from the run's left and y from the baseline in fractional px).
 
 ## Block layout (`layout/block_layout.h`, `layout/margin_strut.h`)
 
 `layoutDocument(tree, width, height)` gives the viewport's fragment, the root's inside it at its margins (the initial containing block is the viewport).
 
 - **Widths** (CSS 2.1 §10.3.3, width auto): the containing width less the margins, never below 0; the content width less the padding.
-- **Heights** (§10.6.3, height auto): padding plus the stacked children; a block of inline content is 0 px tall until lines (substep 4), but counts as content.
+- **Heights** (§10.6.3, height auto): padding plus the stacked children, or its lines; a block of inline content with no line and no block in it collapses through.
 - **Margin collapsing** (§8.3.1) bottom-up, without Chromium's BFC offset estimate, which only floats need: each block gives its parent the `MarginStrut`s (largest positive plus most negative) adjoining its top and bottom from inside, and whether it collapses through (no content and no padding between its margins). A parent adds each child's top margin and start strut to the margins waiting, places the child after their sum unless they adjoin its own top, and carries the bottom ones on; padding stops a side adjoining; the root's margins never collapse. A block collapsed through sits where it would with a bottom border, after the margins above it.
 - **Cost:** recursive, a step a block box each layout, its depth bounded by the parser's 513; a cache by constraint space comes with dirty layout.
+
+## Lines (`layout/inline_layout.h`)
+
+`layoutLines(block, width, left, top, fonts, layOutBlock, out)` lays a block of inline content out; `BlockLayout` (block layout's steps, holding the font cache) calls it and lays out the blocks inside inlines for it.
+
+- **Shaping:** each text item once in its face (`FontCache`, `faceKeyFor`), its glyphs' advances summed into each character's width (a cluster's on its first character), prefix sums making any range's width a subtraction. Per item, not across items of one font as Chromium: no kerning between elements.
+- **Filling** (CSS's default `text-wrap: wrap`): the text between blocks inside inlines, greedily: each break opportunity taken while the line's content up to it fits, a word too wide overflowing alone; the segment's end a forced break. Phase II (CSS Text 3 §4.1.2): collapsible spaces at a line's start removed, at its end hanging (out of its width and runs); a forced break's line feed takes no width. Tabs are their glyph until tab stops.
+- **Lines** (CSS 2.1 §9.4.2, §10.8): one of collapsed spaces alone is as if it did not exist, one ending in a forced break exists even empty. Its extent above and below the baseline is the largest of the block's strut (its own font) and its text items', each `line-height: normal`: the font's line height, its leading split with the half above floored (Blink). Baselines aligned only; an empty inline box's font does not count yet.
+- **Runs:** a text item's piece on a line, placed after the line's text before it, at the line's top.
+- **Blocks inside inlines** end the lines before them; laid out at the full width with their own margins, which do not collapse with the lines'.
 
 ## Inline content (`layout/inline_content.h`)
 
@@ -48,8 +58,8 @@ Phase 3's first layout: the box tree, then block layout into fragments; lines wi
 
 ## Printing (`layout/box_tree_printer.h`)
 
-`printBoxTree(tree)`, what `--dump layout` writes (`docs/architecture/settings-and-commands.md`): a line a box, two spaces a level, `Viewport`, `Block <p>`, `Block (anonymous)`, `Inline <b>`, `LineBreak <br>`, `Text "..."` with `\n`, `\t`, `\"`, `\\` and other control characters as `\xHH`; names as the DOM printer's (`svg circle`). Walked without recursion. Given the layout, each box with a fragment gets ` at (x,y) size WxH` relative to its parent's, as WebKit's dumps; inline boxes have none until lines.
+`printBoxTree(tree)`, what `--dump layout` writes (`docs/architecture/settings-and-commands.md`): a line a box, two spaces a level, `Viewport`, `Block <p>`, `Block (anonymous)`, `Inline <b>`, `LineBreak <br>`, `Text "..."` with `\n`, `\t`, `\"`, `\\` and other control characters as `\xHH`; names as the DOM printer's (`svg circle`). Walked without recursion. Given the layout, each box with a fragment gets ` at (x,y) size WxH` relative to its containing block's, as WebKit's dumps, and a text box each run on a line below it, `text run at (x,y) width W: "text"`; inline boxes have none.
 
 ## Tests
 
-`layout_tests.exe`: `tests/box_tree_test.cpp`, pages parsed and their trees printed against trees written by hand: hidden elements, inline content, anonymous blocks and dropped white space, pre's kept white space, a block inside an inline, br, lists, tables and SVG, escaping, the blockified root, an empty document, the styles of anonymous blocks and text; `tests/block_layout_test.cpp`, `LayoutUnit`'s truncation, saturation and printing, the strut's sums, and pages laid out with every number worked out by hand: an empty body, siblings and parents collapsing, each pair of margins alone, through an empty block, padding stopping it, fractions, widths down to 0; `tests/font_cache_test.cpp`, weights to faces, each face opened once, the fallbacks in order; `tests/inline_content_test.cpp`, each page's string, items and breaks: boxes, spaces collapsed across elements, segment breaks and tabs, the edges kept, pre, br, a block inside an inline, nowrap, emptied text. `tests/headless_test.cpp` dumps `tests/data/headless_page.html`'s boxes laid out at 800 × 600 against `headless_page.layout.txt`, written by hand.
+`layout_tests.exe`: `tests/box_tree_test.cpp`, pages parsed and their trees printed against trees written by hand: hidden elements, inline content, anonymous blocks and dropped white space, pre's kept white space, a block inside an inline, br, lists, tables and SVG, escaping, the blockified root, an empty document, the styles of anonymous blocks and text; `tests/block_layout_test.cpp`, `LayoutUnit`'s truncation, saturation and printing, the strut's sums, and pages laid out with every number worked out by hand: an empty body, siblings and parents collapsing, each pair of margins alone, through an empty block, padding stopping it, fractions, widths down to 0; `tests/font_cache_test.cpp`, weights to faces, each face opened once, the fallbacks in order; `tests/inline_layout_test.cpp` and `text_run_test.cpp`, lines worked out by hand in Ahem (`tests/ahem_font_files.h`, every glyph 1 em; `tests/layout_dump.h` lays a page out and prints it): greedy filling, hanging and removed spaces, overflow, br, line heights from fonts, empty lines, pre, blocks inside inlines, nowrap, runs per line, each glyph's place; `tests/inline_content_test.cpp`, each page's string, items and breaks: boxes, spaces collapsed across elements, segment breaks and tabs, the edges kept, pre, br, a block inside an inline, nowrap, emptied text. `tests/headless_test.cpp` dumps `tests/data/headless_page.html`'s boxes laid out at 800 × 600 in Ahem (`dumpPage` takes a font source) against `headless_page.layout.txt`, written by hand.

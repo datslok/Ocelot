@@ -1,5 +1,6 @@
 #include "app/headless.h"
 
+#include "app/system_font_files.h"
 #include "app/write_file.h"
 #include "base/ascii.h"
 #include "css/style_resolver.h"
@@ -43,21 +44,29 @@ std::string_view describe(platform::FileError error) {
 }
 
 // What the run asked for, of the parsed document: its tree, or its boxes laid out in the headless viewport.
-std::string dumpOf(const dom::Document& document, DumpKind kind, const BrowserSettings& settings) {
+std::string dumpOf(const dom::Document& document, DumpKind kind, const BrowserSettings& settings,
+                   layout::FontFileSource& fontFiles) {
     if (kind == DumpKind::dom) {
         return dom::printTree(document);
     }
     css::StyleResolver resolver(settings.style);
     const layout::BoxTree tree(document, resolver);
+    layout::FontCache fonts(fontFiles);
     const layout::Fragment viewport =
         layout::layoutDocument(tree, layout::LayoutUnit::fromInt(static_cast<int>(settings.headless.width)),
-                               layout::LayoutUnit::fromInt(static_cast<int>(settings.headless.height)));
+                               layout::LayoutUnit::fromInt(static_cast<int>(settings.headless.height)), fonts);
     return layout::printBoxTree(tree, &viewport);
 }
 
 } // namespace
 
 std::optional<std::string> dumpPage(const HeadlessRun& run, const BrowserSettings& settings) {
+    SystemFontFiles systemFonts;
+    return dumpPage(run, settings, systemFonts);
+}
+
+std::optional<std::string> dumpPage(const HeadlessRun& run, const BrowserSettings& settings,
+                                    layout::FontFileSource& fonts) {
     const std::filesystem::path page(run.page);
     if (isXml(page)) {
         return run.page + " is XML, and Ocelot has no XML parser yet";
@@ -79,7 +88,7 @@ std::optional<std::string> dumpPage(const HeadlessRun& run, const BrowserSetting
                               .fallback = settings.html.fallbackEncoding,
                               .scripting = false,
                               .wholeLocalFile = true});
-    if (!writeFile(run.out, dumpOf(document, run.dump, settings))) {
+    if (!writeFile(run.out, dumpOf(document, run.dump, settings, fonts))) {
         return "Could not write " + run.out;
     }
     return std::nullopt;

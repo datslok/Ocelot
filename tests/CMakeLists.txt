@@ -151,6 +151,10 @@ add_library(layout_test_files OBJECT
     block_layout_test.cpp
     font_cache_test.cpp
     inline_content_test.cpp
+    inline_layout_test.cpp
+    text_run_test.cpp
+    ahem_font_files.cpp
+    layout_dump.cpp
 )
 target_link_libraries(layout_test_files PUBLIC
     test_framework

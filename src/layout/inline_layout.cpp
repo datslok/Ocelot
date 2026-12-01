@@ -1,0 +1,276 @@
+#include "layout/inline_layout.h"
+
+#include "layout/box_sides.h"
+#include "layout/inline_content.h"
+#include "text/line_metrics.h"
+
+#include <algorithm>
+#include <cstddef>
+#include <optional>
+#include <span>
+
+namespace layout {
+
+namespace {
+
+constexpr char16_t lineFeed = u'\n';
+
+// How far a line reaches above and below its baseline, whole px as Blink's font metrics.
+struct Extent {
+    int above = 0;
+    int below = 0;
+
+    void include(const Extent& other) {
+        above = std::max(above, other.above);
+        below = std::max(below, other.below);
+    }
+};
+
+// https://www.w3.org/TR/CSS2/visudet.html#leading with line-height: normal: the font's line height, its leading split
+// half above and half below, the half above floored as Blink's.
+Extent extentOf(const text::LoadedFace* face, float pixelSize) {
+    if (face == nullptr) {
+        return {};
+    }
+    const text::PixelLineMetrics metrics = text::pixelLineMetrics(face->lineMetrics(), face->unitsPerEm(), pixelSize);
+    const int leading = metrics.lineHeight - metrics.ascent - metrics.descent;
+    const int above = metrics.ascent + leading / 2;
+    return {.above = above, .below = metrics.lineHeight - above};
+}
+
+// A text item shaped in its face: null when there is none, drawing nothing and taking no width.
+struct ShapedItem {
+    const text::LoadedFace* face = nullptr;
+    float pixelSize = 0;
+    std::vector<text::ShapedGlyph> glyphs;
+};
+
+class LineLayout {
+public:
+    LineLayout(const Box& block, LayoutUnit width, LayoutUnit left, LayoutUnit top, FontCache& fonts,
+               const LayOutBlock& layOutBlock, std::vector<Fragment>& out);
+
+    LinesResult run();
+
+private:
+    void shape(FontCache& fonts);
+    bool isCollapsibleSpace(std::size_t position) const;
+    std::size_t skipSpaces(std::size_t position, std::size_t end) const;
+    std::size_t contentEnd(std::size_t start, std::size_t end) const;
+    double widthOf(std::size_t start, std::size_t end) const {
+        return prefixWidths[end] - prefixWidths[start];
+    }
+    void fill(std::size_t start, std::size_t end);
+    void addLine(std::size_t start, std::size_t end);
+    void addRun(const InlineItem& item, const ShapedItem& shaped, std::size_t start, std::size_t end,
+                std::size_t lineStart, const Extent& extent);
+    void addBlock(const InlineItem& item);
+
+    const Box& block;
+    InlineContent content;
+    std::vector<ShapedItem> shaped;
+    // Each character's item, and the width of the text before each position, in px.
+    std::vector<std::uint32_t> itemOf;
+    std::vector<double> prefixWidths;
+    Extent strut;
+    LayoutUnit availableWidth;
+    LayoutUnit left;
+    LayoutUnit top;
+    const LayOutBlock& layOutBlock;
+    std::vector<Fragment>& out;
+    LayoutUnit lineTop;
+    bool hasContent = false;
+};
+
+LineLayout::LineLayout(const Box& containingBlock, LayoutUnit width, LayoutUnit contentLeft, LayoutUnit contentTop,
+                       FontCache& fonts, const LayOutBlock& blockLayout, std::vector<Fragment>& fragments)
+    : block(containingBlock), content(collectInlineContent(containingBlock)), availableWidth(width), left(contentLeft),
+      top(contentTop), layOutBlock(blockLayout), out(fragments) {
+    // §10.8.1: every line starts with the block's own font, a zero-width strut.
+    const css::InheritedStyle& style = *block.style->inherited;
+    strut = extentOf(fonts.face(faceKeyFor(style)), style.fontSize);
+    shape(fonts);
+}
+
+// Each text item shaped alone in its face, its glyphs' advances summed into each character's width. A cluster's width
+// is its first character's. Shaped per item, not across items of one font as Chromium: no kerning between elements.
+void LineLayout::shape(FontCache& fonts) {
+    itemOf.assign(content.text.size(), 0);
+    std::vector<double> widths(content.text.size(), 0);
+    shaped.resize(content.items.size());
+    for (std::size_t index = 0; index < content.items.size(); ++index) {
+        const InlineItem& item = content.items[index];
+        std::fill(itemOf.begin() + item.start, itemOf.begin() + item.end, static_cast<std::uint32_t>(index));
+        if (item.kind != InlineItemKind::text || item.start == item.end) {
+            continue;
+        }
+        const css::InheritedStyle& style = *item.box->style->inherited;
+        text::LoadedFace* face = fonts.face(faceKeyFor(style));
+        if (face == nullptr) {
+            continue;
+        }
+        ShapedItem& result = shaped[index];
+        result.face = face;
+        result.pixelSize = style.fontSize;
+        face->shaper().shape(std::span(content.text).subspan(item.start, item.end - item.start), result.glyphs);
+        const double scale = static_cast<double>(style.fontSize) / face->unitsPerEm();
+        for (text::ShapedGlyph& glyph : result.glyphs) {
+            glyph.cluster += item.start;
+            widths[glyph.cluster] += glyph.xAdvance * scale;
+        }
+    }
+    prefixWidths.assign(content.text.size() + 1, 0);
+    for (std::size_t position = 0; position < widths.size(); ++position) {
+        prefixWidths[position + 1] = prefixWidths[position] + widths[position];
+    }
+}
+
+bool LineLayout::isCollapsibleSpace(std::size_t position) const {
+    const InlineItem& item = content.items[itemOf[position]];
+    return content.text[position] == u' ' && item.kind == InlineItemKind::text &&
+           item.box->style->inherited->whiteSpaceCollapse == css::WhiteSpaceCollapse::collapse;
+}
+
+// https://drafts.csswg.org/css-text-3/#white-space-phase-2 step 1: collapsible spaces at a line's start are removed.
+std::size_t LineLayout::skipSpaces(std::size_t position, std::size_t end) const {
+    while (position < end && isCollapsibleSpace(position)) {
+        ++position;
+    }
+    return position;
+}
+
+// Where a line's content ends: before the collapsible spaces that hang at its end (phase II steps 3 and 4) and the
+// line feed of a forced break, which takes no width.
+std::size_t LineLayout::contentEnd(std::size_t start, std::size_t end) const {
+    if (end > start && content.text[end - 1] == lineFeed) {
+        --end;
+    }
+    while (end > start && isCollapsibleSpace(end - 1)) {
+        --end;
+    }
+    return end;
+}
+
+LinesResult LineLayout::run() {
+    // The text between blocks inside inlines is filled into lines; each block takes the place after them.
+    std::size_t start = 0;
+    for (const InlineItem& item : content.items) {
+        if (item.kind == InlineItemKind::block) {
+            fill(start, item.start);
+            addBlock(item);
+            start = item.end;
+        }
+    }
+    fill(start, content.text.size());
+    return {.height = lineTop, .hasContent = hasContent};
+}
+
+// Lines filled greedily (CSS's default text-wrap: wrap): each break opportunity taken while the content before it,
+// hanging spaces left out, fits; a word that fits on no line overflows on its own. The end is a forced break.
+void LineLayout::fill(std::size_t segmentStart, std::size_t end) {
+    std::vector<unicode::BreakOpportunity> breaks;
+    for (const unicode::BreakOpportunity& opportunity : content.breaks) {
+        if (opportunity.position > segmentStart && opportunity.position < end) {
+            breaks.push_back(opportunity);
+        }
+    }
+    if (end > segmentStart) {
+        breaks.push_back({.position = end, .mandatory = true});
+    }
+    const double available = availableWidth.toPixels();
+    std::size_t start = skipSpaces(segmentStart, end);
+    std::optional<std::size_t> fit;
+    for (const unicode::BreakOpportunity& opportunity : breaks) {
+        if (opportunity.position <= start) {
+            continue;
+        }
+        if (fit && widthOf(start, contentEnd(start, opportunity.position)) > available) {
+            addLine(start, *fit);
+            start = skipSpaces(*fit, end);
+            fit.reset();
+            if (opportunity.position <= start) {
+                continue;
+            }
+        }
+        if (opportunity.mandatory) {
+            addLine(start, opportunity.position);
+            start = skipSpaces(opportunity.position, end);
+            continue;
+        }
+        fit = opportunity.position;
+    }
+}
+
+// https://www.w3.org/TR/CSS2/visuren.html#inline-formatting: a line of the content from start to end. A line of
+// collapsed spaces alone is as if it did not exist (§9.4.2): fill never makes one, its start past them; a line of a
+// forced break alone exists, empty.
+void LineLayout::addLine(std::size_t start, std::size_t end) {
+    const std::size_t lineEnd = contentEnd(start, end);
+    Extent extent = strut;
+    for (std::size_t index = itemOf[start]; index < content.items.size() && content.items[index].start < lineEnd;
+         ++index) {
+        if (shaped[index].face != nullptr && content.items[index].end > start) {
+            extent.include(extentOf(shaped[index].face, shaped[index].pixelSize));
+        }
+    }
+    for (std::size_t index = itemOf[start]; index < content.items.size() && content.items[index].start < lineEnd;
+         ++index) {
+        const InlineItem& item = content.items[index];
+        const std::size_t runStart = std::max<std::size_t>(start, item.start);
+        const std::size_t runEnd = std::min<std::size_t>(lineEnd, item.end);
+        if (item.kind == InlineItemKind::text && runStart < runEnd) {
+            addRun(item, shaped[index], runStart, runEnd, start, extent);
+        }
+    }
+    lineTop += LayoutUnit::fromInt(extent.above + extent.below);
+    hasContent = true;
+}
+
+// The run of a text item on a line: its glyphs from runStart to runEnd, placed after the line's text before them.
+void LineLayout::addRun(const InlineItem& item, const ShapedItem& shapedItem, std::size_t runStart, std::size_t runEnd,
+                        std::size_t lineStart, const Extent& extent) {
+    TextRun run{.face = shapedItem.face,
+                .pixelSize = shapedItem.pixelSize,
+                .baseline = LayoutUnit::fromInt(extent.above),
+                .characters = content.text.substr(runStart, runEnd - runStart)};
+    if (shapedItem.face != nullptr) {
+        const double scale = static_cast<double>(shapedItem.pixelSize) / shapedItem.face->unitsPerEm();
+        double pen = 0;
+        for (const text::ShapedGlyph& glyph : shapedItem.glyphs) {
+            if (glyph.cluster < runStart || glyph.cluster >= runEnd) {
+                continue;
+            }
+            run.glyphs.push_back({.glyph = glyph.glyph,
+                                  .x = static_cast<float>(pen + glyph.xOffset * scale),
+                                  .y = static_cast<float>(-glyph.yOffset * scale)});
+            pen += glyph.xAdvance * scale;
+        }
+    }
+    out.push_back({.box = item.box,
+                   .x = left + LayoutUnit::fromPixels(static_cast<float>(widthOf(lineStart, runStart))),
+                   .y = top + lineTop,
+                   .width = LayoutUnit::fromPixels(static_cast<float>(widthOf(runStart, runEnd))),
+                   .height = LayoutUnit::fromInt(extent.above + extent.below),
+                   .text = std::move(run)});
+}
+
+// A block inside an inline, at the full width below the lines before it, its margins its own: they do not collapse
+// with the lines'.
+void LineLayout::addBlock(const InlineItem& item) {
+    const Sides margin = toUnits(item.box->style->box->margin);
+    Fragment fragment = layOutBlock(*item.box, availableWidth);
+    fragment.x = left + margin.left;
+    fragment.y = top + lineTop + margin.top;
+    lineTop += margin.top + fragment.height + margin.bottom;
+    out.push_back(std::move(fragment));
+    hasContent = true;
+}
+
+} // namespace
+
+LinesResult layoutLines(const Box& block, LayoutUnit contentWidth, LayoutUnit left, LayoutUnit top, FontCache& fonts,
+                        const LayOutBlock& layOutBlock, std::vector<Fragment>& out) {
+    return LineLayout(block, contentWidth, left, top, fonts, layOutBlock, out).run();
+}
+
+} // namespace layout

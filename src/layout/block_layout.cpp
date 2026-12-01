@@ -1,5 +1,7 @@
 #include "layout/block_layout.h"
 
+#include "layout/box_sides.h"
+#include "layout/inline_layout.h"
 #include "layout/margin_strut.h"
 
 #include <algorithm>
@@ -8,20 +10,6 @@
 namespace layout {
 
 namespace {
-
-struct Sides {
-    LayoutUnit top;
-    LayoutUnit right;
-    LayoutUnit bottom;
-    LayoutUnit left;
-};
-
-Sides toUnits(const css::BoxSides& sides) {
-    return {.top = LayoutUnit::fromPixels(sides.top),
-            .right = LayoutUnit::fromPixels(sides.right),
-            .bottom = LayoutUnit::fromPixels(sides.bottom),
-            .left = LayoutUnit::fromPixels(sides.left)};
-}
 
 // What laying out a block gives its parent: its fragment, which the parent places, and the margins from inside it
 // that adjoin its top and its bottom (its own not among them), for the parent to collapse with its own.
@@ -33,12 +21,24 @@ struct BlockResult {
     bool collapsesThrough = false;
 };
 
-BlockResult layoutBlock(const Box& box, LayoutUnit containingWidth, bool isRoot);
+// Block layout's steps, sharing the page's faces.
+class BlockLayout {
+public:
+    explicit BlockLayout(FontCache& fontCache) : fonts(fontCache) {}
+
+    BlockResult layoutBlock(const Box& box, LayoutUnit containingWidth, bool isRoot);
+
+private:
+    LayoutUnit stackChildren(const Box& box, LayoutUnit contentWidth, const Sides& padding, bool topAdjoins,
+                             bool bottomAdjoins, BlockResult& result);
+
+    FontCache& fonts;
+};
 
 // The block's children stacked in its content box (§9.4.1), their margins collapsed with each other and, where no
 // padding is between (topAdjoins, bottomAdjoins), with the block's own (§8.3.1). Gives the content height.
-LayoutUnit stackChildren(const Box& box, LayoutUnit contentWidth, const Sides& padding, bool topAdjoins,
-                         bool bottomAdjoins, BlockResult& result) {
+LayoutUnit BlockLayout::stackChildren(const Box& box, LayoutUnit contentWidth, const Sides& padding, bool topAdjoins,
+                                      bool bottomAdjoins, BlockResult& result) {
     LayoutUnit y;
     MarginStrut strut;
     // Nothing placed yet stands between the children's margins and the block's top.
@@ -83,7 +83,7 @@ LayoutUnit stackChildren(const Box& box, LayoutUnit contentWidth, const Sides& p
     return y;
 }
 
-BlockResult layoutBlock(const Box& box, LayoutUnit containingWidth, bool isRoot) {
+BlockResult BlockLayout::layoutBlock(const Box& box, LayoutUnit containingWidth, bool isRoot) {
     const Sides margin = toUnits(box.style->box->margin);
     const Sides padding = toUnits(box.style->box->padding);
     BlockResult result;
@@ -97,8 +97,13 @@ BlockResult layoutBlock(const Box& box, LayoutUnit containingWidth, bool isRoot)
     const bool bottomAdjoins = !isRoot && padding.bottom == LayoutUnit();
     LayoutUnit contentHeight;
     if (box.childrenInline) {
-        // Lines come with substep 4: inline content is 0 px tall until then, but content all the same.
-        result.collapsesThrough = topAdjoins && bottomAdjoins && box.firstChild == nullptr;
+        const LinesResult lines = layoutLines(
+            box, contentWidth, padding.left, padding.top, fonts,
+            [this](const Box& inner, LayoutUnit width) { return layoutBlock(inner, width, false).fragment; },
+            result.fragment.children);
+        contentHeight = lines.height;
+        // §8.3.1: no line boxes, no content between its margins.
+        result.collapsesThrough = topAdjoins && bottomAdjoins && !lines.hasContent;
     } else {
         contentHeight = stackChildren(box, contentWidth, padding, topAdjoins, bottomAdjoins, result);
     }
@@ -109,7 +114,7 @@ BlockResult layoutBlock(const Box& box, LayoutUnit containingWidth, bool isRoot)
 
 } // namespace
 
-Fragment layoutDocument(const BoxTree& tree, LayoutUnit viewportWidth, LayoutUnit viewportHeight) {
+Fragment layoutDocument(const BoxTree& tree, LayoutUnit viewportWidth, LayoutUnit viewportHeight, FontCache& fonts) {
     const Box& viewportBox = tree.viewport();
     Fragment viewport{.box = &viewportBox, .width = viewportWidth, .height = viewportHeight};
     const Box* root = viewportBox.firstChild;
@@ -117,7 +122,7 @@ Fragment layoutDocument(const BoxTree& tree, LayoutUnit viewportWidth, LayoutUni
         return viewport;
     }
     // The initial containing block is the viewport (§10.1); the root's margins collapse with nothing.
-    BlockResult rootResult = layoutBlock(*root, viewportWidth, true);
+    BlockResult rootResult = BlockLayout(fonts).layoutBlock(*root, viewportWidth, true);
     const Sides rootMargin = toUnits(root->style->box->margin);
     rootResult.fragment.x = rootMargin.left;
     rootResult.fragment.y = rootMargin.top;

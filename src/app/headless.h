@@ -2,6 +2,7 @@
 
 #include "app/browser_settings.h"
 #include "app/launch_options.h"
+#include "layout/font_cache.h"
 
 #include <optional>
 #include <string>
@@ -14,5 +15,9 @@ namespace app {
 // or nothing once the dump is written. Costs the page's bytes, mapped, one chunk of its text, its DOM, and for layout
 // its styles and boxes; nothing runs after.
 std::optional<std::string> dumpPage(const HeadlessRun& run, const BrowserSettings& settings);
+
+// The same, a layout's text in the faces fonts gives (tests give Ahem), not the system's.
+std::optional<std::string> dumpPage(const HeadlessRun& run, const BrowserSettings& settings,
+                                    layout::FontFileSource& fonts);
 
 } // namespace app

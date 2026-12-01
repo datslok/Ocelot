@@ -54,8 +54,9 @@ std::string describe(const Box& box) {
     return {};
 }
 
-// Each box's fragment, found by its box: looked up only, never walked, so its order never shows (rule 10).
-using FragmentsByBox = std::unordered_map<const Box*, const Fragment*>;
+// Each box's fragments in layout order (a text box's runs, a line each), found by its box: looked up only, never
+// walked, so the map's order never shows (rule 10).
+using FragmentsByBox = std::unordered_map<const Box*, std::vector<const Fragment*>>;
 
 FragmentsByBox fragmentsOf(const Fragment* viewport) {
     FragmentsByBox found;
@@ -66,22 +67,33 @@ FragmentsByBox fragmentsOf(const Fragment* viewport) {
     while (!pending.empty()) {
         const Fragment* fragment = pending.back();
         pending.pop_back();
-        found.emplace(fragment->box, fragment);
-        for (const Fragment& child : fragment->children) {
-            pending.push_back(&child);
+        found[fragment->box].push_back(fragment);
+        // Pushed last first, so they come off in order.
+        for (auto child = fragment->children.rbegin(); child != fragment->children.rend(); ++child) {
+            pending.push_back(&*child);
         }
     }
     return found;
 }
 
-std::string placeOf(const Box& box, const FragmentsByBox& fragments) {
+// " at (x,y) size WxH" for a box with a fragment; a text box's runs on lines of their own below it, one level deeper:
+// "text run at (x,y) width W: "text"".
+std::string placeOf(const Box& box, const FragmentsByBox& fragments, std::size_t depth) {
     const auto found = fragments.find(&box);
     if (found == fragments.end()) {
-        return {};
+        return "\n";
     }
-    const Fragment& fragment = *found->second;
-    return " at (" + toString(fragment.x) + "," + toString(fragment.y) + ") size " + toString(fragment.width) + "x" +
-           toString(fragment.height);
+    std::string out;
+    for (const Fragment* fragment : found->second) {
+        const std::string at = " at (" + toString(fragment->x) + "," + toString(fragment->y) + ")";
+        if (!fragment->text) {
+            out += at + " size " + toString(fragment->width) + "x" + toString(fragment->height);
+            continue;
+        }
+        out += "\n" + std::string(2 * (depth + 1), ' ') + "text run" + at + " width " + toString(fragment->width) +
+               ": \"" + escaped(base::encodeUtf8(fragment->text->characters)) + "\"";
+    }
+    return out + "\n";
 }
 
 } // namespace
@@ -96,7 +108,7 @@ std::string printBoxTree(const BoxTree& tree, const Fragment* viewport) {
     const Box* box = &tree.viewport();
     std::size_t depth = 0;
     while (box != nullptr) {
-        out += std::string(2 * depth, ' ') + describe(*box) + placeOf(*box, fragments) + "\n";
+        out += std::string(2 * depth, ' ') + describe(*box) + placeOf(*box, fragments, depth);
         if (box->firstChild != nullptr) {
             box = box->firstChild;
             ++depth;
