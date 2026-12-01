@@ -134,6 +134,10 @@ void visit(WindowSettings& settings, core::SettingsVisitor& visitor) {
 Window::Window(const WindowOptions& options) {
     // Before SDL_Init, or SDL calls timeBeginPeriod(1) for the whole run (docs/research/WINDOW.md).
     SDL_SetHint(SDL_HINT_TIMER_RESOLUTION, "0");
+    // SDL's default, set so a new default cannot move shortcuts: non-Latin layouts' letter keys give the US letters,
+    // as Chromium's and Firefox's shortcuts see them, and AZERTY's number row its digits
+    // (docs/research/VIEW_SOURCE.md).
+    SDL_SetHint(SDL_HINT_KEYCODE_OPTIONS, "french_numbers,latin_letters");
     if (!SDL_Init(SDL_INIT_VIDEO)) {
         throwSdlError("SDL could not start");
     }

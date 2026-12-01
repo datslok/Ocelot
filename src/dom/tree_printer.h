@@ -13,4 +13,9 @@ namespace dom {
 // as "content" a level below the template. The tree is walked without recursion, so no depth overflows the stack.
 std::string printTree(const Node& parent);
 
+class Element;
+
+// The element's name as the tree prints it, in UTF-8: its local name, after "svg " or "math " in those namespaces.
+std::string printedName(const Element& element);
+
 } // namespace dom

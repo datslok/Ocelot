@@ -27,6 +27,13 @@ std::string shown(std::filesystem::path path) {
     return path.make_preferred().string();
 }
 
+std::vector<std::uint8_t> readBytes(const std::filesystem::path& path) {
+    std::ifstream file(path, std::ios::binary);
+    return {std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()};
+}
+
+} // namespace
+
 void writePng(const std::filesystem::path& path, const base::PixelBuffer& picture) {
     std::filesystem::create_directories(path.parent_path());
     const std::vector<std::uint8_t> png = image::encodePng(picture);
@@ -36,13 +43,6 @@ void writePng(const std::filesystem::path& path, const base::PixelBuffer& pictur
         throw std::runtime_error(std::format("cannot write {}", shown(path)));
     }
 }
-
-std::vector<std::uint8_t> readBytes(const std::filesystem::path& path) {
-    std::ifstream file(path, std::ios::binary);
-    return {std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()};
-}
-
-} // namespace
 
 bool setSavingReferences(bool saving) {
     return std::exchange(savingReferences, saving);

@@ -31,7 +31,7 @@ Each test is written first and seen to fail, then a planted bug in the code it g
 
 - **`test_framework`** (`tests/CMakeLists.txt`): `test.cpp` with `main`, the progress bar, reference pictures and `--set`'s settings, linking `base`, `core`, `image` and `compression`, shared by every test program. It carries `OCELOT_SOURCE_DIR` and `OCELOT_BINARY_DIR`.
 - **A layer's test files** are an object library (`dom_test_files`), compiled once and linked into `tests.exe` and the layer's program both: an object library keeps every file, so each `TEST` registers, where a static library would drop files nothing calls.
-- **So far:** `dom_tests.exe`, `src/dom/`'s tests (`dom.md`), and `html_tests.exe`, `src/html/`'s (`html.md`, `tree-builder.md`). It takes the same names and options as `tests.exe` and shares `test_times.txt`, each run keeping the times of tests it did not run.
+- **So far:** `dom_tests.exe`, `src/dom/`'s tests (`dom.md`), `html_tests.exe`, `src/html/`'s (`html.md`, `tree-builder.md`), `css_tests.exe`, `src/css/`'s (`css.md`), `layout_tests.exe`, `src/layout/`'s (`layout.md`), and `paint_tests.exe`, `src/paint/`'s (`paint.md`); the layout and paint tests share pages laid out in Ahem through the static library `layout_test_support`, as an object library does not pass its objects on to the targets linking it. It takes the same names and options as `tests.exe` and shares `test_times.txt`, each run keeping the times of tests it did not run.
 - **The suite** is still `tests.exe`, which holds every layer's tests.
 
 ## Running
@@ -39,7 +39,7 @@ Each test is written first and seen to fail, then a planted bug in the code it g
 | Command | Does |
 |---|---|
 | `build/debug/tests.exe` | Every test; exit code 1 on any failure |
-| `build/release/dom_tests.exe`, `html_tests.exe` | Only the DOM's or HTML's tests, the same options; links in seconds |
+| `build/release/dom_tests.exe`, `html_tests.exe`, `css_tests.exe`, `layout_tests.exe`, `paint_tests.exe` | Only the DOM's, HTML's, CSS's, layout's or paint's tests, the same options; links in seconds |
 | `tests.exe utf8 progress` | Only tests whose names contain one of the words; no match is a failure (a typo, not a pass) |
 | `tests.exe --times` | Afterwards, the 30 slowest tests with their share of the run |
 | `tests.exe --set text.gamma=1.2 eyeText` | Tests drawing for the eye with other settings (`--set key=value`, any number, as `ocelot.exe` takes it); checking tests never read them |
@@ -57,6 +57,15 @@ Tests run sorted by file and line, the same order every run.
 - **What is pictured** (`tests/reference_text_test.cpp`): "Hamburgefonstiv 0123" in DejaVu Sans at 9, 12, 16 and 24 px, `#E8E8E8` on `#121212` and black on white, through the glyph cache and Chromium on Windows' gamma and contrast. `test::drawTextLine` (`tests/text_line.h`) shapes the line with `text::Shaper` and draws it with `text::drawGlyphRun` (`paragraph.md`); `tests/text_line_test.cpp` checks that against the same glyphs placed by hand. DejaVu kerns one pair in the line, "rg". `tests/draw_text_test.cpp`'s `paragraph`: README's first paragraph in DejaVu Sans at 16 px, filled to 300 px (6 lines), white on black.
 - **For the eye, not references** (`tests/eye_text_test.cpp`): the sample sentence in Segoe UI at 12, 13, 14, 16, 20 and 24 px, light on dark and dark on light, saved as `build/<preset>/eye/segoe_ui_*.png`. Segoe UI differs between Windows versions, so nothing is compared; the test is skipped without it and found through the system font list. `tests/data/eye_text.html` shows Chrome the same words, sizes and colours, to open beside them at 100% zoom; gamma and contrast are tried with `--set`.
 - **The check's own tests** (`tests/reference_picture_test.cpp`) run in a temp folder: missing, saved then matching, differing with a heatmap, a size change.
+
+## Reference pages
+
+`tests/pages/` holds pages that name references, as WPT's reftests (`docs/research/REFTESTS.md`): `<link rel=match href>` (should look the same) or `rel=mismatch` (should differ), a reference's name ending `-ref.html` by custom; a page naming none is only a reference. `pagesLookLikeTheirReferences` (`tests/pages_test.cpp`) renders each test and its references with `app::paintPage` at 800 × 600 in the system's fonts and compares them, so both pictures come from one machine and no font version can fail them.
+
+- **Passing** (`test::runReftest`, `tests/reftest.h`): one match reference matching, every mismatch one differing, as WPT's docs say. Matching is exact unless the page has a `<meta name=fuzzy content="maxDifference;totalPixels">`, parsed and checked as wptrunner does (`tests/fuzzy.h`): a reference's own (`ref.html:` before the value) over the one without a prefix.
+- **Failing:** the test's picture, each failing reference's and a heatmap go to `build/<preset>/reftest/pages/` (`<test>.actual.png`, `<test>.<ref>.expected.png`, `<test>.<ref>.diff.png`), and the failure names the pair, the largest difference and the pixels differing.
+- **Adding one:** a test page and its reference, each the simplest markup showing the same picture another way; no new code. Chains and `reftest-wait` are not followed yet.
+- **Tests of the runner** (`tests/reftest_test.cpp`, in Ahem in a temp folder) and of fuzzy (`tests/fuzzy_test.cpp`, the manifest's cases and errors, `check_pass`'s ranges and its two from-zero cases).
 
 ## The progress bar
 

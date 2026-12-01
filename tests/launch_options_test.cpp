@@ -23,6 +23,7 @@ std::string refusal(const Words& arguments) {
 
 TEST(noOptionsIsARunningBrowserWithItsSettings) {
     const app::LaunchOptions options = app::parseLaunchOptions({});
+    CHECK(!options.page.has_value());
     CHECK(!options.pipe.has_value());
     CHECK(options.settings.empty());
     CHECK(!options.send.has_value());
@@ -66,8 +67,9 @@ TEST(pipeWinsOverASetOfTheSameSetting) {
 TEST(badOptionsAreRefusedWithWhatWasWrong) {
     CHECK_EQUAL(
         refusal({"--sned", "quit"}),
-        std::string("Unknown option \"--sned\". Options: --pipe <name>, --set <key=value>, --fake-clock, --hidden, ") +
-            "--headless <file>, --dump dom <out>, --send <command...>");
+        std::string(
+            "Unknown option \"--sned\". Options: <file>, --pipe <name>, --set <key=value>, --fake-clock, --hidden, ") +
+            "--headless <file>, --dump dom|layout|png <out>, --send <command...>");
     CHECK_EQUAL(refusal({"--pipe"}), "--pipe needs a name");
     CHECK_EQUAL(refusal({"--pipe", "a b"}), "A pipe's name is 1 to 64 letters, digits and dashes, not \"a b\"");
     CHECK_EQUAL(refusal({"--pipe", "a", "--pipe", "b"}), "--pipe was given twice");
@@ -86,15 +88,20 @@ TEST(headlessTakesAPageAndWhatToDump) {
     CHECK_EQUAL(options.headless->out, "out.txt");
     CHECK_EQUAL(options.settings.size(), std::size_t{1});
     CHECK(!app::parseLaunchOptions({}).headless.has_value());
+    const app::LaunchOptions layout = app::parseLaunchOptions({"--headless", "page.html", "--dump", "layout", "o.txt"});
+    REQUIRE(layout.headless.has_value());
+    CHECK(layout.headless->dump == app::DumpKind::layout);
+    const app::LaunchOptions png = app::parseLaunchOptions({"--headless", "page.html", "--dump", "png", "o.png"});
+    REQUIRE(png.headless.has_value());
+    CHECK(png.headless->dump == app::DumpKind::png);
 }
 
 TEST(headlessOptionsAreRefusedWithWhatWasWrong) {
     CHECK_EQUAL(refusal({"--headless"}), "--headless needs a file");
-    CHECK_EQUAL(refusal({"--headless", "a.html"}), "--headless needs --dump dom <out>");
+    CHECK_EQUAL(refusal({"--headless", "a.html"}), "--headless needs --dump dom|layout|png <out>");
     CHECK_EQUAL(refusal({"--dump", "dom", "out.txt"}), "--dump needs --headless <file>");
     CHECK_EQUAL(refusal({"--headless", "a.html", "--dump", "dom"}), "--dump needs what to dump and a file");
-    CHECK_EQUAL(refusal({"--headless", "a.html", "--dump", "png", "out.png"}),
-                "--dump takes dom; layout and png come with layout and painting");
+    CHECK_EQUAL(refusal({"--headless", "a.html", "--dump", "pdf", "out.pdf"}), "--dump takes dom, layout or png");
     CHECK_EQUAL(refusal({"--headless", "a.html", "--headless", "b.html", "--dump", "dom", "out.txt"}),
                 "--headless was given twice");
     CHECK_EQUAL(refusal({"--headless", "a.html", "--dump", "dom", "a.txt", "--dump", "dom", "b.txt"}),
@@ -107,4 +114,21 @@ TEST(headlessRefusesTheWindowsOptions) {
     CHECK_EQUAL(refusal({"--headless", "a.html", "--dump", "dom", "out.txt", "--pipe", "claude"}), refused);
     CHECK_EQUAL(refusal({"--hidden", "--headless", "a.html", "--dump", "dom", "out.txt"}), refused);
     CHECK_EQUAL(refusal({"--headless", "a.html", "--dump", "dom", "out.txt", "--send", "quit"}), refused);
+}
+
+// A word not starting with -- is the page the window shows, in any place among the options; once, and not with a
+// headless run, which names its own, nor --send, which shows nothing.
+TEST(aPageIsAWordWithoutDashes) {
+    const app::LaunchOptions options = app::parseLaunchOptions({"--hidden", "page.html", "--pipe", "a"});
+    REQUIRE(options.page.has_value());
+    CHECK_EQUAL(*options.page, "page.html");
+    CHECK(options.hidden);
+    CHECK(!options.headless.has_value());
+    CHECK_EQUAL(refusal({"a.html", "b.html"}), "A page was given twice: \"a.html\" and \"b.html\"");
+    const std::string refused = "A page is shown in the window: not with --headless, which names its own, or --send";
+    CHECK_EQUAL(refusal({"a.html", "--headless", "b.html", "--dump", "dom", "out.txt"}), refused);
+    CHECK_EQUAL(refusal({"a.html", "--send", "quit"}), refused);
+    // After --send every word is the command's, a file name too.
+    const app::LaunchOptions sending = app::parseLaunchOptions({"--send", "screenshot", "shot.png"});
+    CHECK(!sending.page.has_value());
 }

@@ -13,18 +13,6 @@ namespace dom {
 
 namespace {
 
-std::string elementName(const Element& element) {
-    const std::string localName = base::encodeUtf8(element.nodeDocument().localNames().text(element.localName()));
-    switch (element.namespaceUri()) {
-    case Namespace::svg:
-        return "svg " + localName;
-    case Namespace::mathml:
-        return "math " + localName;
-    default:
-        return localName;
-    }
-}
-
 // An attribute in a namespace is printed with the namespace's usual prefix and a space, as xlink href.
 std::string attributeName(const Document& document, const Attribute& attribute) {
     const std::string localName = base::encodeUtf8(document.localNames().text(attribute.localName));
@@ -69,7 +57,7 @@ const DocumentFragment* templateContentsOf(const Node& node) {
 void printNode(const Node& node, std::size_t depth, std::string& out) {
     const std::string indent = "| " + std::string(2 * depth, ' ');
     if (const Element* element = node.as<Element>()) {
-        out += indent + "<" + elementName(*element) + ">\n";
+        out += indent + "<" + printedName(*element) + ">\n";
         printAttributes(*element, indent, out);
     } else if (const Text* text = node.as<Text>()) {
         out += indent + "\"" + base::encodeUtf8(text->data()) + "\"\n";
@@ -100,6 +88,18 @@ void pushChildren(const Node& parent, std::size_t depth, std::vector<PendingNode
 }
 
 } // namespace
+
+std::string printedName(const Element& element) {
+    const std::string localName = base::encodeUtf8(element.nodeDocument().localNames().text(element.localName()));
+    switch (element.namespaceUri()) {
+    case Namespace::svg:
+        return "svg " + localName;
+    case Namespace::mathml:
+        return "math " + localName;
+    default:
+        return localName;
+    }
+}
 
 // The nodes still to print wait on a stack rather than in recursion, so no depth overflows the call stack. A template
 // is followed by its contents, then its own children, as the tests' harness prints it.

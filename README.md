@@ -6,7 +6,7 @@ Ocelot is a web browser written from scratch in C++23: its own HTML, CSS, layout
 - [docs/research/BROWSER_PLAN.md](docs/research/BROWSER_PLAN.md): how it is designed and why
 - [docs/INDEX.md](docs/INDEX.md): every doc
 
-Status: phases 0 (foundations), 1 (text) and 2 (HTML) done, phase 3 (CSS and the first layout) next. `ocelot.exe` opens a dark window showing a paragraph in Segoe UI, shaped, wrapped and drawn by its own font engine, and takes commands until it is closed or told to quit; it shows no pages yet, but `--headless` parses a saved page to the spec and writes its DOM tree.
+Status: phases 0 (foundations), 1 (text) and 2 (HTML) done, phase 3 (CSS and the first layout) under way. `ocelot.exe page.html` shows a saved page in a window, styled by HTML's default rules, laid out in blocks and lines and drawn by its own font engine, and takes commands until it is closed or told to quit; `--headless` writes a saved page's DOM tree or layout.
 
 ## Requirements
 
@@ -39,7 +39,7 @@ Settings live in `settings.cfg` in the folder Ocelot starts in: one `key = value
 
 Ocelot is dark by default: `appearance.colorScheme` is `dark` or `light`, and `--send set appearance.colorScheme light` switches it at once. Pages will be told the scheme you prefer; one made only for light stays light, as in Chrome and Firefox.
 
-Until pages paint, the window shows a paragraph of text in Segoe UI, wrapped to the window: `paragraph.size` is its font size in pixels (16 by default), and `--send set paragraph.size 24` changes it at once.
+`ocelot.exe page.html` shows a saved page, laid out again as the window is resized; with no page the window shows its empty canvas. Only HTML's default styles apply until the CSS parser arrives: black text on white, Times New Roman, headings, paragraphs and lists spaced as the spec says.
 
 `--send set window.printInput true` prints every key, text, pointer and wheel event the window gets.
 
@@ -52,6 +52,13 @@ A running Ocelot takes commands from the command line, over a pipe only your Win
 | `ocelot.exe --set <key=value>` | Starts it with a setting changed for this run only (any number of times) |
 | `ocelot.exe --hidden` | Starts it with its window never shown, for scripts |
 | `ocelot.exe --headless <page.html> --dump dom <out.txt>` | Parses a saved page with no window and writes its DOM tree (html5lib's format) to a file |
+| `ocelot.exe view-source:<page.html>` | Shows a saved page's text, decoded as the parser read it, in your dark or light scheme |
+| Ctrl+U, or `--send view-source` | Switches the window between the page and its text |
+| Arrows, PageUp, PageDown, Space, Home, End, the wheel | Scroll the page as Chrome does: a line (40 px), a page (87.5%), the document's ends; the wheel follows Windows' lines a notch (`scroll.wheelNotch`, 100 px at 3 lines) |
+| `--send scroll down page` | Scrolls the page: `up`, `down`, `left` or `right` by a `line` (40 px, `scroll.lineStep`), a `page` (87.5% of the window, `scroll.pageShare`) or to the `document`'s end |
+| `--send scroll-to <x> <y>`, `--send scroll-by <dx> <dy>` | Scrolls the page to a point or by an amount, in px, as far as it goes |
+| `ocelot.exe --headless <page.html> --dump layout <out.txt>` | The same, writing its boxes laid out at 800 by 600 (`headless.width`, `headless.height`): a line each, with its place and size |
+| `ocelot.exe --headless <page.html> --dump png <out.png>` | The same, writing the page's picture at 800 by 600, as the window would show it |
 | `ocelot.exe --fake-clock` | Starts it with time standing still, for tests: `--send advance <ms>` moves it, `--send clock` shows it |
 | `ocelot.exe --send help` | Lists the commands of the running Ocelot; add `--pipe <name>` before `--send` for another one |
 | `ocelot.exe --send list` | Every setting, its value and what it takes |

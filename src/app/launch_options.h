@@ -8,8 +8,8 @@
 
 namespace app {
 
-// What --dump writes: dom now; layout and png arrive with layout and painting (phase 3).
-enum class DumpKind { dom };
+// What --dump writes: the DOM, the box tree or the page's picture.
+enum class DumpKind { dom, layout, png };
 
 // --headless <page> with --dump <kind> <out>: a page read and dumped with no window (app/headless.h).
 struct HeadlessRun {
@@ -20,6 +20,8 @@ struct HeadlessRun {
 
 /*
  * What ocelot.exe was started with:
+ *   <file>               a saved page to show in the window; a word not starting with --; view-source:<file> shows
+ *                        its text (also with --headless)
  *   --pipe <name>        the command pipe to listen on, or to send to (commands.pipe)
  *   --set <key=value>    a setting over settings.cfg, as typed; given any number of times
  *   --fake-clock         time stands still until the advance command moves it (tests, docs/architecture/clock.md);
@@ -27,11 +29,14 @@ struct HeadlessRun {
  *   --hidden             the window is never shown (Claude's copies, docs/architecture/window.md); an option, never
  *                        a setting, so a saved file can never hide someone's browser
  *   --headless <file>    with --dump dom <out>: the page's DOM written to out in html5lib's tree format, no window
- *   --dump dom <out>     (docs/research/HEADLESS_DOM.md); neither without the other, nor with --pipe, --hidden, --send
+ *   --dump dom <out>     (docs/research/HEADLESS_DOM.md), or with --dump layout <out> its box tree
+ *   --dump layout <out>  (docs/research/FIRST_LAYOUT.md), or with --dump png <out> its picture as a PNG
+ *   --dump png <out>     (docs/research/REFTESTS.md); neither without the other, nor with --pipe, --hidden, --send
  *   --send <command...>  every later word is one command for a running browser; prints its reply and exits
- * Any order before --send, each once except --set.
+ * Any order before --send, each once except --set; a page not with --headless, which names its own, nor --send.
  */
 struct LaunchOptions {
+    std::optional<std::string> page;
     std::optional<std::string> pipe;
     std::vector<core::SettingEntry> settings;
     bool fakeClock = false;

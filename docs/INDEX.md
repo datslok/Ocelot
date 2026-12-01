@@ -12,12 +12,16 @@ Every doc, one line each.
 | `docs/buildlog/phase-01.md` | The build log: phase 1 |
 | `docs/buildlog/phase-01-2.md` | The build log: phase 1, part 2 |
 | `docs/buildlog/phase-02.md` | The build log: phase 2 |
+| `docs/buildlog/phase-03.md` | The build log: phase 3 |
 | `docs/architecture/testing.md` | The test framework, `tests.exe` and its options, the progress bar, the visible runner |
 | `docs/architecture/base.md` | `src/base/`: UTF-8 encoding, ASCII, UTF-16, rects, damage, the pixel buffer, CRC-32, byte views, hashing, the sRGB curve |
 | `docs/architecture/encoding.md` | `src/encoding/`: the spec's data fetched and generated, labels, the BOM sniff, decoders, UTF-8 to UTF-16, their tests |
 | `docs/architecture/html.md` | `src/html/`: sniffing a page's encoding, the prescan, the fallback setting, the tokenizer, html5lib's tokenizer and encoding tests |
 | `docs/architecture/tree-builder.md` | `src/html/`'s tree builder: parsing a page's bytes or text, the insertion modes, the stack of open elements, formatting elements, tables, templates, framesets, quirks, WPT's tree tests |
 | `docs/architecture/dom.md` | `src/dom/`: nodes and their links, insert and remove, the per-document pools, known and interned names, the tree printed as the tests write it |
+| `docs/architecture/css.md` | `src/css/`: computed style in shared groups, the system colours, HTML's default rules by tag name, resolving with inheritance and sharing, its tests |
+| `docs/architecture/layout.md` | `src/layout/`: boxes, building the box tree (anonymous blocks, a block inside an inline, the root), printing it for --dump layout, its tests |
+| `docs/architecture/paint.md` | `src/paint/`: the display list, recording it from fragments in Appendix E's order, finding runs by rows, the CPU raster of a damaged rect, their tests |
 | `docs/architecture/compression.md` | `src/compression/`: zlib streams of stored blocks, Adler-32 |
 | `docs/architecture/image.md` | `src/image/`: the PNG writer |
 | `docs/architecture/unicode.md` | Character data from the UCD: the code point trie, generating C++, the tables, break machines, the line breaker (UAX 14), its speed, their tests |
@@ -39,6 +43,10 @@ Every doc, one line each.
 | `docs/architecture/hooks.md` | `tools/hooks/`: the checks Claude Code runs around Claude's tool calls, how each answers, their tests |
 | `docs/research/BROWSER_UI.md` | Browser UI by evidence: pointing laws, tab and navigation studies, shortcuts, the address bar, readability, WCAG 2.2, open questions |
 | `docs/research/PARAGRAPH.md` | A first paragraph: line height and baseline from the font as browsers on Windows get them (measured), filling lines, glyphs at fractional sizes; what Ocelot takes |
+| `docs/research/FIRST_LAYOUT.md` | The page on screen before CSS: the default style sheet in five engines, computed style storage, Windows default fonts, boxes, blocks and margin collapsing, lines, dirty layout, painting order, display lists, scrolling, dumps; the plan |
+| `docs/research/BLOCK_IN_INLINE.md` | A block inside an inline: the spec's split and empty lines, how Chromium and Servo collapse its margins with the blocks around it, WPT's tests; the plan |
+| `docs/research/TAB_STOPS.md` | Tab stops: CSS Text 3's tab-size and tab stop, how Chromium, Firefox and Ladybird measure and paint tabs, view source's tab size; the plan |
+| `docs/research/VIEW_SOURCE.md` | View source: how Chromium, Firefox and Ladybird generate it as a document, tokens, colours, line numbers, dark mode; WebKit and Servo; the plan |
 | `docs/research/SHAPING.md` | Latin shaping: what CSS and HarfBuzz require, what Windows' fonts ask (measured), how browsers cache shaped text, options |
 | `docs/research/CONTEXTUAL_SUBSTITUTION.md` | GSUB types 5 and 6: the spec, how HarfBuzz runs nested lookups and its work budget, Windows' fonts measured, options |
 | `docs/research/LINE_BREAKING.md` | UAX #14 for Unicode 18, its test, how breakers run its rules (Unicode's state machine), what CSS adds, options |
@@ -54,6 +62,8 @@ Every doc, one line each.
 | `docs/research/HEADLESS_DOM.md` | `--headless --dump dom`: what five engines print as a DOM, loading a document from bytes, a local file's encoding when undeclared, writing the output; the options |
 | `docs/research/HTML_TOKENIZER.md` | The HTML tokenizer: the spec's 84 states, character references and their storage, html5lib's tests, how five engines tokenize and what made them fast; the options |
 | `docs/research/TREE_BUILDER.md` | The HTML tree builder and DOM nodes: the spec's 21 insertion modes, WPT's 1973 tree tests, how six parsers build theirs and five engines store nodes; the options |
+| `docs/research/SCROLLING.md` | Scrolling the viewport: CSSOM View's scrolling area and clamping, each key's and the wheel's step in four engines, CPU blitting before compositors, HCI studies on wheels, paging and animation; the plan |
+| `docs/research/REFTESTS.md` | `--dump png` and reference pages: WPT's reftests and fuzzy meta to the letter, Ladybird's, Chromium's, Firefox's and Servo's, command-line screenshots; the plan |
 | `docs/research/SELECTEDCONTENT.md` | `selectedcontent`: the spec's copy of the selected option, how four engines do it, its cost while parsing, what our DOM lacks |
 | `docs/research/FOREIGN_CONTENT.md` | Foreign content: SVG and MathML in HTML, the dispatcher and the foreign rules, Blink's name tables, the WPT runs waiting, the plan |
 | `docs/research/FRAGMENTS.md` | Fragment parsing (`innerHTML`'s parser): the spec's redirection map, five engines' roots, contexts and fast paths; the depth limit of 512 in five engines and the open spec issue; the plan |

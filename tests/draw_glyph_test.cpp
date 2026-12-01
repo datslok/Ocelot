@@ -131,6 +131,21 @@ TEST(drawGlyphClipsAtEveryEdge) {
     CHECK((bottomRight.takeDamage() == std::vector<base::Rect>{base::Rect{.x = 2, .y = 3, .width = 2, .height = 1}}));
 }
 
+// Clipped to a rect as well: a 3 × 3 mask across a 2 × 2 clip changes and damages only the clip's pixels; a clip
+// off the buffer, or empty, changes none.
+TEST(drawGlyphClipsToARect) {
+    base::PixelBuffer buffer = canvas(5, 5, black);
+    const base::Rect clip{.x = 2, .y = 1, .width = 2, .height = 2};
+    text::drawGlyphMask(buffer, filledMask(0, 0, 3, 3, 255), 1, 0, white, plainMix.table(7), clip);
+    CHECK_EQUAL(changed(buffer, black), (std::vector<std::string>{".....", "..##.", "..##.", ".....", "....."}));
+    CHECK((buffer.takeDamage() == std::vector<base::Rect>{clip}));
+    base::PixelBuffer untouched = canvas(4, 4, black);
+    const base::Rect offBuffer{.x = 4, .y = 0, .width = 3, .height = 3};
+    text::drawGlyphMask(untouched, filledMask(0, 0, 9, 9, 255), 0, 0, white, plainMix.table(7), offBuffer);
+    text::drawGlyphMask(untouched, filledMask(0, 0, 9, 9, 255), 0, 0, white, plainMix.table(7), base::Rect{});
+    CHECK(untouched.takeDamage().empty());
+}
+
 TEST(drawGlyphWhollyOutsideDrawsAndDamagesNothing) {
     base::PixelBuffer buffer = canvas(4, 4, black);
     for (const auto& [x, y] : std::vector<std::pair<int, int>>{{-3, 0}, {4, 0}, {0, -3}, {0, 4}}) {

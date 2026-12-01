@@ -11,6 +11,9 @@ namespace test {
 // Gives the value before.
 bool setSavingReferences(bool saving);
 
+// A picture saved as a PNG, its folder made first. Throws when it cannot be written.
+void writePng(const std::filesystem::path& path, const base::PixelBuffer& picture);
+
 // Where references are kept, and where pictures that fail are saved to look at.
 struct ReferenceFolders {
     std::filesystem::path references;

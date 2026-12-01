@@ -67,6 +67,7 @@ add_library(test_framework STATIC
     test_settings.cpp
     png_reader.cpp
     image_compare.cpp
+    fuzzy.cpp
     reference_picture.cpp
 )
 target_link_libraries(test_framework PUBLIC
@@ -109,6 +110,7 @@ add_library(html_test_files OBJECT
     tree_builder_meta_test.cpp
     encoding_sniffing_test.cpp
     parse_document_bytes_test.cpp
+    view_source_test.cpp
     token_lines.cpp
     input_stream_test.cpp
     named_character_reference_matcher_test.cpp
@@ -132,6 +134,63 @@ target_link_libraries(html_test_files PUBLIC
 add_executable(html_tests)
 target_link_libraries(html_tests PRIVATE
     html_test_files
+)
+
+add_library(css_test_files OBJECT
+    style_resolver_test.cpp
+    system_colors_test.cpp
+    color_scheme_test.cpp
+)
+target_link_libraries(css_test_files PUBLIC
+    test_framework
+    css
+)
+add_executable(css_tests)
+target_link_libraries(css_tests PRIVATE
+    css_test_files
+)
+
+# Pages laid out in Ahem, shared by the layout and paint tests.
+add_library(layout_test_support STATIC
+    ahem_font_files.cpp
+    laid_out_page.cpp
+    layout_dump.cpp
+)
+target_link_libraries(layout_test_support PUBLIC
+    test_framework
+    layout
+    html
+)
+
+add_library(layout_test_files OBJECT
+    box_tree_test.cpp
+    block_layout_test.cpp
+    font_cache_test.cpp
+    inline_content_test.cpp
+    inline_layout_test.cpp
+    text_run_test.cpp
+    tab_stop_test.cpp
+    scrolling_area_test.cpp
+)
+target_link_libraries(layout_test_files PUBLIC
+    layout_test_support
+)
+add_executable(layout_tests)
+target_link_libraries(layout_tests PRIVATE
+    layout_test_files
+)
+
+add_library(paint_test_files OBJECT
+    display_list_test.cpp
+    raster_test.cpp
+)
+target_link_libraries(paint_test_files PUBLIC
+    layout_test_support
+    paint
+)
+add_executable(paint_tests)
+target_link_libraries(paint_tests PRIVATE
+    paint_test_files
 )
 
 add_executable(tests
@@ -163,9 +222,13 @@ add_executable(tests
     mapped_file_test.cpp
     system_fonts_test.cpp
     picture_test.cpp
-    paragraph_view_test.cpp
+    page_view_test.cpp
     appearance_test.cpp
     screenshot_command_test.cpp
+    shortcuts_test.cpp
+    scroll_commands_test.cpp
+    wheel_scroll_test.cpp
+    view_source_command_test.cpp
     launch_options_test.cpp
     headless_test.cpp
     browser_settings_test.cpp
@@ -184,6 +247,8 @@ add_executable(tests
     font_header_tables_test.cpp
     line_metrics_test.cpp
     paragraph_test.cpp
+    loaded_face_test.cpp
+    system_font_files_test.cpp
     draw_text_test.cpp
     character_map_test.cpp
     glyph_paths.cpp
@@ -225,6 +290,10 @@ add_executable(tests
     draw_glyph_test.cpp
     png_reader_test.cpp
     image_compare_test.cpp
+    fuzzy_test.cpp
+    reftest.cpp
+    reftest_test.cpp
+    pages_test.cpp
     reference_picture_test.cpp
     text_line.cpp
     text_line_test.cpp
@@ -238,10 +307,16 @@ target_link_libraries(tests PRIVATE
     test_framework
     dom_test_files
     html_test_files
+    css_test_files
+    layout_test_files
+    paint_test_files
     base
     encoding
     dom
     html
+    css
+    layout
+    paint
     unicode
     text
     compression

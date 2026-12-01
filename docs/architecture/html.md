@@ -71,6 +71,10 @@ The spec's state machine (§13.2.5), one `case` per state and one function per s
 - **Input stream errors** (surrogates, noncharacters, controls but whitespace and NUL) are reported once per character, when a state first reads it: consumed, or looked at by the markup declaration open state, whose own error then follows. So they fall in the input's order among the tokenizer's.
 - **Offsets are absolute** UTF-16 code units. Text already consumed is dropped at each `nextToken()` once 4096 units have gathered, keeping the line and column where it ends: memory grows with the text not yet consumed, and a position is counted from the last drop.
 
+## View source's document (`html/view_source.h`)
+
+`buildSourceDocument(source, document)` gives a page's text as a document: `html`, a `head` holding `<meta name="color-scheme" content="light dark">` so the source follows the user's scheme (as Chromium's and Ladybird's), `body` and a `pre` holding the text as one node, built rather than parsed, so markup shows as text and a first line feed stays; an empty source leaves the `pre` empty. It marks the document as a view-source one (`dom::Document::isViewSource`), so the source's own sheet styles it (`css.md`). No spec defines it; Chromium, Firefox and Ladybird each generate one, laid out and painted as any page (`docs/research/VIEW_SOURCE.md`). The text comes from `decodeDocumentBytes` (`tree-builder.md`), so it is what the parser saw.
+
 ## Tests
 
 - **`tests/html5lib_tokenizer_test.cpp`:** html5lib-tests' tokenizer tests, turned into plain lines at build time by `tools/convert_tokenizer_tests.py` (`build/third_party/html5lib_tokenizer/tests.txt`: quoted strings with `\uXXXX` escapes, attributes sorted, characters joined), compared line for line with what the tokenizer gives, errors with their positions, each input fed whole and in pieces of 1, 2 and 3 code units. 6820 tests, 7046 runs (xmlViolation is left out: it expects the infoset coercion). All 7046 pass; an initial state the converter names but the test does not know is an error.
@@ -80,3 +84,5 @@ The spec's state machine (§13.2.5), one `case` per state and one function per s
 - **`tests/head_scan_test.cpp`:** the first kilobyte, past it while the head is open, what leaves the head, a tag starting at byte 1023 and 1024 with and without CR LF, text elements, templates, noscript with and without scripting, framesets, the meta's attributes and character references, the UTF-16 and x-user-defined mapping, bytes running out.
 - **`tests/meta_charset_test.cpp`:** quotes, ends, a `charset` without `=`, no escapes.
 - **`tests/encoding_sniffing_test.cpp`:** the steps' order and confidences, the head scan in step 5, the XML declarations around it, the fallback's names and setting it by name.
+- **`tests/parse_document_bytes_test.cpp`:** a page's bytes parsed: the byte order mark dropped, the meta's encoding, UTF-8 local files and the fallback, a character split across chunks; the same bytes decoded whole for view source, matching each.
+- **`tests/view_source_test.cpp`:** markup and a first line feed kept as text in the pre, an empty source as an empty pre, the document marked as a view-source one.

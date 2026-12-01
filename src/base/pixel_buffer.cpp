@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <cstdlib>
+#include <cstring>
 #include <stdexcept>
 #include <string>
 
@@ -55,6 +57,25 @@ void PixelBuffer::fill(Rect rect, Pixel color) {
         std::fill(start, start + inside.width, color);
     }
     damage.add(inside);
+}
+
+void PixelBuffer::shift(int dx, int dy) {
+    damage.add(bounds());
+    // Past an edge nothing is kept; checked first, so the absolute values below cannot overflow.
+    if (dx <= -bufferWidth || dx >= bufferWidth || dy <= -bufferHeight || dy >= bufferHeight || (dx == 0 && dy == 0)) {
+        return;
+    }
+    const std::size_t keptWidth = static_cast<std::size_t>(bufferWidth - std::abs(dx));
+    const int fromX = std::max(-dx, 0);
+    const int toX = std::max(dx, 0);
+    const int keptRows = bufferHeight - std::abs(dy);
+    // Moving down, rows are copied from the bottom, so each is read before it is overwritten; memmove for a row moving
+    // across itself.
+    for (int index = 0; index < keptRows; ++index) {
+        const int toY = dy > 0 ? bufferHeight - 1 - index : index;
+        std::memmove(&pixels[indexOf(toX, toY, bufferWidth)], &pixels[indexOf(fromX, toY - dy, bufferWidth)],
+                     keptWidth * sizeof(Pixel));
+    }
 }
 
 std::span<Pixel> PixelBuffer::changeRow(int x, int y, int width) {

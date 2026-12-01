@@ -39,6 +39,15 @@ public:
         documentMode = mode;
     }
 
+    // A page's source shown as a document (html/view_source.h), styled by its own sheet after HTML's, as Chromium's
+    // Document::IsViewSource. No spec defines it.
+    bool isViewSource() const {
+        return viewSource;
+    }
+    void setViewSource() {
+        viewSource = true;
+    }
+
     // The page's microtask queue (dom/microtask_queue.h), shared with its inert template document and its fragment
     // parsers' temporary documents.
     MicrotaskQueue& microtaskQueue() {
@@ -106,6 +115,7 @@ private:
     Document& appropriateTemplateContentsOwnerDocument();
 
     DocumentMode documentMode = DocumentMode::noQuirks;
+    bool viewSource = false;
     // The table this document's names are interned in: its own, or for an inert or temporary document the page's,
     // since the tree builder interns a tag in its parser's document and may create its element in another.
     LocalNameTable ownNames;

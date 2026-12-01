@@ -53,6 +53,11 @@ public:
     // Fills the part of rect inside the buffer.
     void fill(Rect rect, Pixel color);
 
+    // Moves every pixel by dx, dy in place, as Windows' ScrollWindowEx moves a window's: pixels moved past an edge are
+    // lost, and those uncovered keep what they held for the caller to paint. The whole buffer is damage, as every
+    // pixel on screen changed. Cost: one move of the pixels kept.
+    void shift(int dx, int dy);
+
     // width pixels of row y from x, to change, recorded as damage so no change goes unshown. Throws
     // std::out_of_range unless they lie inside the buffer: callers clip first.
     std::span<Pixel> changeRow(int x, int y, int width);

@@ -66,14 +66,44 @@ Milestone: every html5lib tree-construction test (now kept in WPT) passing; a DO
 
 Milestone: a saved page, styled and scrollable; Acid1.
 
-- [ ] CSS tokenizer and parser (Syntax 3)
+- [x] A saved page on screen, styled by the spec's defaults only: `page-on-screen`, [plan](docs/research/FIRST_LAYOUT.md)
+  - [x] 1. Computed style: shared groups, inheritance, HTML §15.3's defaults as a table by tag name, `em` and keywords
+  - [x] 2. The box tree (anonymous blocks, a block inside an inline as one item) and `--dump layout`, 800 by 600
+  - [x] 3. Block layout: widths, auto heights, margin collapsing, 1/64 px units
+  - [x] 4. Lines across fonts, painted into a display list on the CPU; `ocelot.exe <file>` shows the page
+    - [x] 4a. Fonts for styles: generic family, bold and italic to Windows' font files, each loaded once and shared
+    - [x] 4b. Lines: an inline context's text collapsed as one string, shaped by font runs, wrapped; br and pre
+      - [x] 4b1. Gathering: the text as one string with items, white space collapsed across elements, breaks found
+      - [x] 4b2. Lines: font runs shaped once, filled greedily, line heights and baselines; text runs in the dump
+    - [x] 4c. Paint: a display list of rects and glyph runs, drawn on the CPU; `ocelot.exe <file>` shows the page
+      - [x] 4c1. The display list: Appendix E's order, plain commands in one buffer, glyphs aside, page coordinates
+      - [x] 4c2. CPU raster: a damaged rect replayed from the list, commands found by top edge, glyphs by the cache
+      - [x] 4c3. The window: `ocelot.exe <file>` laid out at its width and painted, again on resize; paragraph view goes
+    - [x] 4d. A block inside an inline collapses its margins with those around it, [plan](docs/research/BLOCK_IN_INLINE.md)
+  - [x] 5. View source: `view-source:<file>` and Ctrl+U show the page's text, [plan](docs/research/VIEW_SOURCE.md)
+    - [x] 5a. The source as a document: the file's bytes decoded as parsing did, in a `pre`; headless dumps too
+    - [x] 5b. A document's schemes: pages light, the source the user's scheme, replacing the fixed `pageColorScheme`
+      - [x] 5b1. `color-scheme` values, §2.3's used scheme, HTML's meta rule for a page's supported schemes
+      - [x] 5b2. Styles, canvas and window in the used scheme; the source's meta `light dark`; a switch restyles
+    - [x] 5c. Tab stops in preserved white space: 8 spaces' width, 4 in the source, [plan](docs/research/TAB_STOPS.md)
+      - [x] 5c1. `tab-size`, inherited, 8; a view-source document's flag and sheet: `tab-size: 4`, as Chromium's
+      - [x] 5c2. Tab stops while lines fill: from the content edge, 0.5ch, no glyph; only a line's tabs walked
+    - [x] 5d. Ctrl+U: a key mapped to the `view-source` command, toggling between the page and its source
+  - [x] 6. `--dump png` and reference pages, shared across machines and checked by the suite, fuzzy as WPT's, [plan](docs/research/REFTESTS.md)
+    - [x] 6a. `--headless <file> --dump png <out>`: the 800 by 600 viewport painted as the window does, as a PNG
+    - [x] 6b. WPT's fuzzy meta parsed and checked as wptrunner's `check_pass`, exact without one
+    - [x] 6c. `tests/pages/`: tests and their `rel=match` and `mismatch` references rendered and compared by the suite
+  - [x] 7. Scrolling: the kept pixels moved, only the exposed strip painted, [plan](docs/research/SCROLLING.md)
+    - [x] 7a. The position: the scrolling area from layout, clamped; `scroll-to`, `scroll-by`, `scroll` commands
+    - [x] 7b. The blit: the buffer's pixels moved in place, the strips painted, whole past half the window
+    - [x] 7c. Keys and the wheel: arrows, pages, Space, Home and End; the OS's wheel lines; one scroll a frame
+- [ ] CSS tokenizer and parser (Syntax 3); the default sheet parsed from its text, the table gone
 - [ ] Selectors 4 matching (right to left, ancestor Bloom filter, rule buckets), the cascade, computed values
-- [ ] Layout tree; block and inline formatting contexts, line boxes
+- [ ] View source coloured by the parser's tokenizer, line numbers, a wrap setting: [plan](docs/research/VIEW_SOURCE.md)
 - [ ] A word cache per font, as Firefox's: words up to 32 characters, a budget in the settings: `word-cache`
-- [ ] Paint into a display list, CPU rasterizer, reference pages (shared across machines, checked by the suite)
-- [ ] `--dump layout` and `--dump png`, 800 by 600 by default, as Chrome and Ladybird
+- [ ] Dirty style and layout, a layout cache by constraint space: a change costs what changed
 - [ ] F4 overlay: each frame's style, layout, paint and raster times
-- [ ] A first browser UI (address bar, scrolling), drawn directly, designed from [the UI research](docs/research/BROWSER_UI.md)
+- [ ] A first browser UI (address bar), drawn directly, designed from [the UI research](docs/research/BROWSER_UI.md)
 - [ ] A benchmark: RAM and idle CPU over saved pages, tracked in the build log
 
 ## Phase 4: Network and navigation
@@ -158,6 +188,7 @@ Milestone: modern layouts render as in Chrome.
 - [ ] Flexbox, grid
 - [ ] Custom properties, media queries, transitions, animations, transforms
 - [ ] Web fonts (WOFF2), bidi, HarfBuzz for complex scripts
+- [ ] Forced darkening, a setting: pages declaring no scheme recoloured dark, research first (Chrome's, Dark Reader)
 
 ## Phase 12: JavaScript speed
 

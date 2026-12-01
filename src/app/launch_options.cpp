@@ -11,7 +11,7 @@ namespace {
 
 // clang-format off: it re-splits this literal on every run.
 constexpr const char* optionList =
-    "Options: --pipe <name>, --set <key=value>, --fake-clock, --hidden, --headless <file>, --dump dom <out>, "
+    "Options: <file>, --pipe <name>, --set <key=value>, --fake-clock, --hidden, --headless <file>, --dump dom|layout|png <out>, "
     "--send <command...>";
 // clang-format on
 
@@ -33,11 +33,17 @@ DumpRequest dumpAfter(const std::vector<std::string>& arguments, std::size_t& in
     if (index + 2 >= arguments.size()) {
         throw std::invalid_argument("--dump needs what to dump and a file");
     }
-    if (arguments[index + 1] != "dom") {
-        throw std::invalid_argument("--dump takes dom; layout and png come with layout and painting");
+    const std::string& kind = arguments[index + 1];
+    DumpKind dumpKind = DumpKind::dom;
+    if (kind == "layout") {
+        dumpKind = DumpKind::layout;
+    } else if (kind == "png") {
+        dumpKind = DumpKind::png;
+    } else if (kind != "dom") {
+        throw std::invalid_argument("--dump takes dom, layout or png");
     }
     index += 2;
-    return {.kind = DumpKind::dom, .out = arguments[index]};
+    return {.kind = dumpKind, .out = arguments[index]};
 }
 
 // --headless and --dump each need the other, and a run without a window takes none of the window's options.
@@ -47,7 +53,7 @@ std::optional<HeadlessRun> headlessRun(const LaunchOptions& options, const std::
         return std::nullopt;
     }
     if (!dump) {
-        throw std::invalid_argument("--headless needs --dump dom <out>");
+        throw std::invalid_argument("--headless needs --dump dom|layout|png <out>");
     }
     if (!page) {
         throw std::invalid_argument("--dump needs --headless <file>");
@@ -108,11 +114,21 @@ LaunchOptions parseLaunchOptions(const std::vector<std::string>& arguments) {
                 throw std::invalid_argument("--dump was given twice");
             }
             dump = std::move(request);
+        } else if (!argument.starts_with("--")) {
+            if (options.page) {
+                throw std::invalid_argument("A page was given twice: \"" + *options.page + "\" and \"" + argument +
+                                            "\"");
+            }
+            options.page = argument;
         } else {
             throw std::invalid_argument("Unknown option \"" + argument + "\". " + optionList);
         }
     }
     options.headless = headlessRun(options, page, dump);
+    if (options.page && (options.headless || options.send)) {
+        throw std::invalid_argument(
+            "A page is shown in the window: not with --headless, which names its own, or --send");
+    }
     return options;
 }
 

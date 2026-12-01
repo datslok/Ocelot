@@ -31,6 +31,11 @@ base::Pixel mix(base::Pixel text, base::Pixel background, std::uint32_t coverage
 
 void drawGlyphMask(base::PixelBuffer& buffer, const GlyphMask& mask, std::int32_t penX, std::int32_t penY,
                    base::Pixel color, const GammaTable& table) {
+    drawGlyphMask(buffer, mask, penX, penY, color, table, buffer.bounds());
+}
+
+void drawGlyphMask(base::PixelBuffer& buffer, const GlyphMask& mask, std::int32_t penX, std::int32_t penY,
+                   base::Pixel color, const GammaTable& table, base::Rect clip) {
     if (mask.width < 0 || mask.height < 0 ||
         mask.coverage.size() != static_cast<std::size_t>(mask.width) * static_cast<std::size_t>(mask.height)) {
         throw std::invalid_argument("a glyph mask's coverage does not match its size");
@@ -38,10 +43,11 @@ void drawGlyphMask(base::PixelBuffer& buffer, const GlyphMask& mask, std::int32_
     // In 64 bits: pen positions come from layout, and a sum past the int range must clip, not wrap.
     const std::int64_t left = std::int64_t{penX} + mask.left;
     const std::int64_t top = std::int64_t{penY} + mask.top;
-    const std::int64_t firstX = std::max<std::int64_t>(left, 0);
-    const std::int64_t firstY = std::max<std::int64_t>(top, 0);
-    const std::int64_t endX = std::min<std::int64_t>(left + mask.width, buffer.width());
-    const std::int64_t endY = std::min<std::int64_t>(top + mask.height, buffer.height());
+    const base::Rect bounds = base::intersection(clip, buffer.bounds());
+    const std::int64_t firstX = std::max<std::int64_t>(left, bounds.x);
+    const std::int64_t firstY = std::max<std::int64_t>(top, bounds.y);
+    const std::int64_t endX = std::min<std::int64_t>(left + mask.width, std::int64_t{bounds.x} + bounds.width);
+    const std::int64_t endY = std::min<std::int64_t>(top + mask.height, std::int64_t{bounds.y} + bounds.height);
     if (firstX >= endX || firstY >= endY) {
         return;
     }

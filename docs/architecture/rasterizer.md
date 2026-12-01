@@ -55,7 +55,7 @@ A plain mix of text and background bytes by coverage looks wrong on sRGB screens
 `drawGlyphMask(buffer, mask, penX, penY, color, table)` draws a mask at its pen position in whole pixels, its `left` and `top` from there, into the pixel buffer.
 
 - **Each pixel:** its coverage through the text's table (`MaskGamma::tableFor(color)`), then `(text × coverage + background × (255 − coverage) + 127) / 255` per channel: 0 keeps the background, 255 gives the colour exactly. Skia's blitters approximate the division by 255 with `(coverage + 1) >> 8`; the tables assume the exact mix.
-- **Clipped** to the buffer in 64 bits, as pen positions come from layout; rows go through `changeRow`, so the clipped box is the damage. A mask whose bytes do not match its size throws `std::invalid_argument`.
+- **Clipped** to the buffer in 64 bits, as pen positions come from layout, and to a `clip` rect when one is given (a repainted damaged rect: a glyph across its edge is not mixed in twice outside it); rows go through `changeRow`, so the clipped box is the damage. A mask whose bytes do not match its size throws `std::invalid_argument`.
 - **Cost:** one lookup and three mixes a pixel of the clipped box.
 
 ## Speed (`benchmarks/glyph_benchmark.cpp`)
