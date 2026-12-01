@@ -15,7 +15,7 @@ Computed style for phase 3's first page on screen: HTML's default rules matched 
 
 ## System colours (`css/system_colors.h`)
 
-CSS Color 4's `Canvas` and `CanvasText` for each `ColorScheme` (`dark`, `light`, the CSS keywords), Chromium's values: `#121212` and `#FFFFFF` dark, `#FFFFFF` and `#000000` light. `pageColorScheme` is the scheme a page renders in: light, as a page declaring none does whatever the user prefers (CSS Color Adjust §2.3). The page and the window around it share these (`docs/research/COLOR_SCHEME.md`).
+CSS Color 4's `Canvas` and `CanvasText` (`canvasColor`, `canvasTextColor`) for each `ColorScheme` (`dark`, `light`, the CSS keywords), Chromium's values: `#121212` and `#FFFFFF` dark, `#FFFFFF` and `#000000` light. `pageColorScheme` is the scheme a page renders in: light, as a page declaring none does whatever the user prefers (CSS Color Adjust §2.3). The page and the window around it share these (`docs/research/COLOR_SCHEME.md`).
 
 ## The default rules (`css/default_style.h`)
 
