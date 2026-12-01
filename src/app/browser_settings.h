@@ -1,6 +1,7 @@
 #pragma once
 
 #include "app/appearance.h"
+#include "app/headless_settings.h"
 #include "app/paragraph_view.h"
 #include "core/settings_visitor.h"
 #include "css/style_settings.h"
@@ -20,6 +21,7 @@ struct BrowserSettings {
     text::TextSettings text;
     html::HtmlSettings html;
     css::StyleSettings style;
+    HeadlessSettings headless;
 };
 
 // The walk over the settings, which must outlive it.

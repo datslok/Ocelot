@@ -148,6 +148,7 @@ target_link_libraries(css_tests PRIVATE
 
 add_library(layout_test_files OBJECT
     box_tree_test.cpp
+    block_layout_test.cpp
 )
 target_link_libraries(layout_test_files PUBLIC
     test_framework

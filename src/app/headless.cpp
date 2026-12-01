@@ -6,6 +6,7 @@
 #include "dom/document.h"
 #include "dom/tree_printer.h"
 #include "html/tree_builder.h"
+#include "layout/block_layout.h"
 #include "layout/box_tree.h"
 #include "layout/box_tree_printer.h"
 #include "platform/mapped_file.h"
@@ -41,13 +42,17 @@ std::string_view describe(platform::FileError error) {
     return "unreadable";
 }
 
-// What the run asked for, of the parsed document.
-std::string dumpOf(const dom::Document& document, DumpKind kind, const css::StyleSettings& settings) {
+// What the run asked for, of the parsed document: its tree, or its boxes laid out in the headless viewport.
+std::string dumpOf(const dom::Document& document, DumpKind kind, const BrowserSettings& settings) {
     if (kind == DumpKind::dom) {
         return dom::printTree(document);
     }
-    css::StyleResolver resolver(settings);
-    return layout::printBoxTree(layout::BoxTree(document, resolver));
+    css::StyleResolver resolver(settings.style);
+    const layout::BoxTree tree(document, resolver);
+    const layout::Fragment viewport =
+        layout::layoutDocument(tree, layout::LayoutUnit::fromInt(static_cast<int>(settings.headless.width)),
+                               layout::LayoutUnit::fromInt(static_cast<int>(settings.headless.height)));
+    return layout::printBoxTree(tree, &viewport);
 }
 
 } // namespace
@@ -74,7 +79,7 @@ std::optional<std::string> dumpPage(const HeadlessRun& run, const BrowserSetting
                               .fallback = settings.html.fallbackEncoding,
                               .scripting = false,
                               .wholeLocalFile = true});
-    if (!writeFile(run.out, dumpOf(document, run.dump, settings.style))) {
+    if (!writeFile(run.out, dumpOf(document, run.dump, settings))) {
         return "Could not write " + run.out;
     }
     return std::nullopt;

@@ -11,6 +11,7 @@ core::SettingsWalk walkOf(BrowserSettings& settings) {
         visitor.group("Text", [&] { text::visit(settings.text, visitor); });
         visitor.group("HTML", [&] { html::visit(settings.html, visitor); });
         visitor.group("Style", [&] { css::visit(settings.style, visitor); });
+        visitor.group("Headless", [&] { visit(settings.headless, visitor); });
     };
 }
 

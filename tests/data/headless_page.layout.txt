@@ -1,13 +1,13 @@
-Viewport
-  Block <html>
-    Block <body>
-      Block (anonymous)
+Viewport at (0,0) size 800x600
+  Block <html> at (0,0) size 800x50
+    Block <body> at (8,8) size 784x34
+      Block (anonymous) at (0,0) size 784x0
         Text "\n"
         Inline <noscript>
           Block <p>
             Text "No script"
         Text "\n"
-      Block <p>
+      Block <p> at (0,16) size 784x0
         Text "Café "
         Inline <b>
           Text "bold "
@@ -16,14 +16,14 @@ Viewport
         Inline <i>
           Text " italic"
         Text "\n"
-      Block (anonymous)
+      Block (anonymous) at (0,32) size 784x0
         Text "stray"
-      Block <table>
-        Block <tbody>
-          Block <tr>
-            Block <td>
+      Block <table> at (0,32) size 784x2
+        Block <tbody> at (0,0) size 784x2
+          Block <tr> at (0,0) size 784x2
+            Block <td> at (0,0) size 784x2
               Text "cell"
-      Block (anonymous)
+      Block (anonymous) at (0,34) size 784x0
         Text "\n"
         Inline <svg svg>
           Inline <svg circle>

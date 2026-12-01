@@ -7,6 +7,8 @@
 
 #include <cstddef>
 #include <format>
+#include <unordered_map>
+#include <vector>
 
 namespace layout {
 
@@ -52,14 +54,49 @@ std::string describe(const Box& box) {
     return {};
 }
 
+// Each box's fragment, found by its box: looked up only, never walked, so its order never shows (rule 10).
+using FragmentsByBox = std::unordered_map<const Box*, const Fragment*>;
+
+FragmentsByBox fragmentsOf(const Fragment* viewport) {
+    FragmentsByBox found;
+    std::vector<const Fragment*> pending;
+    if (viewport != nullptr) {
+        pending.push_back(viewport);
+    }
+    while (!pending.empty()) {
+        const Fragment* fragment = pending.back();
+        pending.pop_back();
+        found.emplace(fragment->box, fragment);
+        for (const Fragment& child : fragment->children) {
+            pending.push_back(&child);
+        }
+    }
+    return found;
+}
+
+std::string placeOf(const Box& box, const FragmentsByBox& fragments) {
+    const auto found = fragments.find(&box);
+    if (found == fragments.end()) {
+        return {};
+    }
+    const Fragment& fragment = *found->second;
+    return " at (" + toString(fragment.x) + "," + toString(fragment.y) + ") size " + toString(fragment.width) + "x" +
+           toString(fragment.height);
+}
+
 } // namespace
 
 std::string printBoxTree(const BoxTree& tree) {
+    return printBoxTree(tree, nullptr);
+}
+
+std::string printBoxTree(const BoxTree& tree, const Fragment* viewport) {
+    const FragmentsByBox fragments = fragmentsOf(viewport);
     std::string out;
     const Box* box = &tree.viewport();
     std::size_t depth = 0;
     while (box != nullptr) {
-        out += std::string(2 * depth, ' ') + describe(*box) + "\n";
+        out += std::string(2 * depth, ' ') + describe(*box) + placeOf(*box, fragments) + "\n";
         if (box->firstChild != nullptr) {
             box = box->firstChild;
             ++depth;
