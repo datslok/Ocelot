@@ -37,5 +37,6 @@ Get-CimInstance Win32_Process -Filter "name = 'ocelot.exe'" | Select-Object Proc
 - **`--fake-clock`** when the result must not depend on time: time stands still until `advance`. Leave it out to see real time.
 - **`--hidden` always:** the window is made but never shown, so nothing appears on the user's screen.
 - **Launch options:** `--pipe <name>`, `--set key=value` (a setting for this run only, never saved), `--fake-clock`, `--hidden`.
+- **A page's DOM needs no copy:** `ocelot.exe --headless <page.html> --dump dom <out.txt>` parses it, writes the tree and exits (`docs/architecture/settings-and-commands.md`).
 - **`screenshot <file>`** saves the window's picture as a PNG (relative to `$work`), the same hidden or shown; read the file to look at it. Set the size first with `--set window.width=800` and `--set window.height=600` when it matters.
 - Each command prints its reply; a failed one goes to standard error with exit code 1.

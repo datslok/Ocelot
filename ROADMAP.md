@@ -16,7 +16,7 @@ Each step is one short line: what it builds, its branch names and the doc holdin
 
 **Order of work:** as the phases sit in this file.
 
-**Status:** phases 0 and 1 done; **phase 2, HTML, is current.**
+**Status:** phases 0, 1 and 2 done; **phase 3, CSS and the first layout, is current.**
 
 ---
 
@@ -52,58 +52,17 @@ Milestone: a paragraph in a system font, crisp at any size.
 - [x] Latin shaping, what system fonts' text needs: `latin-shaping`, [plan](docs/research/SHAPING.md)
 - [x] The milestone's paragraph in the window, wrapped, at any size: `paragraph`, [plan](docs/research/PARAGRAPH.md)
 
-## Phase 2: HTML (current)
+## Phase 2: HTML (done)
 
 Milestone: every html5lib tree-construction test (now kept in WPT) passing; a DOM dump of a saved page.
 
 - [x] Encoding sniffing and decoders, the Encoding spec's rules: `encoding`, [plan](docs/research/ENCODING.md)
-  - [x] 1. Labels and get an encoding, the BOM sniff, the decoder interface, UTF-8 decoded to UTF-16
-  - [x] 2. Single-byte decoders generated from the spec's indexes; UTF-16BE/LE, x-user-defined, replacement
-  - [x] 3. The prescan, the sniffing order, windows-1252 as the fallback setting; html5lib's encoding tests
 - [x] HTML tokenizer (the spec's state machine), html5lib tokenizer tests: `html-tokenizer`, [plan](docs/research/HTML_TOKENIZER.md)
-  - [x] 1. Preprocessing; data, tag, attribute, comment, DOCTYPE, PI states; the html5lib runner, tests without references
-  - [x] 2. Character references: a sorted table generated from `entities.json`, the named and numeric states
-  - [x] 3. RCDATA, RAWTEXT, script data, PLAINTEXT, CDATA: all 7046 runs passing, each also fed in chunks
-    - [x] a. Runs fed in pieces of 1, 2 and 3; RCDATA, RAWTEXT, PLAINTEXT and the appropriate end tag
-    - [x] b. Script data, escaped and double-escaped
-    - [x] c. CDATA sections, opened only when the tree builder says foreign content
 - [x] Tree builder (insertion modes, adoption agency), DOM nodes, WPT's tree tests: `html-tree-builder`, [plan](docs/research/TREE_BUILDER.md)
-  - [x] 1. DOM nodes in a per-document arena, the known names table, the tree printed in the tests' format
-  - [x] A test program per layer, `dom_tests.exe` first: links in seconds, so a plant loop stays fast
-  - [x] 2. WPT's tree tests fetched and run; initial to in body, text, after body; quirks from the DOCTYPE
-    - [x] a. WPT's 62 `.dat` files fetched at a pinned commit, each checked
-    - [x] b. The `.dat` reader and runner; the names of passing tests kept in a list that may only grow
-    - [x] c. Initial to in body, text, after body: 2182 of 3898 WPT runs pass
-    - [x] d. Quirks from the DOCTYPE
-  - [x] 3. Formatting elements: the active list, Noah's Ark, the adoption agency
-    - [x] a. The list of active formatting elements: markers, Noah's Ark, clearing to the last marker
-    - [x] b. In body's formatting start tags, its markers, reconstructing the active formatting elements
-    - [x] c. The adoption agency, for formatting end tags and any other end tag
-  - [x] 4. Tables: their seven modes and foster parenting
-    - [x] a. Foster parenting, in body's table, in table and in table text, resetting the insertion mode
-    - [x] b. In table body, in row, in cell
-    - [x] c. In caption, in column group
-  - [x] 5. Templates, framesets; `selectedcontent` copying the selected option (8 WPT runs)
-    - [x] a. Templates: contents in an inert document, in head's template tags, the stack of template modes, in template
-    - [x] b. Framesets: in frameset, after frameset, after after frameset, in body's frameset start tag
-    - [x] c. `selectedcontent` copying the selected option: [research](docs/research/SELECTEDCONTENT.md)
-      - [x] 1. The DOM's connected, inserting a fragment, cloning a subtree (a template's contents too), replace all
-      - [x] 2. Element steps from insert, remove and attribute appends; option and select: nearest select, selectedness
-      - [x] 3. `selectedcontent`: post-connection, children parsed, a microtask queue, disabledness, the copy; 8 WPT runs
-  - [x] 6. Foreign content: SVG and MathML, the adjustment tables, the tokenizer's CDATA flag: [research](docs/research/FOREIGN_CONTENT.md)
-    - [x] a. In body's `<math>` and `<svg>`: the SVG, MathML and foreign attribute tables, self-closing
-    - [x] b. The dispatcher, integration points, the foreign rules, the SVG tag name table, the CDATA flag
-  - [x] 7. Fragment parsing, the depth limit of 512: all 1967 tests without JS passing: [research](docs/research/FRAGMENTS.md)
-    - [x] a. `parseFragment`: the temporary document, the redirection map, the fragment cases; the WPT runner's fragments
-    - [x] b. Blink's depth limit of 512: past it elements become siblings at the deepest level; our own tests
 - [x] A late `<meta charset>`: scanning the head first, as Blink, WebKit, Ladybird: `late-meta-charset`, [plan](docs/research/LATE_META.md)
-  - [x] a. The head scan: our tokenizer until out of the head past 1 KB, in the prescan's place; html5lib's 7 waiting
-  - [x] b. The tree builder's meta: change the encoding's steps 1 to 4; a meta the scan missed ignored with a note
 - [x] `--headless <file> --dump dom`: a page's DOM without a window: `headless-dump-dom`, [plan](docs/research/HEADLESS_DOM.md)
-  - [x] a. `parseDocumentBytes`: sniff (a whole local file valid UTF-8 is UTF-8), decode and parse in 64 KiB chunks
-  - [x] b. `--headless <file> --dump dom <out>`: the options, the run in `app/`, a saved page against its dump
 
-## Phase 3: CSS and the first layout
+## Phase 3: CSS and the first layout (current)
 
 Milestone: a saved page, styled and scrollable; Acid1.
 
