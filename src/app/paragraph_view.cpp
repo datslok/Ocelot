@@ -35,8 +35,7 @@ void visit(ParagraphSettings& settings, core::SettingsVisitor& visitor) {
 // The face and the paragraph shaped with it.
 struct ParagraphView::LoadedFont {
     explicit LoadedFont(std::unique_ptr<text::LoadedFace> loaded)
-        : face(std::move(loaded)),
-          paragraph(std::u16string(readmeParagraph), face->shaper(), face->unitsPerEm()) {}
+        : face(std::move(loaded)), paragraph(std::u16string(readmeParagraph), face->shaper(), face->unitsPerEm()) {}
 
     std::unique_ptr<text::LoadedFace> face;
     text::Paragraph paragraph;

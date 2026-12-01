@@ -63,6 +63,14 @@ TEST(styleResolverGivesInitialValuesToAnElementWithNoRules) {
     CHECK(style.box->padding == css::BoxSides{});
 }
 
+// https://drafts.csswg.org/css-color-4/#the-color-property: initial CanvasText in the page's scheme, light for a page
+// that declares none, inherited down the tree.
+TEST(styleResolverGivesTextTheCanvasTextColour) {
+    const StyleChain chain({LocalName::html, LocalName::body, LocalName::p});
+    CHECK_EQUAL(chain.at(0).inherited->color, css::canvasTextColor(css::ColorScheme::light));
+    CHECK_EQUAL(chain.last().inherited->color, css::canvasTextColor(css::ColorScheme::light));
+}
+
 // §15.3.1
 TEST(styleResolverHidesTheHiddenElements) {
     for (const LocalName name : {LocalName::head, LocalName::script, LocalName::style, LocalName::title,

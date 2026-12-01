@@ -6,10 +6,16 @@ Computed style for phase 3's first page on screen: HTML's default rules matched 
 
 ## Computed style (`css/computed_style.h`)
 
-- **Two shared groups:** `InheritedStyle` (font family, size, weight and style, `white-space`'s two longhands, list style type) and `BoxStyle` (display, margins, padding), as Firefox's style structs and Ladybird's groups. A `ComputedStyle` is two pointers to immutable groups and its index.
+- **Two shared groups:** `InheritedStyle` (font family, size, weight and style, `white-space`'s two longhands, list style type, `color`) and `BoxStyle` (display, margins, padding), as Firefox's style structs and Ladybird's groups. A `ComputedStyle` is two pointers to immutable groups and its index.
 - **Values are computed:** lengths in px as `float`, em resolved, `bolder` a number, logical margins as physical sides for horizontal, left-to-right text.
 - **Display** holds the values HTML's rules give, the table ones too; layout treats tables as blocks until phase 4.
 - **`fontSizeIsMedium`** says the size is still the user's default: a child turning monospace then takes the monospace size (13 px), as Chrome and Firefox; a size set by em or `larger` clears it, so `code` in an `h1` keeps 32 px.
+
+- **`color`** is opaque until the parser brings alpha; its initial value is `CanvasText` in the page's scheme, black, as no page can declare one yet.
+
+## System colours (`css/system_colors.h`)
+
+CSS Color 4's `Canvas` and `CanvasText` for each `ColorScheme` (`dark`, `light`, the CSS keywords), Chromium's values: `#121212` and `#FFFFFF` dark, `#FFFFFF` and `#000000` light. `pageColorScheme` is the scheme a page renders in: light, as a page declaring none does whatever the user prefers (CSS Color Adjust §2.3). The page and the window around it share these (`docs/research/COLOR_SCHEME.md`).
 
 ## The default rules (`css/default_style.h`)
 
@@ -26,4 +32,4 @@ Computed style for phase 3's first page on screen: HTML's default rules matched 
 
 ## Tests
 
-`css_tests.exe` (`tests/style_resolver_test.cpp`): chains of nested elements resolved one under the other, each section's rules, em against the parent and the element, the monospace size, bolder, inheritance, namespaces, the settings, and sharing counted by pointers and `styleCount()`.
+`css_tests.exe` (`tests/style_resolver_test.cpp`, `tests/system_colors_test.cpp`): the system colours; chains of nested elements resolved one under the other, each section's rules, em against the parent and the element, the monospace size, bolder, inheritance, namespaces, the settings, and sharing counted by pointers and `styleCount()`.

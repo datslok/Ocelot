@@ -101,8 +101,7 @@ TEST(blockLayoutCollapsesThroughAnEmptyBlock) {
 // A cell's 1 px padding keeps the paragraph's margins inside it: 1 + 16 + 16 + 16 + 1. Its width is the row's less the
 // padding on each side.
 TEST(blockLayoutKeepsMarginsInsidePadding) {
-    CHECK_EQUAL(layoutOf(u"<table><tr><td><p>x</p></td></tr></table>"),
-                std::string(R"(Viewport at (0,0) size 800x600
+    CHECK_EQUAL(layoutOf(u"<table><tr><td><p>x</p></td></tr></table>"), std::string(R"(Viewport at (0,0) size 800x600
   Block <html> at (0,0) size 800x66
     Block <body> at (8,8) size 784x50
       Block <table> at (0,0) size 784x50

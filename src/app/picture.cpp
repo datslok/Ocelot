@@ -17,7 +17,7 @@ void Picture::showWhole() {
 }
 
 bool Picture::showChanges() {
-    if (canvasColor(appearance.colorScheme) != paintedBackground || paragraph.sizeChanged()) {
+    if (css::canvasColor(appearance.colorScheme) != paintedBackground || paragraph.sizeChanged()) {
         paintWhole();
     }
     const std::vector<base::Rect> damage = buffer.takeDamage();
@@ -29,9 +29,9 @@ bool Picture::showChanges() {
 }
 
 void Picture::paintWhole() {
-    paintedBackground = canvasColor(appearance.colorScheme);
+    paintedBackground = css::canvasColor(appearance.colorScheme);
     buffer.fill(buffer.bounds(), paintedBackground);
-    paragraph.draw(buffer, canvasTextColor(appearance.colorScheme));
+    paragraph.draw(buffer, css::canvasTextColor(appearance.colorScheme));
 }
 
 } // namespace app

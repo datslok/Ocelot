@@ -10,6 +10,11 @@ std::size_t indexOf(const FaceKey& key) {
     return static_cast<std::size_t>(key.family) * 4 + (key.bold ? 2 : 0) + (key.italic ? 1 : 0);
 }
 
+// Ids from 1: the glyph cache's 0 is the paragraph view's until it goes.
+text::FaceId idOf(std::size_t index) {
+    return static_cast<text::FaceId>(index + 1);
+}
+
 } // namespace
 
 FaceKey faceKeyFor(const css::InheritedStyle& style) {
@@ -24,8 +29,7 @@ text::LoadedFace* FontCache::exactFace(const FaceKey& key) {
     const std::size_t index = indexOf(key);
     if (!asked[index]) {
         asked[index] = true;
-        // Ids from 1: the glyph cache's 0 is the paragraph view's until it goes.
-        faces[index] = text::LoadedFace::open(source.open(key), 0, static_cast<text::FaceId>(index + 1));
+        faces[index] = text::LoadedFace::open(source.open(key), 0, idOf(index));
     }
     return faces[index].get();
 }
@@ -41,6 +45,13 @@ text::LoadedFace* FontCache::face(const FaceKey& key) {
         }
     }
     return nullptr;
+}
+
+text::LoadedFace* FontCache::faceWithId(text::FaceId id) const {
+    if (id == 0 || id > faceCount) {
+        return nullptr;
+    }
+    return faces[id - 1].get();
 }
 
 } // namespace layout

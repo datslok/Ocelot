@@ -133,3 +133,21 @@ TEST(fontCacheFallsBackToFacesThereAre) {
     layout::FontCache none(empty);
     CHECK(none.face({.family = GenericFamily::serif, .bold = false, .italic = false}) == nullptr);
 }
+
+// A display list names faces by id, no pointers (CLAUDE.md rule 9): each opened face found again by its id; an id no
+// face has, or one of a face not opened yet, finds none.
+TEST(fontCacheFindsAFaceByItsId) {
+    FakeSource source({{GenericFamily::serif, false, false}, {GenericFamily::monospace, true, true}});
+    layout::FontCache cache(source);
+    const text::LoadedFace* serif = cache.face({.family = GenericFamily::serif, .bold = false, .italic = false});
+    const text::LoadedFace* monospace = cache.face({.family = GenericFamily::monospace, .bold = true, .italic = true});
+    REQUIRE(serif != nullptr);
+    REQUIRE(monospace != nullptr);
+    CHECK(cache.faceWithId(serif->drawn().id) == serif);
+    CHECK(cache.faceWithId(monospace->drawn().id) == monospace);
+    CHECK(cache.faceWithId(0) == nullptr);
+    CHECK(cache.faceWithId(13) == nullptr);
+    CHECK(cache.faceWithId(1000000) == nullptr);
+    const layout::FontCache unopened(source);
+    CHECK(unopened.faceWithId(serif->drawn().id) == nullptr);
+}

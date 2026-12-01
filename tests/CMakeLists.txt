@@ -136,6 +136,7 @@ target_link_libraries(html_tests PRIVATE
 
 add_library(css_test_files OBJECT
     style_resolver_test.cpp
+    system_colors_test.cpp
 )
 target_link_libraries(css_test_files PUBLIC
     test_framework
@@ -146,6 +147,18 @@ target_link_libraries(css_tests PRIVATE
     css_test_files
 )
 
+# Pages laid out in Ahem, shared by the layout and paint tests.
+add_library(layout_test_support STATIC
+    ahem_font_files.cpp
+    laid_out_page.cpp
+    layout_dump.cpp
+)
+target_link_libraries(layout_test_support PUBLIC
+    test_framework
+    layout
+    html
+)
+
 add_library(layout_test_files OBJECT
     box_tree_test.cpp
     block_layout_test.cpp
@@ -153,17 +166,25 @@ add_library(layout_test_files OBJECT
     inline_content_test.cpp
     inline_layout_test.cpp
     text_run_test.cpp
-    ahem_font_files.cpp
-    layout_dump.cpp
 )
 target_link_libraries(layout_test_files PUBLIC
-    test_framework
-    layout
-    html
+    layout_test_support
 )
 add_executable(layout_tests)
 target_link_libraries(layout_tests PRIVATE
     layout_test_files
+)
+
+add_library(paint_test_files OBJECT
+    display_list_test.cpp
+)
+target_link_libraries(paint_test_files PUBLIC
+    layout_test_support
+    paint
+)
+add_executable(paint_tests)
+target_link_libraries(paint_tests PRIVATE
+    paint_test_files
 )
 
 add_executable(tests
@@ -274,12 +295,14 @@ target_link_libraries(tests PRIVATE
     html_test_files
     css_test_files
     layout_test_files
+    paint_test_files
     base
     encoding
     dom
     html
     css
     layout
+    paint
     unicode
     text
     compression

@@ -43,6 +43,9 @@ public:
     // Null only when no fallback has a face either.
     text::LoadedFace* face(const FaceKey& key);
 
+    // The face opened with this id (text::LoadedFace::drawn()), as a display list names it; null when there is none.
+    text::LoadedFace* faceWithId(text::FaceId id) const;
+
 private:
     static constexpr std::size_t faceCount = 12;
 

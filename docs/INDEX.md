@@ -19,8 +19,9 @@ Every doc, one line each.
 | `docs/architecture/html.md` | `src/html/`: sniffing a page's encoding, the prescan, the fallback setting, the tokenizer, html5lib's tokenizer and encoding tests |
 | `docs/architecture/tree-builder.md` | `src/html/`'s tree builder: parsing a page's bytes or text, the insertion modes, the stack of open elements, formatting elements, tables, templates, framesets, quirks, WPT's tree tests |
 | `docs/architecture/dom.md` | `src/dom/`: nodes and their links, insert and remove, the per-document pools, known and interned names, the tree printed as the tests write it |
-| `docs/architecture/css.md` | `src/css/`: computed style in shared groups, HTML's default rules by tag name, resolving with inheritance and sharing, its tests |
+| `docs/architecture/css.md` | `src/css/`: computed style in shared groups, the system colours, HTML's default rules by tag name, resolving with inheritance and sharing, its tests |
 | `docs/architecture/layout.md` | `src/layout/`: boxes, building the box tree (anonymous blocks, a block inside an inline, the root), printing it for --dump layout, its tests |
+| `docs/architecture/paint.md` | `src/paint/`: the display list, recording it from fragments in Appendix E's order, its tests |
 | `docs/architecture/compression.md` | `src/compression/`: zlib streams of stored blocks, Adler-32 |
 | `docs/architecture/image.md` | `src/image/`: the PNG writer |
 | `docs/architecture/unicode.md` | Character data from the UCD: the code point trie, generating C++, the tables, break machines, the line breaker (UAX 14), its speed, their tests |

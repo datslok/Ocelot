@@ -1,13 +1,8 @@
 #include "test.h"
 
-#include "ahem_font_files.h"
+#include "laid_out_page.h"
 
-#include "css/style_resolver.h"
-#include "dom/document.h"
-#include "html/tree_builder.h"
-#include "layout/block_layout.h"
-#include "layout/box_tree.h"
-#include "layout/font_cache.h"
+#include "layout/fragment.h"
 
 #include <vector>
 
@@ -29,17 +24,9 @@ void collectRuns(const layout::Fragment& fragment, std::vector<const layout::Fra
 
 // Ahem at 16 and 32 px: glyphs 1 em apart from the run's left, on a baseline 13 and 26 px below its top.
 TEST(textRunPlacesEachGlyph) {
-    dom::Document document;
-    html::parseDocument(u"<p>ab</p><h1>c d</h1>", document, false);
-    css::StyleSettings settings;
-    css::StyleResolver resolver(settings);
-    const layout::BoxTree tree(document, resolver);
-    test::AhemFontFiles files;
-    layout::FontCache fonts(files);
-    const layout::Fragment viewport =
-        layout::layoutDocument(tree, layout::LayoutUnit::fromInt(800), layout::LayoutUnit::fromInt(600), fonts);
+    const test::LaidOutPage page(u"<p>ab</p><h1>c d</h1>");
     std::vector<const layout::Fragment*> runs;
-    collectRuns(viewport, runs);
+    collectRuns(page.viewport, runs);
     REQUIRE_EQUAL(runs.size(), std::size_t{2});
     const layout::TextRun& paragraph = *runs[0]->text;
     CHECK(paragraph.face != nullptr);

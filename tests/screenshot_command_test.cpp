@@ -71,7 +71,7 @@ TEST(screenshotSavesThePictureAsAPng) {
 // A scheme changed by an earlier command in the same batch is painted before the picture is saved.
 TEST(screenshotShowsChangesNotYetPainted) {
     Shooting shooting;
-    shooting.appearance.colorScheme = app::ColorScheme::light;
+    shooting.appearance.colorScheme = css::ColorScheme::light;
     const std::string path = (shooting.folder.path / "light.png").string();
     CHECK(shooting.registry.execute("screenshot \"" + path + "\"").ok);
     const std::vector<std::uint8_t> png = readFile(path);

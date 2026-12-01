@@ -107,9 +107,9 @@ const ComputedStyle& StyleResolver::anonymousBlock(const ComputedStyle& parent) 
 
 const ComputedStyle& StyleResolver::resolve(const dom::Element& element, const ComputedStyle& parent) {
     const bool hasRules = !defaultDeclarations(element).empty();
-    return cached({.rules = hasRules ? static_cast<std::uint32_t>(element.localName()) : noRules,
-                   .parent = parent.index},
-                  [&] { return &compute(element, parent); });
+    return cached(
+        {.rules = hasRules ? static_cast<std::uint32_t>(element.localName()) : noRules, .parent = parent.index},
+        [&] { return &compute(element, parent); });
 }
 
 template <typename Make>
@@ -147,6 +147,7 @@ const ComputedStyle& StyleResolver::compute(const dom::Element& element, const C
         .whiteSpaceCollapse = declaredOr(cascaded, Property::whiteSpaceCollapse, from.whiteSpaceCollapse),
         .textWrapMode = declaredOr(cascaded, Property::textWrapMode, from.textWrapMode),
         .listStyleType = declaredOr(cascaded, Property::listStyleType, from.listStyleType),
+        .color = from.color,
     };
     // Font size before the lengths, whose em it is.
     if (const Value* size = declared(cascaded, Property::fontSize)) {

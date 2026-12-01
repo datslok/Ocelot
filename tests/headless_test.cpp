@@ -1,9 +1,9 @@
 #include "temp_folder.h"
 #include "test.h"
 
-#include "app/headless.h"
 #include "ahem_font_files.h"
 #include "app/browser_settings.h"
+#include "app/headless.h"
 
 #include <filesystem>
 #include <fstream>
@@ -12,8 +12,8 @@
 #include <string>
 #include <string_view>
 
-// --headless <file> --dump dom|layout <out> (docs/research/HEADLESS_DOM.md, FIRST_LAYOUT.md): a saved page's DOM written
-// in html5lib's tree format or its boxes as layout::printBoxTree, and each way it can fail, named.
+// --headless <file> --dump dom|layout <out> (docs/research/HEADLESS_DOM.md, FIRST_LAYOUT.md): a saved page's DOM
+// written in html5lib's tree format or its boxes as layout::printBoxTree, and each way it can fail, named.
 
 namespace {
 

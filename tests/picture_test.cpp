@@ -80,7 +80,7 @@ TEST(pictureRepaintsWhenTheSchemeChanges) {
     app::Picture picture(window, appearance, paragraph);
     picture.showWhole();
     CHECK(!picture.showChanges());
-    appearance.colorScheme = app::ColorScheme::light;
+    appearance.colorScheme = css::ColorScheme::light;
     CHECK(picture.showChanges());
     CHECK_EQUAL(window.shownPixel(100, 100), white);
     CHECK(!picture.showChanges());
